@@ -1,5 +1,6 @@
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Administration.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
+using MarcusRunge.Mopr.Workbench.Core.Events;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Models;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts;
@@ -10,6 +11,7 @@ using MarcusRunge.Mopr.Workbench.Services.Core.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.ViewModels;
 using Moq;
 using Prism.Dialogs;
+using Prism.Events;
 using Prism.Navigation.Regions;
 using System;
 using System.Threading;
@@ -20,6 +22,25 @@ namespace MarcusRunge.Mopr.Workbench.Test.ViewModels
 {
     public sealed class MainWindowClosingGuardTests
     {
+        [Fact]
+        public void GlobalStatusChangedEvent_Should_Update_And_Clear_Shell_Status_And_Unsubscribe_On_Destroy()
+        {
+            var context = new TestContext(hasUnsavedChanges: false);
+            var statusEvent = context.EventAggregator.GetEvent<GlobalStatusChangedEvent>();
+
+            statusEvent.Publish("Scan abgeschlossen");
+
+            Assert.Equal("Scan abgeschlossen", context.ViewModel.GlobalStatusText);
+            Assert.True(context.ViewModel.HasGlobalStatusText);
+
+            statusEvent.Publish(string.Empty);
+            Assert.False(context.ViewModel.HasGlobalStatusText);
+
+            context.ViewModel.Destroy();
+            statusEvent.Publish("Ignored after shell teardown");
+            Assert.Empty(context.ViewModel.GlobalStatusText);
+        }
+
         [Fact]
         public async Task CanCloseWindowAsync_Should_Close_Clean_Session_Without_Dialog()
         {
@@ -130,7 +151,7 @@ namespace MarcusRunge.Mopr.Workbench.Test.ViewModels
                 ImagingService.SetupGet(service => service.ImagingSessionService).Returns(ImagingSessionService.Object);
                 ImagingSessionService.SetupGet(service => service.HasUnsavedChanges).Returns(hasUnsavedChanges);
                 LifetimeService.SetupGet(service => service.ApplicationStopping).Returns(CancellationToken.None);
-                ViewModel = new MainWindowViewModel(Application.Object, Core.Object, LifetimeService.Object, AdministrativeAuthorizationService.Object, RegionManager.Object, DialogService.Object);
+                ViewModel = new MainWindowViewModel(Application.Object, Core.Object, LifetimeService.Object, AdministrativeAuthorizationService.Object, RegionManager.Object, DialogService.Object, EventAggregator);
             }
 
             internal Mock<IAdministrativeAuthorizationService> AdministrativeAuthorizationService { get; } = new();
@@ -142,6 +163,7 @@ namespace MarcusRunge.Mopr.Workbench.Test.ViewModels
             internal Mock<IImagingSessionService> ImagingSessionService { get; } = new();
             internal Mock<ILifetimeService> LifetimeService { get; } = new();
             internal Mock<IRegionManager> RegionManager { get; } = new();
+            internal EventAggregator EventAggregator { get; } = new();
             internal MainWindowViewModel ViewModel { get; }
 
             internal void ConfigureDecision(UnsavedChangesDecision decision)

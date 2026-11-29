@@ -17,7 +17,8 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Test
             {
                 Point1 = new Point2D { X = 1, Y = 2 },
                 Vertex = new Point2D { X = 3, Y = 4 },
-                Point2 = new Point2D { X = 5, Y = 6 }
+                Point2 = new Point2D { X = 5, Y = 6 },
+                AngleMode = AngleMeasurementMode.Reflex
             };
             Measurement measurement = new()
             {
@@ -45,6 +46,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Test
                 Assert.Equal(data.Point1.X, loadedData.Point1.X);
                 Assert.Equal(data.Vertex.Y, loadedData.Vertex.Y);
                 Assert.Equal(data.Point2.X, loadedData.Point2.X);
+                Assert.Equal(AngleMeasurementMode.Reflex, loadedData.AngleMode);
             }
             finally
             {

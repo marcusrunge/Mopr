@@ -37,11 +37,30 @@
                 Visibility="{Binding HasCurrentUser, Converter={StaticResource BooleanToVisibilityConverter}}">
             <Grid>
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="1"
+                <StackPanel Grid.Column="0"
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Visibility="{Binding HasGlobalStatusText, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <Ellipse Width="7"
+                             Height="7"
+                             Margin="0,0,8,0"
+                             VerticalAlignment="Center"
+                             Fill="{StaticResource WorkbenchAccentBrush}" />
+                    <TextBlock MaxWidth="600"
+                               VerticalAlignment="Center"
+                               Foreground="{StaticResource WorkbenchMutedTextBrush}"
+                               FontSize="12"
+                               Text="{Binding GlobalStatusText}"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding GlobalStatusText}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Center"
                             Orientation="Horizontal">

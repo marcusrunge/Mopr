@@ -1,6 +1,8 @@
+using MarcusRunge.Mopr.Workbench.Core.Events;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties;
 using MarcusRunge.Mopr.Workbench.Services.Application.Models.Imaging;
 using Moq;
+using System.Collections.Generic;
 using Xunit;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
@@ -20,9 +22,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
         }
 
         [Fact]
-        public async Task SaveCommand_Should_Save_And_Show_Completed_Status()
+        public async Task SaveCommand_Should_Save_And_Publish_Completed_Status()
         {
             var context = new ImagingCommandBarViewModelTestContext(hasOpenStudy: true, hasUnsavedChanges: true);
+            var publishedStatuses = new List<string>();
+            context.EventAggregator.GetEvent<GlobalStatusChangedEvent>().Subscribe(publishedStatuses.Add);
 
             context.ImagingSessionService
                 .SetupSequence(service => service.HasUnsavedChanges)
@@ -40,6 +44,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
                 Xunit.TestContext.Current.CancellationToken);
 
             Assert.Equal(Resources.CommandBar_SaveCompleted, context.ViewModel.StatusText);
+            Assert.Equal(new[] { Resources.CommandBar_Saving, Resources.CommandBar_SaveCompleted }, publishedStatuses);
 
             context.ImagingSessionApplicationService.Verify(
                 service => service.SaveAsync(It.IsAny<CancellationToken>()),

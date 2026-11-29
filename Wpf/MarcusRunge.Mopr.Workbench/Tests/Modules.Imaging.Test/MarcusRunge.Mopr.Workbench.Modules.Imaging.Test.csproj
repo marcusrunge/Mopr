@@ -23,6 +23,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="..\..\Core\Themes\WorkbenchTheme.xaml" Link="TestData\WorkbenchTheme.xaml" />
+    <EmbeddedResource Include="..\..\Modules\Imaging\Views\Viewports\MeasurementOverlayControl.cs" Link="TestData\MeasurementOverlayControl.cs" />
+    <EmbeddedResource Include="..\..\Modules\Imaging\Views\ImagingCommandBarView.xaml" Link="TestData\ImagingCommandBarView.xaml" />
+    <EmbeddedResource Include="..\..\Modules\Imaging\Views\PropertiesPanelView.xaml" Link="TestData\PropertiesPanelView.xaml" />
     <ProjectReference Include="..\..\Modules\Imaging\MarcusRunge.Mopr.Workbench.Modules.Imaging.csproj" />
   </ItemGroup>
 

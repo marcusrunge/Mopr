@@ -15,6 +15,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private readonly double _point1ImageX, _point1ImageY;
         private string? _description, _title;
         private double? _vertexImageX, _vertexImageY, _point2ImageX, _point2ImageY, _pixelSpacingX, _pixelSpacingY, _previewPointImageX, _previewPointImageY;
+        private AngleMeasurementMode _angleMode = AngleMeasurementMode.Inner;
         private bool _isSelected;
         private DateTime? _modifiedAtUtc;
 
@@ -22,28 +23,46 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         {
         }
 
-        private ViewportMeasurementViewModel(Guid entityId, MeasurementType measurementType, Point2D point1, DateTime createdAtUtc, DateTime? modifiedAtUtc)
+        private ViewportMeasurementViewModel(Guid entityId, MeasurementType measurementType, Point2D point1, DateTime createdAtUtc, DateTime? modifiedAtUtc, AngleMeasurementMode angleMode = AngleMeasurementMode.Inner)
         {
             if (entityId == Guid.Empty) throw new ArgumentException("The measurement entity ID must not be empty.", nameof(entityId));
             ValidatePoint(point1, nameof(point1));
             if (measurementType is not (MeasurementType.Length or MeasurementType.Angle)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "Only length and angle measurements are supported by this view model.");
+            if (angleMode is not (AngleMeasurementMode.Inner or AngleMeasurementMode.Reflex)) throw new ArgumentOutOfRangeException(nameof(angleMode), angleMode, "The angle mode is not supported.");
             _entityId = entityId;
             MeasurementType = measurementType;
             _point1ImageX = point1.X;
             _point1ImageY = point1.Y;
+            _angleMode = angleMode;
             _createdAtUtc = NormalizeUtc(createdAtUtc);
             _modifiedAtUtc = modifiedAtUtc.HasValue ? NormalizeUtc(modifiedAtUtc.Value) : null;
         }
 
         public DateTime CreatedAt => _createdAtUtc;
         public DateTime CreatedAtUtc => _createdAtUtc;
+        public AngleMeasurementMode AngleMode
+        {
+            get => _angleMode;
+            set
+            {
+                if (MeasurementType != MeasurementType.Angle) throw new InvalidOperationException("Only angle measurements have an angle mode.");
+                if (value is not (AngleMeasurementMode.Inner or AngleMeasurementMode.Reflex)) throw new ArgumentOutOfRangeException(nameof(value), value, "The angle mode is not supported.");
+                if (!SetProperty(ref _angleMode, value)) return;
+                RaiseAngleModePropertiesChanged();
+                Touch();
+            }
+        }
         public string? Description { get => _description; set { if (SetProperty(ref _description, value)) Touch(); } }
         public string DisplayTitle => !string.IsNullOrWhiteSpace(Title) ? Title : MeasurementType == MeasurementType.Angle ? Resources.Measurement_AngleDefaultTitle : DistanceMillimeters.HasValue ? string.Format(Resources.Measurement_DefaultTitleMillimeterFormat, DistanceMillimeters.Value) : DistancePixels.HasValue ? string.Format(Resources.Measurement_DefaultTitlePixelFormat, DistancePixels.Value) : Resources.Measurement_DefaultTitle;
         public double? DistanceMillimeters => MeasurementType == MeasurementType.Length && IsComplete && HasPixelSpacing ? CalculateDistance(Point1ImageX, Point1ImageY, Point2ImageX!.Value, Point2ImageY!.Value, PixelSpacingX!.Value, PixelSpacingY!.Value) : null;
         public double? DistancePixels => MeasurementType == MeasurementType.Length && IsComplete ? CalculateDistance(Point1ImageX, Point1ImageY, Point2ImageX!.Value, Point2ImageY!.Value, 1, 1) : null;
         public double? EndImageX => MeasurementType == MeasurementType.Length ? Point2ImageX : null;
         public double? EndImageY => MeasurementType == MeasurementType.Length ? Point2ImageY : null;
-        public double? AngleDegrees => MeasurementType == MeasurementType.Angle && IsComplete ? CalculateAngle(Point1ImageX, Point1ImageY, VertexImageX!.Value, VertexImageY!.Value, Point2ImageX!.Value, Point2ImageY!.Value, PixelSpacingX, PixelSpacingY) : null;
+        public double? InnerAngleDegrees => MeasurementType == MeasurementType.Angle && IsComplete ? CalculateAngle(Point1ImageX, Point1ImageY, VertexImageX!.Value, VertexImageY!.Value, Point2ImageX!.Value, Point2ImageY!.Value, PixelSpacingX, PixelSpacingY) : null;
+        public double? ReflexAngleDegrees => InnerAngleDegrees is double innerAngle ? 360.0 - innerAngle : null;
+        public double? AngleDegrees => AngleMode == AngleMeasurementMode.Reflex ? ReflexAngleDegrees : InnerAngleDegrees;
+        public bool IsInnerAngle => MeasurementType == MeasurementType.Angle && AngleMode == AngleMeasurementMode.Inner;
+        public bool IsReflexAngle => MeasurementType == MeasurementType.Angle && AngleMode == AngleMeasurementMode.Reflex;
         public bool HasPixelSpacing => PixelSpacingX is > 0 && PixelSpacingY is > 0 && double.IsFinite(PixelSpacingX.Value) && double.IsFinite(PixelSpacingY.Value);
         public bool HasPreviewEndPoint => HasPreviewPoint;
         public bool HasPreviewPoint => PreviewPointImageX.HasValue && PreviewPointImageY.HasValue;
@@ -61,7 +80,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public double Point1ImageY => _point1ImageY;
         public double? Point2ImageX { get => _point2ImageX; private set { if (SetProperty(ref _point2ImageX, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
         public double? Point2ImageY { get => _point2ImageY; private set { if (SetProperty(ref _point2ImageY, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
-        public double? PreviewAngleDegrees => MeasurementType == MeasurementType.Angle && VertexImageX.HasValue && VertexImageY.HasValue && HasPreviewPoint ? TryCalculateAngle(Point1ImageX, Point1ImageY, VertexImageX.Value, VertexImageY.Value, PreviewPointImageX!.Value, PreviewPointImageY!.Value, PixelSpacingX, PixelSpacingY, out var angle) ? angle : null : null;
+        public double? PreviewInnerAngleDegrees => MeasurementType == MeasurementType.Angle && VertexImageX.HasValue && VertexImageY.HasValue && HasPreviewPoint && TryCalculateAngle(Point1ImageX, Point1ImageY, VertexImageX.Value, VertexImageY.Value, PreviewPointImageX!.Value, PreviewPointImageY!.Value, PixelSpacingX, PixelSpacingY, out var angle) ? angle : null;
+        public double? PreviewReflexAngleDegrees => PreviewInnerAngleDegrees is double innerAngle ? 360.0 - innerAngle : null;
+        public double? PreviewAngleDegrees => AngleMode == AngleMeasurementMode.Reflex ? PreviewReflexAngleDegrees : PreviewInnerAngleDegrees;
         public double? PreviewDistanceMillimeters => MeasurementType == MeasurementType.Length && HasPreviewPoint && HasPixelSpacing ? CalculateDistance(Point1ImageX, Point1ImageY, PreviewPointImageX!.Value, PreviewPointImageY!.Value, PixelSpacingX!.Value, PixelSpacingY!.Value) : null;
         public double? PreviewDistancePixels => MeasurementType == MeasurementType.Length && HasPreviewPoint ? CalculateDistance(Point1ImageX, Point1ImageY, PreviewPointImageX!.Value, PreviewPointImageY!.Value, 1, 1) : null;
         public double? PreviewEndImageX => PreviewPointImageX;
@@ -78,9 +99,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public static ViewportMeasurementViewModel CreateNewAngle(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Angle, point1, DateTime.UtcNow, null);
         public static ViewportMeasurementViewModel CreateNewLength(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Length, point1, DateTime.UtcNow, null);
 
-        public static ViewportMeasurementViewModel CreateLoadedAngle(Guid entityId, Point2D point1, Point2D vertex, Point2D point2, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc)
+        public static ViewportMeasurementViewModel CreateLoadedAngle(Guid entityId, Point2D point1, Point2D vertex, Point2D point2, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc, AngleMeasurementMode angleMode = AngleMeasurementMode.Inner)
         {
-            var measurement = new ViewportMeasurementViewModel(entityId, MeasurementType.Angle, point1, createdAtUtc, modifiedAtUtc);
+            var measurement = new ViewportMeasurementViewModel(entityId, MeasurementType.Angle, point1, createdAtUtc, modifiedAtUtc, angleMode);
             measurement.SetPixelSpacing(null, null);
             measurement.SetVertex(vertex);
             measurement.Complete(point2.X, point2.Y);
@@ -107,7 +128,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         internal static ViewportMeasurementViewModel CreateLoaded(Guid entityId, MeasurementType measurementType, MeasurementData data, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc) => (measurementType, data) switch
         {
             (MeasurementType.Length, LengthMeasurementData length) => CreateLoadedLength(entityId, length.StartPoint, length.EndPoint, null, null, title, description, createdAtUtc, modifiedAtUtc),
-            (MeasurementType.Angle, AngleMeasurementData angle) => CreateLoadedAngle(entityId, angle.Point1, angle.Vertex, angle.Point2, title, description, createdAtUtc, modifiedAtUtc),
+            (MeasurementType.Angle, AngleMeasurementData angle) => CreateLoadedAngle(entityId, angle.Point1, angle.Vertex, angle.Point2, title, description, createdAtUtc, modifiedAtUtc, angle.AngleMode),
             _ => throw new NotSupportedException($"Measurement type '{measurementType}' does not match a supported measurement data type.")
         };
 
@@ -129,7 +150,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             MeasurementData data = MeasurementType switch
             {
                 MeasurementType.Length => new LengthMeasurementData { StartPoint = CreatePoint(Point1ImageX, Point1ImageY), EndPoint = CreatePoint(Point2ImageX!.Value, Point2ImageY!.Value) },
-                MeasurementType.Angle => new AngleMeasurementData { Point1 = CreatePoint(Point1ImageX, Point1ImageY), Vertex = CreatePoint(VertexImageX!.Value, VertexImageY!.Value), Point2 = CreatePoint(Point2ImageX!.Value, Point2ImageY!.Value) },
+                MeasurementType.Angle => new AngleMeasurementData { Point1 = CreatePoint(Point1ImageX, Point1ImageY), Vertex = CreatePoint(VertexImageX!.Value, VertexImageY!.Value), Point2 = CreatePoint(Point2ImageX!.Value, Point2ImageY!.Value), AngleMode = AngleMode },
                 _ => throw new InvalidOperationException($"Measurement type '{MeasurementType}' is not supported.")
             };
             return new ImagingMeasurementChangeData(MeasurementType, data, Title, Description);
@@ -195,6 +216,20 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             return double.IsFinite(angle) && angle is >= 0.0 and <= 180.0;
         }
 
+        private void RaiseAngleModePropertiesChanged()
+        {
+            RaisePropertyChanged(nameof(InnerAngleDegrees));
+            RaisePropertyChanged(nameof(ReflexAngleDegrees));
+            RaisePropertyChanged(nameof(AngleDegrees));
+            RaisePropertyChanged(nameof(IsInnerAngle));
+            RaisePropertyChanged(nameof(IsReflexAngle));
+            RaisePropertyChanged(nameof(LabelText));
+            RaisePropertyChanged(nameof(PreviewInnerAngleDegrees));
+            RaisePropertyChanged(nameof(PreviewReflexAngleDegrees));
+            RaisePropertyChanged(nameof(PreviewAngleDegrees));
+            RaisePropertyChanged(nameof(PreviewLabelText));
+        }
+
         private void RaiseMeasurementAndPreviewPropertiesChanged()
         {
             RaiseMeasurementPropertiesChanged();
@@ -207,7 +242,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RaisePropertyChanged(nameof(IsDraft));
             RaisePropertyChanged(nameof(DistancePixels));
             RaisePropertyChanged(nameof(DistanceMillimeters));
+            RaisePropertyChanged(nameof(InnerAngleDegrees));
+            RaisePropertyChanged(nameof(ReflexAngleDegrees));
             RaisePropertyChanged(nameof(AngleDegrees));
+            RaisePropertyChanged(nameof(IsInnerAngle));
+            RaisePropertyChanged(nameof(IsReflexAngle));
             RaisePropertyChanged(nameof(LabelText));
             RaisePropertyChanged(nameof(DisplayTitle));
             RaisePropertyChanged(nameof(Point2ImageX));
@@ -222,6 +261,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RaisePropertyChanged(nameof(HasPreviewPoint));
             RaisePropertyChanged(nameof(PreviewDistancePixels));
             RaisePropertyChanged(nameof(PreviewDistanceMillimeters));
+            RaisePropertyChanged(nameof(PreviewInnerAngleDegrees));
+            RaisePropertyChanged(nameof(PreviewReflexAngleDegrees));
             RaisePropertyChanged(nameof(PreviewAngleDegrees));
             RaisePropertyChanged(nameof(PreviewLabelText));
             RaisePropertyChanged(nameof(PreviewPointImageX));

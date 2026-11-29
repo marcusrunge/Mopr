@@ -1,5 +1,6 @@
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
+using MarcusRunge.Mopr.Workbench.Core.Events;
 using MarcusRunge.Mopr.Workbench.Core.Mvvm;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Events;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Models;
@@ -68,6 +69,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
             _activeTool = _core.ImagingService.ImagingToolService.ActiveTool;
             _currentLayout = _core.ImagingService.ImagingLayoutService.CurrentLayout;
+            _eventAggregator.GetEvent<GlobalStatusChangedEvent>().Publish(StatusText);
         }
 
         public ImagingTool ActiveTool
@@ -122,7 +124,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public DelegateCommand FlipHorizontalCommand => _flipHorizontalCommand ??= new DelegateCommand(() => PublishViewportTransformCommand(ViewportTransformCommand.FlipHorizontal));
         public DelegateCommand FlipVerticalCommand => _flipVerticalCommand ??= new DelegateCommand(() => PublishViewportTransformCommand(ViewportTransformCommand.FlipVertical));
-        public bool HasStatusText => !string.IsNullOrWhiteSpace(StatusText);
 
         public DelegateCommand ImportCommand => _importCommand ??= new DelegateCommand(OpenImport, CanOpenImport);
 
@@ -184,7 +185,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             {
                 if (SetProperty(ref _statusText, value))
                 {
-                    RaisePropertyChanged(nameof(HasStatusText));
+                    _eventAggregator.GetEvent<GlobalStatusChangedEvent>().Publish(value);
                 }
             }
         }

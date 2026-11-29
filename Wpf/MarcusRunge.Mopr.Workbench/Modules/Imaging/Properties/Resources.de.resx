@@ -501,6 +501,9 @@
   <data name="Measurement_Title" xml:space="preserve">
     <value>Titel</value>
   </data>
+  <data name="Measurement_AngleMode" xml:space="preserve">
+    <value>Winkelmodus</value>
+  </data>
   <data name="Measurement_Description" xml:space="preserve">
     <value>Beschreibung</value>
   </data>

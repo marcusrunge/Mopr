@@ -67,6 +67,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Services
             context.Store.Create(TestContext.InstanceKey, measurement);
 
             Assert.Same(measurement, Assert.Single(context.Store.GetMeasurements(TestContext.InstanceKey)));
+            Assert.Equal(AngleMeasurementMode.Inner, measurement.AngleMode);
+            Assert.Equal(AngleMeasurementMode.Inner, Assert.IsType<AngleMeasurementData>(measurement.ToChangeData().Data).AngleMode);
             context.ChangeService.Verify(service => service.MarkCreated(measurement, TestContext.InstanceKey.StudyInstanceUid, TestContext.InstanceKey.SeriesInstanceUid, TestContext.InstanceKey.SopInstanceUid, TestContext.InstanceKey.FrameIndex), Times.Once);
         }
 
@@ -80,6 +82,45 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Services
             measurement.Title = "Updated angle";
 
             context.ChangeService.Verify(service => service.MarkModified(measurement, It.Is<ViewportMeasurementViewModel>(original => original.Id == measurement.Id && original.MeasurementType == MeasurementType.Angle && original.Title == "Original" && original.ToChangeData().Data is AngleMeasurementData), TestContext.InstanceKey.StudyInstanceUid, TestContext.InstanceKey.SeriesInstanceUid, TestContext.InstanceKey.SopInstanceUid, TestContext.InstanceKey.FrameIndex), Times.Once);
+        }
+
+        [Fact]
+        public void Angle_Mode_Change_Should_Register_Modified_With_Stable_Identity_And_Original_Mode()
+        {
+            var context = new TestContext();
+            ViewportMeasurementViewModel measurement = CreateAngleMeasurement();
+            context.Store.Load(TestContext.InstanceKey, measurement);
+
+            measurement.AngleMode = AngleMeasurementMode.Reflex;
+
+            context.ChangeService.Verify(service => service.MarkModified(measurement, It.Is<ViewportMeasurementViewModel>(original => original.Id == measurement.Id && original.AngleMode == AngleMeasurementMode.Inner), TestContext.InstanceKey.StudyInstanceUid, TestContext.InstanceKey.SeriesInstanceUid, TestContext.InstanceKey.SopInstanceUid, TestContext.InstanceKey.FrameIndex), Times.Once);
+            Assert.Equal(AngleMeasurementMode.Reflex, Assert.IsType<AngleMeasurementData>(measurement.ToChangeData().Data).AngleMode);
+        }
+
+        [Fact]
+        public void Setting_The_Current_Angle_Mode_Should_Not_Register_Another_Change()
+        {
+            var context = new TestContext();
+            ViewportMeasurementViewModel measurement = CreateAngleMeasurement();
+            context.Store.Load(TestContext.InstanceKey, measurement);
+
+            measurement.AngleMode = AngleMeasurementMode.Inner;
+
+            context.ChangeService.VerifyNoOtherCalls();
+        }
+
+        [Fact]
+        public void Angle_Mode_Change_Back_To_Inner_Should_Register_Modified_From_Reflex_Original()
+        {
+            var context = new TestContext();
+            ViewportMeasurementViewModel measurement = CreateAngleMeasurement();
+            measurement.AngleMode = AngleMeasurementMode.Reflex;
+            context.Store.Load(TestContext.InstanceKey, measurement);
+
+            measurement.AngleMode = AngleMeasurementMode.Inner;
+
+            context.ChangeService.Verify(service => service.MarkModified(measurement, It.Is<ViewportMeasurementViewModel>(original => original.Id == measurement.Id && original.AngleMode == AngleMeasurementMode.Reflex), TestContext.InstanceKey.StudyInstanceUid, TestContext.InstanceKey.SeriesInstanceUid, TestContext.InstanceKey.SopInstanceUid, TestContext.InstanceKey.FrameIndex), Times.Once);
+            Assert.Equal(AngleMeasurementMode.Inner, Assert.IsType<AngleMeasurementData>(measurement.ToChangeData().Data).AngleMode);
         }
 
         [Fact]

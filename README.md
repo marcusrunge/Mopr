@@ -9,7 +9,7 @@
 MOPR is a local-first Windows workbench for importing, validating, organizing, and viewing DICOM CT and MRI data. The solution separates presentation, application orchestration, imaging coordination, DICOM processing, persistence, repository operations, and integrity assurance so that each responsibility has one clear owner.
 
 > **Project status:** Active development  
-> **Documentation snapshot:** 2026-11-25  
+> **Documentation snapshot:** 2026-11-29  
 > **Safety notice:** MOPR is currently intended for visualization, research, prototyping, and education. It is not approved for diagnostic use, treatment planning, clinical reporting, or medical decision-making.
 
 ## 1. Overview
@@ -23,8 +23,11 @@ The principal capabilities are:
 - reopening imported studies and loading their series into the imaging workspace
 - grayscale DICOM display with multi-viewport assignment
 - window/level presets and interactive windowing
-- slice navigation, zoom, pan, pixel hover, and length measurements
+- slice navigation, zoom, pan, rotation, horizontal and vertical mirroring, pixel hover, and synchronized viewports
+- single-frame and multi-frame DICOM navigation with frame-aware measurement isolation
+- persistent length, inner-angle, and reflex-angle measurements with localized editing and overlays
 - persistent measurement changes with save, discard, close, study-switch, and exit protection
+- global application status routing from feature modules into the desktop footer without module-to-shell coupling
 - protected initial setup and a separate administrative mode
 - MIRAS checks, issue classification, user-oriented messages, and controlled recovery actions
 - English default resources and German localization
@@ -33,20 +36,23 @@ All medical-image processing and all planned machine-learning work are local. Cl
 
 ## 2. Current Status
 
-The following areas are implemented in the 2026-11-25 snapshot:
+The following areas are implemented in the 2026-11-29 snapshot:
 
 - startup routing, Windows identity resolution, initial user provisioning, and single-instance handling
-- initial machine setup and protected setup administration
-- DICOM source discovery, classification, import orchestration, persistence, repository placement, rollback, and file-system compensation
-- study catalog and imported-series loading
-- MIRAS flow integration, repository and persistence checks, issue mapping, release policy, and explicit infrastructure recovery
-- imaging study and viewport coordination
-- canonical image placement for hover, measurements, zoom, and pan
-- slice navigation with frame caching and render throttling
-- length measurement hydration and persistence
-- centralized imaging-session change tracking and unsaved-change protection
+- protected setup administration, DICOM import, study catalog, and imported-series loading
+- MIRAS integration, integrity classification, release policy, and explicit recovery
+- canonical image placement for hover, measurements, zoom, pan, rotation, and mirroring
+- slice and frame navigation with bounded caching and render throttling
+- compatible viewport synchronization without copying measurements between viewports
+- single-frame and multi-frame DICOM presentation with SOP-instance and frame-index-aware measurement binding
+- persistent length, inner-angle, and reflex-angle measurements
+- one `MeasurementType.Angle` contract and one JSON persistence path for inner and reflex modes
+- cyan inner-angle and amber reflex-angle overlays with mode-consistent arcs, labels, and properties-panel selection
+- centralized session change tracking with save, discard, close, study-switch, and exit protection
+- application-wide status publication through `GlobalStatusChangedEvent` into the desktop footer
+- responsive imaging command bar with synchronization in the common command collection
 
-The immediate imaging roadmap starts with rotation, mirror, viewport synchronization, multi-frame DICOM, and angle measurement. These items must not be presented as complete merely because contracts or data models already exist.
+The next imaging work package is Rectangle ROI. Ellipse ROI, Polygon ROI, Freehand ROI, Annotation, and dynamic application localization remain planned follow-up work. Contract presence alone is not treated as an implemented user-facing feature.
 
 ## 3. Architecture Principles
 
@@ -129,19 +135,58 @@ This model narrows dependencies, gives each assembly a deliberate public surface
 
 ## 6. Solution Structure
 
-Generated output such as `bin`, `obj`, `.vs`, `TestResults`, and compiler-generated files is intentionally omitted.
+Generated output such as `bin`, `obj`, `.vs`, `TestResults`, compiler-generated files, and user-specific project files is intentionally omitted.
 
 ```text
 Wpf/
+├── Clean-BuildArtifacts.ps1
+├── Export-MoprSourceCode.ps1
+├── Repair-GermanResourceEncoding.ps1
 ├── global.json
 ├── MarcusRunge.Mopr.Workbench.slnx
 └── MarcusRunge.Mopr.Workbench/
     ├── Contracts/
+    │   ├── Application/
+    │   ├── Enums/
+    │   │   ├── AngleMeasurementMode.cs
+    │   │   └── MeasurementType.cs
+    │   ├── Imaging/
+    │   ├── Models/
+    │   │   ├── Geometry/
+    │   │   └── Measurements/
+    │   │       ├── AngleMeasurementData.cs
+    │   │       ├── LengthMeasurementData.cs
+    │   │       └── RectangleMeasurementData.cs
+    │   └── Properties/
     ├── Core/
+    │   ├── Events/
+    │   │   └── GlobalStatusChangedEvent.cs
+    │   ├── Mvvm/
+    │   └── Themes/
+    │       └── WorkbenchTheme.xaml
     ├── Desktop/
+    │   ├── Application/
+    │   ├── Assets/
+    │   │   ├── mopr.ico
+    │   │   └── mopr.png
+    │   ├── Behaviors/
+    │   ├── ViewModels/
+    │   │   └── MainWindowViewModel.cs
+    │   └── Views/
+    │       └── MainWindow.xaml
     ├── Modules/
     │   ├── Identity/
     │   ├── Imaging/
+    │   │   ├── Behaviors/
+    │   │   ├── Infrastructure/Viewports/
+    │   │   │   ├── AngleOverlayGeometry.cs
+    │   │   │   ├── ViewportImageGeometry.cs
+    │   │   │   ├── ViewportImageGeometryCalculator.cs
+    │   │   │   └── ViewportImagePlacement.cs
+    │   │   ├── Services/
+    │   │   ├── ViewModels/
+    │   │   └── Views/Viewports/
+    │   │       └── MeasurementOverlayControl.cs
     │   ├── Import/
     │   ├── Miras/
     │   ├── Setup/
@@ -152,11 +197,25 @@ Wpf/
     │   ├── Dicom/
     │   ├── Miras/
     │   ├── Persistence/
+    │   │   ├── Configurations/
+    │   │   ├── Contexts/
+    │   │   ├── Entities/
+    │   │   ├── Implementations/
+    │   │   ├── Migrations/
+    │   │   └── Serialization/
+    │   │       └── MeasurementDataSerializer.cs
     │   └── Repository/
     └── Tests/
         ├── Desktop.Test/
+        │   └── Views/MainWindowStatusLayoutTests.cs
         ├── Modules.Identity.Test/
         ├── Modules.Imaging.Test/
+        │   ├── Services/
+        │   ├── ViewModels/
+        │   │   ├── AngleMeasurementBindingTests.cs
+        │   │   ├── MeasurementOverlayControlTests.cs
+        │   │   └── MultiFrameIntegrationRegressionTests.cs
+        │   └── Views/ImagingCommandBarLayoutTests.cs
         ├── Modules.Import.Test/
         ├── Modules.Miras.Test/
         ├── Modules.Setup.Test/
@@ -165,28 +224,21 @@ Wpf/
         ├── Services.Core.Test/
         ├── Services.Miras.Test/
         ├── Services.Persistence.Test/
+        │   ├── AngleMeasurementPersistenceTests.cs
+        │   └── PersistenceIntegrationTests.Angle.cs
         ├── Services.Repository.Test/
         └── Test.Shared/
 ```
 
 ### Main projects
 
-- **Contracts:** technology-independent application, configuration, identity, imaging, geometry, measurement, and Unreal transfer contracts.
-- **Core:** WPF and Prism infrastructure, navigation names, region names, base view models, shared events, and themes.
-- **Desktop:** the application composition root, startup and shutdown, machine configuration, Windows integration, administrative authorization, single-instance coordination, and the main window.
-- **Modules.Identity:** initial user provisioning and blocked or unavailable identity presentation.
-- **Modules.Imaging:** workbench presentation, viewport interaction, geometry, transforms, measurements, overlays, command bar, and properties/series panels.
-- **Modules.Import:** guided import-source selection and presentation of progress and structured results.
-- **Modules.Miras:** the user-facing “MIRAS action required” workflow.
-- **Modules.Setup:** initial setup and protected administration for database, repositories, security, users, and system checks.
-- **Modules.Studies:** study catalog, series selection, and reopening imported examinations.
-- **Services.Application:** application-level workflows and presentation-safe result mapping.
-- **Services.Core:** imaging state and session coordination.
-- **Services.Dicom:** DICOM parsing, metadata, frames, grayscale images, and source scanning.
-- **Services.Miras:** integrity orchestration, issue mapping, flow state, release policy, and recovery.
-- **Services.Persistence:** Entity Framework Core contexts, migrations, entities, repositories, integrity checks, and imaging-session persistence.
-- **Services.Repository:** managed DICOM storage, repository scanning, file identity, repair, compensation, and operation coordination.
-- **Test.Shared:** reusable test infrastructure, including application lifetime support.
+- **Contracts:** technology-independent application, identity, imaging, geometry, measurement, and Unreal transfer contracts.
+- **Core:** WPF and Prism infrastructure, shared events, base view models, and themes.
+- **Desktop:** composition root, startup, Windows integration, single-instance coordination, global status presentation, and the main window.
+- **Modules.Imaging:** viewport interaction, canonical geometry, transforms, synchronization, frame-aware measurements, overlays, command bar, and properties/series panels.
+- **Modules.Identity, Import, Miras, Setup, and Studies:** feature-specific Prism presentation with isolated responsibilities.
+- **Services.Application, Core, Dicom, Miras, Persistence, and Repository:** workflow orchestration, imaging state, DICOM processing, integrity assurance, durable state, and managed storage.
+- **Test.Shared:** reusable test infrastructure.
 
 ## 7. Contracts Project
 
@@ -286,7 +338,11 @@ Zoom and pan are stored in `ViewportTransformState`. They affect image placement
 
 ### Measurement architecture
 
-The active length tool creates image-coordinate endpoints. `IImagingMeasurementContext` associates the measurement with the active study, series, and SOP instance. `IImagingMeasurementInstanceResolver` resolves durable instance identity. `IImagingMeasurementChangeService` converts UI operations into typed session changes. `IImagingMeasurementHydrationService` recreates persisted measurements when a study is loaded.
+Length and angle measurements use canonical image coordinates and the same frame-aware lifecycle. `IImagingMeasurementContext` associates each measurement with the active study, series, SOP instance, and frame index. `IImagingMeasurementInstanceResolver` resolves durable instance identity. `IImagingMeasurementChangeService` converts UI operations into typed session changes. `IImagingMeasurementHydrationService` recreates persisted measurements when a study is loaded.
+
+Angle measurement remains one durable measurement type. `AngleMeasurementData` stores the same three points for both display modes and persists `AngleMeasurementMode.Inner` or `AngleMeasurementMode.Reflex` in the existing JSON payload. The inner angle is canonical; the reflex value is derived as `360° - InnerAngle`, with 180° remaining 180°. `AngleOverlayGeometry` and `MeasurementOverlayControl` draw the matching small or large arc. Inner angles use cyan; reflex angles use amber.
+
+The overlay follows both collection changes and property changes on the currently displayed measurement instances. When a viewport replaces its frame-bound measurement collection, obsolete subscriptions are removed and the new collection is observed. This keeps rendering reactive without cloning measurements or introducing a second overlay path.
 
 ### Session store
 
@@ -444,37 +500,38 @@ The selection view validates the chosen study and selected series. The applicati
 
 | Feature | Status | Notes |
 |---|---|---|
-| DICOM grayscale display | Implemented | Metadata, frame access, grayscale image data, and viewport presentation |
+| DICOM grayscale display | Implemented | Metadata, frame access, grayscale data, and viewport presentation |
 | Series grouping | Implemented | Based on `SeriesInstanceUID` |
-| Multi-viewport assignment | Implemented | Viewports retain separate series and display state |
-| Window/Level presets | Implemented | Central service |
-| Interactive Window/Level | Implemented | Pointer interaction with render throttling |
-| Slice navigation | Implemented | Bounded navigation, frame reuse, and tests |
-| Zoom | Implemented | Canonical placement and transform state |
-| Pan | Implemented | Canonical placement and transform state |
-| Pixel hover | Implemented | Uses shared coordinate conversion |
-| Length measurement | Implemented | Image coordinates, pixel spacing, overlays, and hydration |
-| Measurement persistence | Implemented | Stable `EntityId`, save/discard, reload, and guards |
-| Session change tracking | Implemented | `Created`, `Modified`, `Deleted` merge semantics |
-| Close/study-switch/exit protection | Implemented | Unsaved-change decisions protect session transitions |
-| Frame cache | Implemented | Bounded viewport cache for decoded frames |
-| Render throttling | Implemented | 40 ms dispatcher timer |
-| Rotation | Planned next | Rotation data exists in contracts, interaction/rendering is not complete |
-| Mirror | Planned next | Not implemented in the current imaging UI |
-| Viewport synchronization | Planned | Required before coordinated multi-viewport navigation |
-| Multi-frame DICOM | Planned | No complete navigation workflow in this snapshot |
-| Angle measurement | Planned | Contract and serializer support do not constitute a finished tool |
-| Other measurement types | Contract foundation only | Models exist for later tools; no completion claim |
-| Segmentation | Long-term | Requires its own validated workflow and change integration |
-| 3D/Unreal artifacts | Long-term | Separate from repository/MIRAS and gated by validated source data |
+| Multi-viewport assignment | Implemented | Separate series and display state |
+| Window/Level presets and interaction | Implemented | Central service with render throttling |
+| Slice navigation | Implemented | Bounded navigation and frame reuse |
+| Multi-frame DICOM | Implemented | Frame-aware navigation, caching, hydration, and measurement isolation |
+| Zoom and pan | Implemented | Canonical placement and transform state |
+| Rotation | Implemented | 90°, 180°, and 270° through the canonical transformation system |
+| Horizontal and vertical mirror | Implemented | Shared image and overlay transform pipeline |
+| Viewport synchronization | Implemented | Compatible slice/frame, window/level, zoom, pan, rotation, and mirror synchronization |
+| Pixel hover | Implemented | Shared coordinate conversion |
+| Length measurement | Implemented | Pixel spacing, frame binding, persistence, and hydration |
+| Inner-angle measurement | Implemented | Three points, small cyan arc, persistence, and hydration |
+| Reflex-angle measurement | Implemented | Same `MeasurementType.Angle`, persisted mode, large amber arc, and reactive overlay |
+| Measurement persistence | Implemented | Stable `EntityId`, frame index, save/discard, reload, and guards |
+| Session change tracking | Implemented | `Created`, `Modified`, and `Deleted` merge semantics |
+| Close/study-switch/exit protection | Implemented | Unsaved-change decisions protect transitions |
+| Responsive command bar | Implemented | Common scrollable command collection |
+| Global application status | Implemented | Prism event routing to the desktop footer |
+| Rectangle ROI | Next work package | Reuses the existing measurement lifecycle and geometry |
+| Ellipse, Polygon, and Freehand ROI | Planned | Follow-up ROI tools |
+| Annotation | Planned | Must use centralized change tracking and persistence |
+| Segmentation | Long-term | Requires a validated workflow |
+| 3D/Unreal artifacts | Long-term | Gated by validated source data |
 
 ## 17. Testing
 
 The solution uses isolated unit tests and infrastructure-focused integration tests.
 
-- **Desktop.Test:** single-instance coordination, machine configuration, DPAPI protection, setup completion, Windows authorization and identity, startup routing, and the window-closing guard.
+- **Desktop.Test:** single-instance coordination, machine configuration, DPAPI protection, setup completion, Windows authorization and identity, startup routing, window-closing protection, global status routing, and responsive footer layout.
 - **Modules.Identity.Test:** provisioning presentation and identity state.
-- **Modules.Imaging.Test:** command-bar lifecycle guards, save/close/open decisions, viewport tools and transforms, slice navigation, canonical geometry, measurement change creation, hydration, instance resolution, and session store behavior.
+- **Modules.Imaging.Test:** command-bar lifecycle and responsive layout, viewport tools and transforms, synchronization, slice/frame navigation, multi-frame regressions, canonical geometry, length and angle calculations, reflex-arc rendering, overlay subscription lifetimes, hydration, and session-store behavior.
 - **Modules.Import.Test:** drive selection, UNC entry, source presentation, and cancellation-sensitive view-model behavior.
 - **Modules.Miras.Test:** action-required presentation and issue items.
 - **Modules.Setup.Test:** setup mode plus database, repository, security, user, and system-check administration view models.
@@ -482,7 +539,7 @@ The solution uses isolated unit tests and infrastructure-focused integration tes
 - **Services.Application.Test:** identity, import resolution and orchestration, repository administration and recovery, study loading, system checks, and user administration.
 - **Services.Core.Test:** session-change merge semantics, session service behavior, study loading, and multi-series coordination.
 - **Services.Miras.Test:** flow state, concurrency, cancellation, shutdown, issue mapping, localization, release policy, recovery, and edge cases.
-- **Services.Persistence.Test:** EF Core integration, identities, measurement `EntityId`, imported metadata, users, and integrity behavior.
+- **Services.Persistence.Test:** EF Core integration, identities, measurement `EntityId`, imported metadata, users, integrity behavior, angle-mode JSON compatibility, and inner/reflex round-trips.
 - **Services.Repository.Test:** import and repair integration, location validation, coordinator serialization, and compensation.
 - **Test.Shared:** common fixtures and application lifetime test support.
 
@@ -518,18 +575,26 @@ The solution's PowerShell helper scripts are optional. If a local execution poli
 
 ### Next
 
-1. Rotation using the canonical transformation system
-2. Horizontal and vertical mirror using the same transform pipeline
-3. Viewport synchronization without coupling viewport controls
-4. Multi-frame DICOM navigation and frame identity
-5. Angle measurement integrated with session change management and persistence
+1. Rectangle ROI using the existing measurement, overlay, frame-binding, persistence, hydration, and session-change infrastructure
+2. Ellipse ROI
+3. Polygon ROI
+4. Freehand ROI
+5. Annotation
+6. Dynamic application localization
+
+### Recently Completed
+
+- rotation and horizontal/vertical mirroring through the canonical transformation system
+- compatible viewport synchronization
+- multi-frame DICOM navigation and frame identity
+- persistent inner-angle and reflex-angle measurement without a second measurement type or persistence path
+- responsive command-bar layout and shell-level global status presentation
 
 ### Mid-Term
 
-- additional measurement tools based on the existing contracts
-- annotations, regions of interest, and measurement editing workflows
+- richer ROI editing and measurement manipulation
 - synchronized comparative viewing and richer multi-series layouts
-- expanded reporting and findings contracts using the centralized save/discard lifecycle
+- reporting and findings contracts using the centralized save/discard lifecycle
 - performance profiling for large series and cache policies
 
 ### Long-Term
@@ -538,9 +603,9 @@ The solution's PowerShell helper scripts are optional. If a local execution poli
 - local-only machine learning
 - volumetric reconstruction and derived 3D models
 - Unreal integration for artifacts created only from fully validated DICOM and persistence data
-- deployment hardening, backup/restore procedures, and clinical validation work if the product scope later changes
+- deployment hardening, backup/restore procedures, and clinical validation if the product scope changes
 
-Every new persistable imaging feature must include typed change tracking, save and discard behavior, close/study-switch/exit protection, persistence, hydration, and tests. No feature may introduce a second session lifecycle or a second image-transformation architecture.
+Every new persistable imaging feature must include typed change tracking, save/discard behavior, close/study-switch/exit protection, persistence, hydration, frame-aware isolation, synchronization compatibility, and tests. No feature may introduce a second session lifecycle, measurement persistence path, overlay architecture, or image-transformation system.
 
 ## Localization
 

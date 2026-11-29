@@ -52,6 +52,12 @@
     <SolidColorBrush x:Key="WorkbenchAccentBrush"
                      Color="#62D4DF" />
 
+    <SolidColorBrush x:Key="MeasurementInnerAngleBrush"
+                     Color="#60E1EB" />
+
+    <SolidColorBrush x:Key="MeasurementReflexAngleBrush"
+                     Color="#FFB547" />
+
     <SolidColorBrush x:Key="WorkbenchAccentHoverBrush"
                      Color="#72DAE5" />
 

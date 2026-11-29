@@ -32,7 +32,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Services
 
             context.Service.MarkCreated(measurement, TestContext.StudyInstanceUid, TestContext.SeriesInstanceUid, TestContext.SopInstanceUid, 12);
 
-            context.ChangeTracker.Verify(tracker => tracker.MarkChanged(It.Is<ImagingSessionChangeIdentity>(identity => identity.EntityId == measurement.Id && identity.FrameIndex == 12), ImagingSessionChangeState.Created, null, It.Is<ImagingMeasurementChangeData>(data => data.MeasurementType == MeasurementType.Angle && data.Data is AngleMeasurementData)), Times.Once);
+            context.ChangeTracker.Verify(tracker => tracker.MarkChanged(It.Is<ImagingSessionChangeIdentity>(identity => identity.EntityId == measurement.Id && identity.FrameIndex == 12), ImagingSessionChangeState.Created, null, It.Is<ImagingMeasurementChangeData>(data => data.MeasurementType == MeasurementType.Angle && data.Data is AngleMeasurementData && ((AngleMeasurementData)data.Data).AngleMode == AngleMeasurementMode.Inner)), Times.Once);
         }
 
         [Fact]
@@ -40,11 +40,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Services
         {
             var context = new TestContext();
             ViewportMeasurementViewModel original = CreateCompletedAngleMeasurement();
-            ViewportMeasurementViewModel current = ViewportMeasurementViewModel.CreateLoadedAngle(original.Id, new Point2D { X = 1, Y = 2 }, new Point2D { X = 3, Y = 4 }, new Point2D { X = 6, Y = 7 }, "Updated", "Description", original.CreatedAtUtc, DateTime.UtcNow);
+            ViewportMeasurementViewModel current = ViewportMeasurementViewModel.CreateLoadedAngle(original.Id, new Point2D { X = 1, Y = 2 }, new Point2D { X = 3, Y = 4 }, new Point2D { X = 6, Y = 7 }, "Updated", "Description", original.CreatedAtUtc, DateTime.UtcNow, AngleMeasurementMode.Reflex);
 
             context.Service.MarkModified(current, original, TestContext.StudyInstanceUid, TestContext.SeriesInstanceUid, TestContext.SopInstanceUid, 12);
 
-            context.ChangeTracker.Verify(tracker => tracker.MarkChanged(It.IsAny<ImagingSessionChangeIdentity>(), ImagingSessionChangeState.Modified, It.Is<ImagingMeasurementChangeData>(data => data.MeasurementType == MeasurementType.Angle && data.Data is AngleMeasurementData), It.Is<ImagingMeasurementChangeData>(data => data.MeasurementType == MeasurementType.Angle && data.Data is AngleMeasurementData)), Times.Once);
+            context.ChangeTracker.Verify(tracker => tracker.MarkChanged(It.Is<ImagingSessionChangeIdentity>(identity => identity.EntityId == original.Id && identity.FrameIndex == 12), ImagingSessionChangeState.Modified, It.Is<ImagingMeasurementChangeData>(data => data.MeasurementType == MeasurementType.Angle && data.Data is AngleMeasurementData && ((AngleMeasurementData)data.Data).AngleMode == AngleMeasurementMode.Inner), It.Is<ImagingMeasurementChangeData>(data => data.MeasurementType == MeasurementType.Angle && data.Data is AngleMeasurementData && ((AngleMeasurementData)data.Data).AngleMode == AngleMeasurementMode.Reflex)), Times.Once);
         }
 
         [Fact]

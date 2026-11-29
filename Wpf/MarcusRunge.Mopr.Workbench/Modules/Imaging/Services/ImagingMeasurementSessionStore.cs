@@ -90,7 +90,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
             if (_registrations.ContainsKey(measurement.Id)) throw new InvalidOperationException($"Measurement '{measurement.Id}' is already registered in the current imaging session.");
         }
 
-        private static bool IsPersistableProperty(string? propertyName) => propertyName is nameof(ViewportMeasurementViewModel.Title) or nameof(ViewportMeasurementViewModel.Description) or nameof(ViewportMeasurementViewModel.Point2ImageX) or nameof(ViewportMeasurementViewModel.Point2ImageY) or nameof(ViewportMeasurementViewModel.VertexImageX) or nameof(ViewportMeasurementViewModel.VertexImageY);
+        private static bool IsPersistableProperty(string? propertyName) => propertyName is nameof(ViewportMeasurementViewModel.Title) or nameof(ViewportMeasurementViewModel.Description) or nameof(ViewportMeasurementViewModel.AngleMode) or nameof(ViewportMeasurementViewModel.Point2ImageX) or nameof(ViewportMeasurementViewModel.Point2ImageY) or nameof(ViewportMeasurementViewModel.VertexImageX) or nameof(ViewportMeasurementViewModel.VertexImageY);
 
         private sealed record MeasurementRegistration(ImagingMeasurementInstanceKey InstanceKey, ViewportMeasurementViewModel Measurement, ImagingMeasurementChangeData OriginalValue);
     }

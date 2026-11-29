@@ -1,4 +1,5 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Models;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+using MarcusRunge.Mopr.Workbench.Contracts.Models;
 using MarcusRunge.Mopr.Workbench.Core.Mvvm;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Services;
@@ -42,10 +43,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         }
 
         public ObservableCollection<ViewportMeasurementViewModel> ActiveMeasurements => _measurementContext.ActiveMeasurements;
+        public IReadOnlyList<AngleMeasurementMode> AngleMeasurementModes { get; } = [AngleMeasurementMode.Inner, AngleMeasurementMode.Reflex];
 
         public DelegateCommand<IList?> DeleteSelectedMeasurementsCommand => _deleteSelectedMeasurementsCommand ??= new DelegateCommand<IList?>(DeleteSelectedMeasurements);
 
         public bool HasSelectedMeasurement => _measurementContext.HasSelectedMeasurement;
+        public bool HasSelectedAngleMeasurement => SelectedMeasurement?.MeasurementType == MeasurementType.Angle;
 
         public ObservableCollection<PropertyItemViewModel> Properties { get; }
 
@@ -58,6 +61,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
                 RaisePropertyChanged(nameof(SelectedMeasurement));
                 RaisePropertyChanged(nameof(HasSelectedMeasurement));
+                RaisePropertyChanged(nameof(HasSelectedAngleMeasurement));
             }
         }
 
@@ -231,6 +235,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RaisePropertyChanged(nameof(ActiveMeasurements));
             RaisePropertyChanged(nameof(SelectedMeasurement));
             RaisePropertyChanged(nameof(HasSelectedMeasurement));
+            RaisePropertyChanged(nameof(HasSelectedAngleMeasurement));
         }
 
         private void RebuildProperties()

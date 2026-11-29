@@ -29,13 +29,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Services
         [Fact]
         public async Task HydrateAsync_Should_Preserve_Angle_Identity_And_Fields_Without_Registering_Change()
         {
-            var data = new AngleMeasurementData { Point1 = new Point2D { X = 1, Y = 2 }, Vertex = new Point2D { X = 3, Y = 4 }, Point2 = new Point2D { X = 5, Y = 6 } };
+            var data = new AngleMeasurementData { Point1 = new Point2D { X = 1, Y = 2 }, Vertex = new Point2D { X = 3, Y = 4 }, Point2 = new Point2D { X = 5, Y = 6 }, AngleMode = AngleMeasurementMode.Reflex };
             var context = new TestContext(MeasurementType.Angle, data);
 
             await context.Service.HydrateAsync(TestContext.StudyInstanceUid, Xunit.TestContext.Current.CancellationToken);
 
             Assert.Equal(context.PersistedMeasurement.EntityId, context.ViewModel.Id);
             Assert.Equal(MeasurementType.Angle, context.ViewModel.MeasurementType);
+            Assert.Equal(AngleMeasurementMode.Reflex, context.ViewModel.AngleMode);
             Assert.Equal(data.Point1.X, context.ViewModel.Point1ImageX);
             Assert.Equal(data.Vertex.X, context.ViewModel.VertexImageX);
             Assert.Equal(data.Point2.X, context.ViewModel.Point2ImageX);
@@ -85,7 +86,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Services
                 var application = new Mock<IApplication>();
                 application.SetupGet(service => service.ImagingSession).Returns(applicationService.Object);
                 ViewModel = data is AngleMeasurementData angleData
-                    ? ViewportMeasurementViewModel.CreateLoadedAngle(PersistedMeasurement.EntityId, angleData.Point1, angleData.Vertex, angleData.Point2, PersistedMeasurement.Title, PersistedMeasurement.Description, PersistedMeasurement.CreatedAtUtc, PersistedMeasurement.ModifiedAtUtc)
+                    ? ViewportMeasurementViewModel.CreateLoadedAngle(PersistedMeasurement.EntityId, angleData.Point1, angleData.Vertex, angleData.Point2, PersistedMeasurement.Title, PersistedMeasurement.Description, PersistedMeasurement.CreatedAtUtc, PersistedMeasurement.ModifiedAtUtc, angleData.AngleMode)
                     : ViewportMeasurementViewModel.CreateLoadedLength(PersistedMeasurement.EntityId, ((LengthMeasurementData)data).StartPoint, ((LengthMeasurementData)data).EndPoint, null, null, PersistedMeasurement.Title, PersistedMeasurement.Description, PersistedMeasurement.CreatedAtUtc, PersistedMeasurement.ModifiedAtUtc);
                 ChangeService = new Mock<IImagingMeasurementChangeService>(MockBehavior.Strict);
                 ChangeService.Setup(service => service.CreateLoadedMeasurement(It.IsAny<Guid>(), It.IsAny<MeasurementType>(), It.IsAny<MeasurementData>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<DateTime>(), It.IsAny<DateTime?>())).Returns(ViewModel);

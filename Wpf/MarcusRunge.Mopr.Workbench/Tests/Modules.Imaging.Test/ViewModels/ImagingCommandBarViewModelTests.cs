@@ -180,7 +180,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             context.ViewModel.CloseStudyCommand.Execute();
 
             context.ImagingSessionService.Verify(value => value.Clear(), Times.Never);
-            Assert.True(context.ViewModel.HasStatusText);
+            Assert.False(string.IsNullOrWhiteSpace(context.ViewModel.StatusText));
         }
 
         [Fact]

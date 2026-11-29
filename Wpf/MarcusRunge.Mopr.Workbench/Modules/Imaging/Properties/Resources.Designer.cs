@@ -556,6 +556,15 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         }
 
         /// <summary>
+        ///   Gets the localized label for the selected angle measurement mode.
+        /// </summary>
+        public static string Measurement_AngleMode {
+            get {
+                return ResourceManager.GetString("Measurement_AngleMode", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Measurement {0:0.0} mm ähnelt.
         /// </summary>
         public static string Measurement_DefaultTitleMillimeterFormat {

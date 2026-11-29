@@ -5,6 +5,12 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="Infrastructure\Converters\**" />
+    <EmbeddedResource Remove="Infrastructure\Converters\**" />
+    <None Remove="Infrastructure\Converters\**" />
+    <Page Remove="Infrastructure\Converters\**" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="MarcusRunge.Toolbox.Localization.Wpf" Version="1.1.1" />
     <PackageReference Include="Prism.Wpf" Version="9.0.537" />
   </ItemGroup>
@@ -30,9 +36,6 @@
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
       <_Parameter1>MarcusRunge.Mopr.Workbench.Modules.Imaging.Test</_Parameter1>
     </AssemblyAttribute>
-  </ItemGroup>
-  <ItemGroup>
-    <Folder Include="Infrastructure\Converters\" />
   </ItemGroup>
 
 </Project>

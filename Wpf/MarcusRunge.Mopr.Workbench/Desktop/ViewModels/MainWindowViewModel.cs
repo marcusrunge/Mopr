@@ -4,6 +4,7 @@ using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Core;
+using MarcusRunge.Mopr.Workbench.Core.Events;
 using MarcusRunge.Mopr.Workbench.Core.Mvvm;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Models;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
@@ -13,6 +14,7 @@ using MarcusRunge.Mopr.Workbench.Services.Core.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts.Imaging;
 using Prism.Commands;
 using Prism.Dialogs;
+using Prism.Events;
 using Prism.Navigation;
 using Prism.Navigation.Regions;
 using System;
@@ -33,10 +35,13 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
         private readonly Prism.Dialogs.IDialogService _dialogService;
         private readonly IImagingSessionService _imagingSessionService;
         private readonly IApplication _application;
+        private readonly IEventAggregator _eventAggregator;
         private readonly IRegionManager _regionManager;
+        private readonly SubscriptionToken _globalStatusSubscription;
         private DelegateCommand? _closeNavigationMenuCommand;
         private string _currentUserDetails = string.Empty;
         private string _currentUserDisplayName = string.Empty;
+        private string _globalStatusText = string.Empty;
         private bool _hasCurrentUser;
         private bool _isNavigationMenuOpen;
         private DelegateCommand? _openAdministrationCommand;
@@ -46,7 +51,7 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
         /// <summary>
         /// Initializes a new instance of the <see cref="MainWindowViewModel"/> class.
         /// </summary>
-        public MainWindowViewModel(IApplication application, ICore core, ILifetimeService lifetimeService, IAdministrativeAuthorizationService administrativeAuthorizationService, IRegionManager regionManager, Prism.Dialogs.IDialogService dialogService)
+        public MainWindowViewModel(IApplication application, ICore core, ILifetimeService lifetimeService, IAdministrativeAuthorizationService administrativeAuthorizationService, IRegionManager regionManager, Prism.Dialogs.IDialogService dialogService, IEventAggregator eventAggregator)
         {
             ArgumentNullException.ThrowIfNull(application);
             ArgumentNullException.ThrowIfNull(core);
@@ -54,14 +59,17 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
             ArgumentNullException.ThrowIfNull(administrativeAuthorizationService);
             ArgumentNullException.ThrowIfNull(regionManager);
             ArgumentNullException.ThrowIfNull(dialogService);
+            ArgumentNullException.ThrowIfNull(eventAggregator);
 
             _application = application;
+            _eventAggregator = eventAggregator;
             _administrativeAuthorizationService = administrativeAuthorizationService;
             _dialogService = dialogService;
             _imagingSessionService = core.ImagingService?.ImagingSessionService ?? throw new InvalidOperationException("The imaging session service is not available.");
             _applicationStopping = lifetimeService.ApplicationStopping;
             _currentUserContext = application.IdentityService?.CurrentUserContext;
             _regionManager = regionManager;
+            _globalStatusSubscription = eventAggregator.GetEvent<GlobalStatusChangedEvent>().Subscribe(OnGlobalStatusChanged, ThreadOption.PublisherThread);
 
             if (_currentUserContext is null)
             {
@@ -78,7 +86,9 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
         public DelegateCommand CloseNavigationMenuCommand => _closeNavigationMenuCommand ??= new DelegateCommand(() => IsNavigationMenuOpen = false);
         public string CurrentUserDetails { get => _currentUserDetails; private set => SetProperty(ref _currentUserDetails, value); }
         public string CurrentUserDisplayName { get => _currentUserDisplayName; private set => SetProperty(ref _currentUserDisplayName, value); }
+        public string GlobalStatusText { get => _globalStatusText; private set { if (SetProperty(ref _globalStatusText, value)) RaisePropertyChanged(nameof(HasGlobalStatusText)); } }
         public bool HasCurrentUser { get => _hasCurrentUser; private set => SetProperty(ref _hasCurrentUser, value); }
+        public bool HasGlobalStatusText => !string.IsNullOrWhiteSpace(GlobalStatusText);
         public bool IsNavigationMenuOpen { get => _isNavigationMenuOpen; set => SetProperty(ref _isNavigationMenuOpen, value); }
         public string NavigationAdministrationText => Resources.ShellNavigationAdministration;
         public string NavigationCloseText => Resources.ShellNavigationClose;
@@ -127,6 +137,7 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
         public override void Destroy()
         {
             _currentUserContext?.CurrentUserChanged -= OnCurrentUserChanged;
+            _eventAggregator.GetEvent<GlobalStatusChangedEvent>().Unsubscribe(_globalStatusSubscription);
             base.Destroy();
         }
 
@@ -176,5 +187,7 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
         }
 
         private void OnCurrentUserChanged(CurrentUser? currentUser) => DispatchCurrentUser(currentUser);
+
+        private void OnGlobalStatusChanged(string statusText) => GlobalStatusText = statusText;
     }
 }

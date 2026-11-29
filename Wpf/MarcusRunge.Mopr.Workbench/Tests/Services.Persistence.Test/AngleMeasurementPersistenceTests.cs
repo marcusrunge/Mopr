@@ -27,13 +27,25 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Test
             Assert.Equal(source.Vertex.Y, loaded.Vertex.Y);
             Assert.Equal(source.Point2.X, loaded.Point2.X);
             Assert.Equal(source.Point2.Y, loaded.Point2.Y);
+            Assert.Equal(source.AngleMode, loaded.AngleMode);
+        }
+
+        [Fact]
+        public void Existing_Angle_Json_Without_AngleMode_Should_Default_To_Inner()
+        {
+            const string legacyJson = "{\"Vertex\":{\"X\":3,\"Y\":4},\"Point1\":{\"X\":1,\"Y\":2},\"Point2\":{\"X\":5,\"Y\":6}}";
+
+            var loaded = Assert.IsType<AngleMeasurementData>(MeasurementDataSerializer.Deserialize(MeasurementType.Angle, legacyJson));
+
+            Assert.Equal(AngleMeasurementMode.Inner, loaded.AngleMode);
         }
 
         private static AngleMeasurementData CreateAngleData() => new()
         {
             Point1 = new Point2D { X = 1, Y = 2 },
             Vertex = new Point2D { X = 3, Y = 4 },
-            Point2 = new Point2D { X = 5, Y = 6 }
+            Point2 = new Point2D { X = 5, Y = 6 },
+            AngleMode = AngleMeasurementMode.Reflex
         };
     }
 }

@@ -73,15 +73,10 @@
     </UserControl.Resources>
 
     <Grid Margin="12,0">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
-
-        <StackPanel Grid.Column="0"
-                    VerticalAlignment="Center"
-                    Orientation="Horizontal">
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" CanContentScroll="False">
+            <StackPanel HorizontalAlignment="Left"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal">
 
             <ToggleButton x:Name="StudyMenuToggleButton"
                           MinWidth="126"
@@ -300,10 +295,8 @@
                     </StackPanel>
                 </Border>
             </Popup>
-        </StackPanel>
 
-        <StackPanel Grid.Column="1" Margin="8,0,0,0" Orientation="Horizontal">
-            <ToggleButton x:Name="SynchronizationToggleButton" Padding="10,5" Content="{x:Static properties:Resources.CommandBar_Synchronization}" />
+            <ToggleButton x:Name="SynchronizationToggleButton" Margin="0,0,8,0" Padding="10,5" Content="{x:Static properties:Resources.CommandBar_Synchronization}" />
             <Popup AllowsTransparency="True" IsOpen="{Binding IsChecked, ElementName=SynchronizationToggleButton}" Placement="Bottom" PlacementTarget="{Binding ElementName=SynchronizationToggleButton}" StaysOpen="False">
                 <Border Width="360" Padding="12" Background="#10161C" BorderBrush="#2A3944" BorderThickness="1" CornerRadius="6" DataContext="{Binding ViewportSynchronization}">
                     <StackPanel>
@@ -318,7 +311,7 @@
                             <Button Margin="0,0,6,0" Command="{Binding RemoveActiveViewportCommand}" Content="{x:Static properties:Resources.Synchronization_RemoveActiveViewport}" />
                             <Button Command="{Binding RemoveGroupCommand}" Content="{x:Static properties:Resources.Synchronization_RemoveGroup}" />
                         </WrapPanel>
-                        <UniformGrid Columns="2"                                     IsEnabled="{Binding CanConfigureGroup}">
+                        <UniformGrid Columns="2" IsEnabled="{Binding CanConfigureGroup}">
                             <CheckBox Content="{x:Static properties:Resources.ViewportSynchronization_Slice}" IsChecked="{Binding IsSliceEnabled}" />
                             <CheckBox Content="{x:Static properties:Resources.ViewportSynchronization_WindowLevel}" IsChecked="{Binding IsWindowLevelEnabled}" />
                             <CheckBox Content="{x:Static properties:Resources.ViewportSynchronization_Zoom}" IsChecked="{Binding IsZoomEnabled}" />
@@ -330,29 +323,7 @@
                     </StackPanel>
                 </Border>
             </Popup>
-        </StackPanel>
-
-        <Border Grid.Column="2"
-                Padding="10,5"
-                VerticalAlignment="Center"
-                Background="#0B2A32"
-                BorderBrush="#1C7F8C"
-                BorderThickness="1"
-                CornerRadius="10"
-                Visibility="{Binding HasStatusText, Converter={StaticResource BooleanToVisibilityConverter}}">
-            <StackPanel VerticalAlignment="Center"
-                        Orientation="Horizontal">
-                <Ellipse Width="7"
-                         Height="7"
-                         Margin="0,0,8,0"
-                         Fill="#60E1EB" />
-
-                <TextBlock VerticalAlignment="Center"
-                           Foreground="#BEEEF3"
-                           FontSize="12"
-                           FontWeight="SemiBold"
-                           Text="{Binding StatusText}" />
             </StackPanel>
-        </Border>
+        </ScrollViewer>
     </Grid>
 </UserControl>

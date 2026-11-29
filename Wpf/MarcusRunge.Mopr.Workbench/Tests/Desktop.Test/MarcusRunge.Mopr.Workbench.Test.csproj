@@ -21,6 +21,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<EmbeddedResource Include="..\..\Desktop\Views\MainWindow.xaml" Link="TestData\MainWindow.xaml" />
 		<ProjectReference Include="..\..\Desktop\MarcusRunge.Mopr.Workbench.csproj" />
 	</ItemGroup>
 </Project>
