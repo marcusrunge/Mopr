@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:loc="clr-namespace:MarcusRunge.Toolbox.Localization.Wpf;assembly=MarcusRunge.Toolbox.Localization.Wpf"
+             xmlns:globalization="clr-namespace:System.Globalization;assembly=System.Runtime"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:prism="http://prismlibrary.com/"
              xmlns:properties="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties"
@@ -242,6 +243,15 @@
                           Command="{Binding MeasureCommand}"
                           Content="{x:Static properties:Resources.CommandBar_Measure}"
                           IsChecked="{Binding IsMeasureActive, Mode=OneWay}" />
+
+            <TextBlock Margin="0,0,5,0" VerticalAlignment="Center" Text="{x:Static properties:Resources.CommandBar_MeasurementType}" />
+            <ComboBox Width="112" Margin="0,0,8,0" VerticalAlignment="Center" ItemsSource="{Binding MeasurementTypes}" SelectedItem="{Binding ActiveMeasurementType, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Converter={StaticResource EnumDescriptionValueConverter}, ConverterCulture={x:Static globalization:CultureInfo.CurrentUICulture}}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
 
             <Button Margin="0,0,8,0"
                     Command="{Binding ResetViewCommand}"

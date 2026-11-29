@@ -275,7 +275,16 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
                 return ResourceManager.GetString("CommandBar_Measure", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Gets the localized measurement type label.
+        /// </summary>
+        public static string CommandBar_MeasurementType {
+            get {
+                return ResourceManager.GetString("CommandBar_MeasurementType", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Open ähnelt.
         /// </summary>
@@ -536,7 +545,16 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
                 return ResourceManager.GetString("Measurement_DefaultTitle", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Gets the localized default title for an angle measurement.
+        /// </summary>
+        public static string Measurement_AngleDefaultTitle {
+            get {
+                return ResourceManager.GetString("Measurement_AngleDefaultTitle", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Measurement {0:0.0} mm ähnelt.
         /// </summary>
@@ -599,7 +617,16 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
                 return ResourceManager.GetString("Measurement_LabelPixelFormat", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Gets the localized angle value label.
+        /// </summary>
+        public static string Measurement_LabelAngleFormat {
+            get {
+                return ResourceManager.GetString("Measurement_LabelAngleFormat", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Measurements ähnelt.
         /// </summary>
@@ -878,7 +905,16 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
                 return ResourceManager.GetString("Status_MeasurementMillimeterFormat", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Gets the localized angle status format.
+        /// </summary>
+        public static string Status_MeasurementAngleFormat {
+            get {
+                return ResourceManager.GetString("Status_MeasurementAngleFormat", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Measurement: {0:0.0} px ähnelt.
         /// </summary>

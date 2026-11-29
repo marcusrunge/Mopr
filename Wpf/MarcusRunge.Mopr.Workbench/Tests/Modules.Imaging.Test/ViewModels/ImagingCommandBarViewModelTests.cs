@@ -139,6 +139,17 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
         }
 
         [Fact]
+        public void Measurement_Type_Selection_Should_Be_Shared_And_Limited_To_Length_And_Angle()
+        {
+            var context = new ImagingCommandBarViewModelTestContext();
+
+            context.ViewModel.ActiveMeasurementType = MarcusRunge.Mopr.Workbench.Contracts.Enums.MeasurementType.Angle;
+
+            Assert.Equal(MarcusRunge.Mopr.Workbench.Contracts.Enums.MeasurementType.Angle, context.MeasurementTypeSelectionService.ActiveMeasurementType);
+            Assert.Equal([MarcusRunge.Mopr.Workbench.Contracts.Enums.MeasurementType.Length, MarcusRunge.Mopr.Workbench.Contracts.Enums.MeasurementType.Angle], context.ViewModel.MeasurementTypes);
+        }
+
+        [Fact]
         public void CloseStudyCommand_Should_Be_Disabled_When_No_Study_Is_Open()
         {
             var context = new ImagingCommandBarViewModelTestContext(hasOpenStudy: false);

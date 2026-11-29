@@ -50,13 +50,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
 
             // The existing session is replaced only after the complete persisted payload has been validated and mapped successfully.
             _sessionStore.Clear();
-            foreach (var hydratedMeasurement in hydratedMeasurements) _sessionStore.Load(hydratedMeasurement.Key, hydratedMeasurement.Measurement);
+            foreach (var (Key, Measurement) in hydratedMeasurements) _sessionStore.Load(Key, Measurement);
         }
 
         private ViewportMeasurementViewModel CreateMeasurement(LoadedImagingMeasurement persistedMeasurement)
         {
-            if (persistedMeasurement.MeasurementType != MeasurementType.Length || persistedMeasurement.Data is not LengthMeasurementData lengthData) throw new NotSupportedException($"Persisted measurement '{persistedMeasurement.EntityId}' has unsupported type '{persistedMeasurement.MeasurementType}'.");
-            return _changeService.CreateLoadedMeasurement(persistedMeasurement.EntityId, lengthData.StartPoint.X, lengthData.StartPoint.Y, lengthData.EndPoint.X, lengthData.EndPoint.Y, pixelSpacingX: null, pixelSpacingY: null, persistedMeasurement.Title, persistedMeasurement.Description, persistedMeasurement.CreatedAtUtc, persistedMeasurement.ModifiedAtUtc);
+            if (persistedMeasurement.MeasurementType is not (MeasurementType.Length or MeasurementType.Angle)) throw new NotSupportedException($"Persisted measurement '{persistedMeasurement.EntityId}' has unsupported type '{persistedMeasurement.MeasurementType}'.");
+            if (persistedMeasurement.MeasurementType == MeasurementType.Length && persistedMeasurement.Data is not LengthMeasurementData || persistedMeasurement.MeasurementType == MeasurementType.Angle && persistedMeasurement.Data is not AngleMeasurementData) throw new NotSupportedException($"Persisted measurement '{persistedMeasurement.EntityId}' has data inconsistent with type '{persistedMeasurement.MeasurementType}'.");
+            return _changeService.CreateLoadedMeasurement(persistedMeasurement.EntityId, persistedMeasurement.MeasurementType, persistedMeasurement.Data, persistedMeasurement.Title, persistedMeasurement.Description, persistedMeasurement.CreatedAtUtc, persistedMeasurement.ModifiedAtUtc);
         }
 
         private static ImagingMeasurementInstanceKey CreateKey(LoadedImagingMeasurement persistedMeasurement) => new(persistedMeasurement.StudyInstanceUid, persistedMeasurement.SeriesInstanceUid, persistedMeasurement.SopInstanceUid, persistedMeasurement.FrameIndex);

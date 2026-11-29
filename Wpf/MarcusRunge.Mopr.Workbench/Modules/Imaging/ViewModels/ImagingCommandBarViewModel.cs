@@ -4,6 +4,7 @@ using MarcusRunge.Mopr.Workbench.Core.Mvvm;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Events;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Models;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties;
+using MarcusRunge.Mopr.Workbench.Modules.Imaging.Services;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts.Studies;
@@ -14,6 +15,7 @@ using Prism.Commands;
 using Prism.Dialogs;
 using Prism.Events;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -33,8 +35,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private readonly IImagingSessionApplicationService _imagingSessionApplicationService;
         private readonly IImagingSessionService _imagingSessionService;
         private readonly IImportedSeriesLoadService _importedSeriesLoader;
+        private readonly IImagingMeasurementTypeSelectionService _measurementTypeSelectionService;
         private readonly IApplication _wpf;
         private ImagingTool _activeTool;
+        private MeasurementType _activeMeasurementType;
         private DelegateCommand? _applyCtBoneWindowCommand, _applyCtBrainWindowCommand, _applyCtLungWindowCommand, _applyCtMediastinumWindowCommand, _cancelOpenCommand, _closeStudyCommand, _crosshairCommand, _flipHorizontalCommand, _flipVerticalCommand, _importCommand, _layoutCommand, _measureCommand, _openCommand, _openImportedSeriesCommand, _panCommand, _resetFlipCommand, _resetRotationCommand, _resetViewCommand, _resetWindowLevelToDefaultCommand, _rotateLeftCommand, _rotateRightCommand, _saveCommand, _windowLevelCommand, _zoomCommand;
         private ImagingLayout _currentLayout;
 
@@ -44,13 +48,16 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         private string _statusText = Resources.CommandBar_Status;
 
-        public ImagingCommandBarViewModel(ICore core, IApplication wpf, PrismDialogService dialogService, IEventAggregator eventAggregator, ViewportSynchronizationSettingsViewModel viewportSynchronization)
+        public ImagingCommandBarViewModel(ICore core, IApplication wpf, PrismDialogService dialogService, IEventAggregator eventAggregator, ViewportSynchronizationSettingsViewModel viewportSynchronization, IImagingMeasurementTypeSelectionService measurementTypeSelectionService)
         {
             _core = core ?? throw new ArgumentNullException(nameof(core));
             _wpf = wpf ?? throw new ArgumentNullException(nameof(wpf));
             _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
             _eventAggregator = eventAggregator ?? throw new ArgumentNullException(nameof(eventAggregator));
             ViewportSynchronization = viewportSynchronization ?? throw new ArgumentNullException(nameof(viewportSynchronization));
+            _measurementTypeSelectionService = measurementTypeSelectionService ?? throw new ArgumentNullException(nameof(measurementTypeSelectionService));
+            _activeMeasurementType = _measurementTypeSelectionService.ActiveMeasurementType;
+            _measurementTypeSelectionService.ActiveMeasurementTypeChanged += OnActiveMeasurementTypeChanged;
             _importedSeriesLoader = _wpf.StudiesService?.ImportedSeriesLoader ?? throw new InvalidOperationException("The imported-series loader has not been initialized.");
             _imagingSessionApplicationService = _wpf.ImagingSession ?? throw new InvalidOperationException("The imaging session application service has not been initialized.");
             _imagingSessionService = _core.ImagingService?.ImagingSessionService ?? throw new InvalidOperationException("The imaging session service has not been initialized.");
@@ -148,6 +155,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public bool IsZoomActive => ActiveTool == ImagingTool.Zoom;
         public DelegateCommand LayoutCommand => _layoutCommand ??= new DelegateCommand(ChangeLayout);
         public DelegateCommand MeasureCommand => _measureCommand ??= new DelegateCommand(ActivateMeasure);
+        public IReadOnlyList<MeasurementType> MeasurementTypes { get; } = [MeasurementType.Length, MeasurementType.Angle];
+        public MeasurementType ActiveMeasurementType
+        {
+            get => _activeMeasurementType;
+            set => _measurementTypeSelectionService.SetActiveMeasurementType(value);
+        }
         public string OpenButtonText => IsBusy ? Resources.CommandBar_Load : Resources.CommandBar_Open;
         public DelegateCommand OpenCommand => _openCommand ??= new DelegateCommand(async () => await OpenAsync(), CanOpen);
         public DelegateCommand OpenImportedSeriesCommand => _openImportedSeriesCommand ??= new DelegateCommand(OpenImportedSeries, CanOpenImportedSeries);
@@ -185,6 +198,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public override void Destroy()
         {
             _core.ImagingService!.ImagingToolService!.ActiveToolChanged -= OnActiveToolChanged;
+            _measurementTypeSelectionService.ActiveMeasurementTypeChanged -= OnActiveMeasurementTypeChanged;
             _core.ImagingService.ImagingLayoutService!.CurrentLayoutChanged -= OnCurrentLayoutChanged;
             _imagingSessionService.StateChanged -= OnImagingSessionStateChanged;
 
@@ -290,6 +304,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         }
 
         private void OnActiveToolChanged(object? sender, ImagingToolChangedEventArgs e) => ActiveTool = e.NewTool;
+
+        private void OnActiveMeasurementTypeChanged(object? sender, EventArgs e) => SetProperty(ref _activeMeasurementType, _measurementTypeSelectionService.ActiveMeasurementType, nameof(ActiveMeasurementType));
 
         private void OnCurrentLayoutChanged(object? sender, ImagingLayoutChangedEventArgs e) => CurrentLayout = e.NewLayout;
 

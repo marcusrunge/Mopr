@@ -1,3 +1,7 @@
+using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
+using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
+using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Services;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using Moq;
@@ -55,6 +59,44 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Services
         }
 
         [Fact]
+        public void Create_Should_Register_Angle_In_The_Same_Session_Store()
+        {
+            var context = new TestContext();
+            ViewportMeasurementViewModel measurement = CreateAngleMeasurement();
+
+            context.Store.Create(TestContext.InstanceKey, measurement);
+
+            Assert.Same(measurement, Assert.Single(context.Store.GetMeasurements(TestContext.InstanceKey)));
+            context.ChangeService.Verify(service => service.MarkCreated(measurement, TestContext.InstanceKey.StudyInstanceUid, TestContext.InstanceKey.SeriesInstanceUid, TestContext.InstanceKey.SopInstanceUid, TestContext.InstanceKey.FrameIndex), Times.Once);
+        }
+
+        [Fact]
+        public void Angle_Title_Change_Should_Keep_Angle_Type_And_Original_Payload()
+        {
+            var context = new TestContext();
+            ViewportMeasurementViewModel measurement = CreateAngleMeasurement();
+            context.Store.Load(TestContext.InstanceKey, measurement);
+
+            measurement.Title = "Updated angle";
+
+            context.ChangeService.Verify(service => service.MarkModified(measurement, It.Is<ViewportMeasurementViewModel>(original => original.Id == measurement.Id && original.MeasurementType == MeasurementType.Angle && original.Title == "Original" && original.ToChangeData().Data is AngleMeasurementData), TestContext.InstanceKey.StudyInstanceUid, TestContext.InstanceKey.SeriesInstanceUid, TestContext.InstanceKey.SopInstanceUid, TestContext.InstanceKey.FrameIndex), Times.Once);
+        }
+
+        [Fact]
+        public void Delete_Should_Register_Angle_In_The_Same_Session_Store()
+        {
+            var context = new TestContext();
+            ViewportMeasurementViewModel measurement = CreateAngleMeasurement();
+            context.Store.Load(TestContext.InstanceKey, measurement);
+
+            bool removed = context.Store.Delete(TestContext.InstanceKey, measurement);
+
+            Assert.True(removed);
+            Assert.Empty(context.Store.GetMeasurements(TestContext.InstanceKey));
+            context.ChangeService.Verify(service => service.MarkDeleted(measurement, TestContext.InstanceKey.StudyInstanceUid, TestContext.InstanceKey.SeriesInstanceUid, TestContext.InstanceKey.SopInstanceUid, TestContext.InstanceKey.FrameIndex), Times.Once);
+        }
+
+        [Fact]
         public void Delete_Should_Remove_Measurement_And_Register_Deleted_Change()
         {
             var context = new TestContext();
@@ -89,6 +131,15 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Services
             return measurement;
         }
 
+        private static ViewportMeasurementViewModel CreateAngleMeasurement()
+        {
+            var measurement = ViewportMeasurementViewModel.CreateNewAngle(new Point2D { X = 1, Y = 2 });
+            measurement.SetVertex(new Point2D { X = 3, Y = 4 });
+            measurement.Complete(5, 6);
+            measurement.Title = "Original";
+            return measurement;
+        }
+
         private sealed class TestContext
         {
             internal static readonly ImagingMeasurementInstanceKey InstanceKey = new("1.2.3", "1.2.3.4", "1.2.3.4.5");
@@ -99,6 +150,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Services
                 ChangeService.Setup(service => service.MarkCreated(It.IsAny<ViewportMeasurementViewModel>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>()));
                 ChangeService.Setup(service => service.MarkModified(It.IsAny<ViewportMeasurementViewModel>(), It.IsAny<ViewportMeasurementViewModel>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>()));
                 ChangeService.Setup(service => service.MarkDeleted(It.IsAny<ViewportMeasurementViewModel>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>()));
+                ChangeService.Setup(service => service.CreateLoadedMeasurement(It.IsAny<Guid>(), It.IsAny<MeasurementType>(), It.IsAny<MeasurementData>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<DateTime>(), It.IsAny<DateTime?>())).Returns((Guid id, MeasurementType type, MeasurementData data, string? title, string? description, DateTime createdAt, DateTime? modifiedAt) => ViewportMeasurementViewModel.CreateLoaded(id, type, data, title, description, createdAt, modifiedAt));
                 Store = new ImagingMeasurementSessionStore(ChangeService.Object);
             }
 

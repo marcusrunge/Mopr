@@ -38,6 +38,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private readonly IImagingMeasurementHydrationService _measurementHydrationService;
         private readonly IImagingMeasurementInstanceResolver _measurementInstanceResolver;
         private readonly IImagingMeasurementSessionStore _measurementSessionStore;
+        private readonly IImagingMeasurementTypeSelectionService _measurementTypeSelectionService;
         private readonly HashSet<string> _pendingRenderViewportIds = [with(StringComparer.OrdinalIgnoreCase)];
         private readonly System.Windows.Threading.DispatcherTimer _renderThrottleTimer = new();
         private readonly IViewportSliceSynchronizationCompatibilityService _viewportSliceSynchronizationCompatibilityService;
@@ -62,7 +63,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private DelegateCommand<ViewportWindowLevelDragInfo?>? _windowLevelDragCommand;
         private double _zoomFactor = 1.0, _windowLevelDragStartCenter, _windowLevelDragStartWidth;
 
-        public ImageViewerViewModel(ICore core, IApplication wpf, IDicom dicom, IImagingMeasurementContext measurementContext, IImagingMeasurementSessionStore measurementSessionStore, IImagingMeasurementInstanceResolver measurementInstanceResolver, IImagingMeasurementHydrationService measurementHydrationService, IViewportSynchronizationService viewportSynchronizationService, IViewportSliceSynchronizationCompatibilityService viewportSliceSynchronizationCompatibilityService, ViewportSynchronizationSettingsViewModel viewportSynchronization, IEventAggregator eventAggregator)
+        public ImageViewerViewModel(ICore core, IApplication wpf, IDicom dicom, IImagingMeasurementContext measurementContext, IImagingMeasurementSessionStore measurementSessionStore, IImagingMeasurementTypeSelectionService measurementTypeSelectionService, IImagingMeasurementInstanceResolver measurementInstanceResolver, IImagingMeasurementHydrationService measurementHydrationService, IViewportSynchronizationService viewportSynchronizationService, IViewportSliceSynchronizationCompatibilityService viewportSliceSynchronizationCompatibilityService, ViewportSynchronizationSettingsViewModel viewportSynchronization, IEventAggregator eventAggregator)
         {
             _core = core;
             _wpf = wpf;
@@ -70,6 +71,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _eventAggregator = eventAggregator ?? throw new ArgumentNullException(nameof(eventAggregator));
             _measurementContext = measurementContext;
             _measurementSessionStore = measurementSessionStore ?? throw new ArgumentNullException(nameof(measurementSessionStore));
+            _measurementTypeSelectionService = measurementTypeSelectionService ?? throw new ArgumentNullException(nameof(measurementTypeSelectionService));
+            _measurementTypeSelectionService.ActiveMeasurementTypeChanged += OnActiveMeasurementTypeChanged;
             _measurementInstanceResolver = measurementInstanceResolver ?? throw new ArgumentNullException(nameof(measurementInstanceResolver));
             _measurementHydrationService = measurementHydrationService ?? throw new ArgumentNullException(nameof(measurementHydrationService));
             _viewportSynchronizationService = viewportSynchronizationService ?? throw new ArgumentNullException(nameof(viewportSynchronizationService));
@@ -375,6 +378,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         {
             _core.ImagingService!.ImagingSelectionService!.SelectedSeriesChanged -= OnSelectedSeriesChanged;
             _core.ImagingService!.ImagingToolService!.ActiveToolChanged -= OnActiveToolChanged;
+            _measurementTypeSelectionService.ActiveMeasurementTypeChanged -= OnActiveMeasurementTypeChanged;
             _core.ImagingService!.ImagingViewportService!.StateChanged -= OnViewportStateChanged;
             _core.ImagingService!.ImagingLayoutService!.CurrentLayoutChanged -= OnCurrentLayoutChanged;
             _core.ImagingService!.ImagingViewportSelectionService!.ActiveViewportChanged -= OnActiveViewportChanged;
@@ -705,9 +709,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private void OnActiveToolChanged(object? sender, ImagingToolChangedEventArgs e)
         {
             ActiveTool = e.NewTool;
-
-            // Every tile receives the same selected tool while retaining its own independent transform state.
             foreach (var tile in _viewportTiles.Values) tile.SetActiveTool(e.NewTool);
+        }
+
+        private void OnActiveMeasurementTypeChanged(object? sender, EventArgs e)
+        {
+            foreach (var tile in _viewportTiles.Values) tile.SetActiveMeasurementType(_measurementTypeSelectionService.ActiveMeasurementType);
         }
 
         private void OnActiveViewportChanged(object? sender, ImagingViewportSelectionChangedEventArgs e)
@@ -1191,6 +1198,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private ViewportTileViewModel RegisterViewport(string viewportId, string title)
         {
             var tile = new ViewportTileViewModel(viewportId, title, _measurementSessionStore, _measurementInstanceResolver);
+            tile.SetActiveMeasurementType(_measurementTypeSelectionService.ActiveMeasurementType);
             tile.SetActiveTool(ActiveTool);
             tile.PropertyChanged += OnViewportTilePropertyChanged;
             tile.SliceNavigationRequested += OnSliceNavigationRequested;

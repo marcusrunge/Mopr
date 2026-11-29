@@ -37,7 +37,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             ViewportSynchronizationService.Setup(value => value.GetGroups()).Returns([]);
             EventAggregator = new EventAggregator();
             ViewportSynchronizationSettings = new ViewportSynchronizationSettingsViewModel(Core.Object, ViewportSynchronizationService.Object);
-            ViewModel = new ImagingCommandBarViewModel(Core.Object, Application.Object, DialogService.Object, EventAggregator, ViewportSynchronizationSettings);
+            MeasurementTypeSelectionService = new ImagingMeasurementTypeSelectionService();
+            ViewModel = new ImagingCommandBarViewModel(Core.Object, Application.Object, DialogService.Object, EventAggregator, ViewportSynchronizationSettings, MeasurementTypeSelectionService);
         }
 
         public Mock<IApplication> Application { get; } = new();
@@ -53,6 +54,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
         public Mock<IImagingStudyService> ImagingStudyService { get; } = new();
         public Mock<IImagingToolService> ImagingToolService { get; } = new();
         public Mock<IImagingViewportService> ImagingViewportService { get; } = new();
+        public ImagingMeasurementTypeSelectionService MeasurementTypeSelectionService { get; }
         public Mock<IImagingViewportSelectionService> ImagingViewportSelectionService { get; } = new();
         public Mock<IImagingWindowLevelService> ImagingWindowLevelService { get; } = new();
         public Mock<IImportedSeriesLoadService> ImportedSeriesLoader { get; } = new();

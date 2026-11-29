@@ -1,5 +1,6 @@
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
+using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts.Imaging;
@@ -25,9 +26,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
         }
 
         /// <inheritdoc/>
-        public ViewportMeasurementViewModel CreateLoadedMeasurement(Guid entityId, double startImageX, double startImageY, double endImageX, double endImageY, double? pixelSpacingX, double? pixelSpacingY, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc)
+        public ViewportMeasurementViewModel CreateLoadedMeasurement(Guid entityId, MeasurementType measurementType, MeasurementData data, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc)
         {
-            return ViewportMeasurementViewModel.CreateLoaded(entityId, startImageX, startImageY, endImageX, endImageY, pixelSpacingX, pixelSpacingY, title, description, createdAtUtc, modifiedAtUtc);
+            ArgumentNullException.ThrowIfNull(data);
+            return ViewportMeasurementViewModel.CreateLoaded(entityId, measurementType, data, title, description, createdAtUtc, modifiedAtUtc);
         }
 
         /// <inheritdoc/>
@@ -51,6 +53,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
             ArgumentNullException.ThrowIfNull(measurement);
             ArgumentNullException.ThrowIfNull(originalMeasurement);
             if (measurement.Id != originalMeasurement.Id) throw new ArgumentException("The original and current measurement must have the same stable identity.", nameof(originalMeasurement));
+            if (measurement.MeasurementType != originalMeasurement.MeasurementType) throw new ArgumentException("The original and current measurement must have the same measurement type.", nameof(originalMeasurement));
             EnsureComplete(measurement);
             EnsureComplete(originalMeasurement);
             ImagingSessionChangeIdentity identity = CreateIdentity(measurement.Id, studyInstanceUid, seriesInstanceUid, sopInstanceUid, frameIndex);

@@ -411,6 +411,9 @@
   <data name="CommandBar_Measure" xml:space="preserve">
     <value>Messung</value>
   </data>
+  <data name="CommandBar_MeasurementType" xml:space="preserve">
+    <value>Typ</value>
+  </data>
   <data name="Tool_Measure" xml:space="preserve">
     <value>Messung</value>
   </data>
@@ -419,6 +422,9 @@
   </data>
   <data name="Status_MeasurementPixelFormat" xml:space="preserve">
     <value>Messung: {0:0.0} px</value>
+  </data>
+  <data name="Status_MeasurementAngleFormat" xml:space="preserve">
+    <value>Messung: {0:0.0}°</value>
   </data>
   <data name="Status_MeasurementPointFormat" xml:space="preserve">
     <value>Punkt: X={0} Y={1}</value>
@@ -465,6 +471,9 @@
   <data name="Measurement_LabelPixelFormat" xml:space="preserve">
     <value>{0:0.0} px</value>
   </data>
+  <data name="Measurement_LabelAngleFormat" xml:space="preserve">
+    <value>{0:0.0}°</value>
+  </data>
   <data name="Measurement_DraftLabel" xml:space="preserve">
     <value>Messung...</value>
   </data>
@@ -479,6 +488,9 @@
   </data>
   <data name="Measurement_DefaultTitle" xml:space="preserve">
     <value>Messung</value>
+  </data>
+  <data name="Measurement_AngleDefaultTitle" xml:space="preserve">
+    <value>Winkelmessung</value>
   </data>
   <data name="Measurement_DefaultTitleMillimeterFormat" xml:space="preserve">
     <value>Messung {0:0.0} mm</value>

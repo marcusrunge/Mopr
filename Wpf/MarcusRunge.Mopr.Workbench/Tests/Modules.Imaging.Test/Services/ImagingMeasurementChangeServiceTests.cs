@@ -1,5 +1,7 @@
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
+using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
+using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Services;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts;
@@ -20,6 +22,29 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Services
             context.Service.MarkCreated(measurement, TestContext.StudyInstanceUid, TestContext.SeriesInstanceUid, TestContext.SopInstanceUid);
 
             context.ChangeTracker.Verify(tracker => tracker.MarkChanged(It.Is<ImagingSessionChangeIdentity>(identity => identity.EntityType == "Measurement" && identity.EntityId == measurement.Id && identity.StudyInstanceUid == TestContext.StudyInstanceUid && identity.SeriesInstanceUid == TestContext.SeriesInstanceUid && identity.SopInstanceUid == TestContext.SopInstanceUid), ImagingSessionChangeState.Created, null, It.Is<ImagingMeasurementChangeData>(data => data.MeasurementType == MeasurementType.Length && data.Title == "Length")), Times.Once);
+        }
+
+        [Fact]
+        public void MarkCreated_Should_Register_Typed_Angle_Payload()
+        {
+            var context = new TestContext();
+            ViewportMeasurementViewModel measurement = CreateCompletedAngleMeasurement();
+
+            context.Service.MarkCreated(measurement, TestContext.StudyInstanceUid, TestContext.SeriesInstanceUid, TestContext.SopInstanceUid, 12);
+
+            context.ChangeTracker.Verify(tracker => tracker.MarkChanged(It.Is<ImagingSessionChangeIdentity>(identity => identity.EntityId == measurement.Id && identity.FrameIndex == 12), ImagingSessionChangeState.Created, null, It.Is<ImagingMeasurementChangeData>(data => data.MeasurementType == MeasurementType.Angle && data.Data is AngleMeasurementData)), Times.Once);
+        }
+
+        [Fact]
+        public void MarkModified_Should_Register_Current_And_Original_Angle_Data()
+        {
+            var context = new TestContext();
+            ViewportMeasurementViewModel original = CreateCompletedAngleMeasurement();
+            ViewportMeasurementViewModel current = ViewportMeasurementViewModel.CreateLoadedAngle(original.Id, new Point2D { X = 1, Y = 2 }, new Point2D { X = 3, Y = 4 }, new Point2D { X = 6, Y = 7 }, "Updated", "Description", original.CreatedAtUtc, DateTime.UtcNow);
+
+            context.Service.MarkModified(current, original, TestContext.StudyInstanceUid, TestContext.SeriesInstanceUid, TestContext.SopInstanceUid, 12);
+
+            context.ChangeTracker.Verify(tracker => tracker.MarkChanged(It.IsAny<ImagingSessionChangeIdentity>(), ImagingSessionChangeState.Modified, It.Is<ImagingMeasurementChangeData>(data => data.MeasurementType == MeasurementType.Angle && data.Data is AngleMeasurementData), It.Is<ImagingMeasurementChangeData>(data => data.MeasurementType == MeasurementType.Angle && data.Data is AngleMeasurementData)), Times.Once);
         }
 
         [Fact]
@@ -49,7 +74,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Services
             var context = new TestContext();
             var entityId = Guid.NewGuid();
 
-            ViewportMeasurementViewModel measurement = context.Service.CreateLoadedMeasurement(entityId, 1, 2, 3, 4, 0.5, 0.5, "Loaded", "Persisted", DateTime.UtcNow.AddMinutes(-5), DateTime.UtcNow);
+            ViewportMeasurementViewModel measurement = context.Service.CreateLoadedMeasurement(entityId, MeasurementType.Length, new LengthMeasurementData { StartPoint = new Point2D { X = 1, Y = 2 }, EndPoint = new Point2D { X = 3, Y = 4 } }, "Loaded", "Persisted", DateTime.UtcNow.AddMinutes(-5), DateTime.UtcNow);
 
             Assert.Equal(entityId, measurement.Id);
             Assert.True(measurement.IsComplete);
@@ -62,6 +87,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Services
             var measurement = new ViewportMeasurementViewModel(1, 2) { Title = "Length" };
             measurement.SetPixelSpacing(0.5, 0.5);
             measurement.Complete(3, 4);
+            return measurement;
+        }
+
+        private static ViewportMeasurementViewModel CreateCompletedAngleMeasurement()
+        {
+            var measurement = ViewportMeasurementViewModel.CreateNewAngle(new Point2D { X = 1, Y = 2 });
+            measurement.SetVertex(new Point2D { X = 3, Y = 4 });
+            measurement.Complete(5, 6);
             return measurement;
         }
 

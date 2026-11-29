@@ -1,3 +1,4 @@
+using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using System;
@@ -126,13 +127,22 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
                 Child = textBlock
             };
 
-            var labelX = (startPoint.X + endPoint.X) / 2.0 + 8.0;
-            var labelY = (startPoint.Y + endPoint.Y) / 2.0 - 22.0;
-
-            SetLeft(border, Math.Max(0, labelX));
-            SetTop(border, Math.Max(0, labelY));
-
+            DrawLabelAt(border, new Point((startPoint.X + endPoint.X) / 2.0 + 8.0, (startPoint.Y + endPoint.Y) / 2.0 - 22.0));
             Children.Add(border);
+        }
+
+        private void DrawLabel(string text, Point anchorPoint)
+        {
+            var textBlock = new TextBlock { Text = text, Foreground = new SolidColorBrush(Color.FromRgb(0xDD, 0xE5, 0xEC)), FontSize = 11, FontWeight = FontWeights.SemiBold };
+            var border = new Border { Background = new SolidColorBrush(Color.FromArgb(0xCC, 0x10, 0x16, 0x1C)), BorderBrush = new SolidColorBrush(Color.FromRgb(0x60, 0xE1, 0xEB)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 2, 5, 2), Child = textBlock };
+            DrawLabelAt(border, new Point(anchorPoint.X + 8.0, anchorPoint.Y - 22.0));
+            Children.Add(border);
+        }
+
+        private static void DrawLabelAt(Border border, Point position)
+        {
+            SetLeft(border, Math.Max(0, position.X));
+            SetTop(border, Math.Max(0, position.Y));
         }
 
         private void DrawLine(Point startPoint, Point endPoint, bool isDraft, bool isSelected)
@@ -246,66 +256,48 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
             return true;
         }
 
-        private bool TryDrawCompletedMeasurement(
-            ViewportMeasurementViewModel measurement)
+        private bool TryDrawCompletedMeasurement(ViewportMeasurementViewModel measurement)
         {
-            if (!measurement.EndImageX.HasValue || !measurement.EndImageY.HasValue)
+            if (!measurement.IsComplete || !measurement.Point2ImageX.HasValue || !measurement.Point2ImageY.HasValue || !TryConvertImagePointToHostPosition(measurement.Point1ImageX, measurement.Point1ImageY, out var point1) || !TryConvertImagePointToHostPosition(measurement.Point2ImageX.Value, measurement.Point2ImageY.Value, out var point2)) return false;
+            if (measurement.MeasurementType == Contracts.Enums.MeasurementType.Angle)
             {
-                return false;
+                if (!measurement.VertexImageX.HasValue || !measurement.VertexImageY.HasValue || !TryConvertImagePointToHostPosition(measurement.VertexImageX.Value, measurement.VertexImageY.Value, out var vertex)) return false;
+                DrawLine(point1, vertex, isDraft: false, measurement.IsSelected);
+                DrawLine(vertex, point2, isDraft: false, measurement.IsSelected);
+                DrawMarker(point1, measurement.IsSelected);
+                DrawMarker(vertex, measurement.IsSelected);
+                DrawMarker(point2, measurement.IsSelected);
+                if (!string.IsNullOrWhiteSpace(measurement.LabelText)) DrawLabel(measurement.LabelText, vertex);
+                return true;
             }
 
-            if (!TryConvertImagePointToHostPosition(measurement.StartImageX, measurement.StartImageY, out var startPoint))
-            {
-                return false;
-            }
-
-            if (!TryConvertImagePointToHostPosition(measurement.EndImageX.Value, measurement.EndImageY.Value, out var endPoint))
-            {
-                return false;
-            }
-
-            DrawLine(startPoint, endPoint, isDraft: false, isSelected: measurement.IsSelected);
-
-            DrawMarker(startPoint, measurement.IsSelected);
-
-            DrawMarker(endPoint, measurement.IsSelected);
-
-            if (!string.IsNullOrWhiteSpace(measurement.LabelText))
-            {
-                DrawLabel(measurement.LabelText, startPoint, endPoint);
-            }
-
+            DrawLine(point1, point2, isDraft: false, measurement.IsSelected);
+            DrawMarker(point1, measurement.IsSelected);
+            DrawMarker(point2, measurement.IsSelected);
+            if (!string.IsNullOrWhiteSpace(measurement.LabelText)) DrawLabel(measurement.LabelText, point1, point2);
             return true;
         }
 
         private bool TryDrawDraftMeasurement(ViewportMeasurementViewModel measurement)
         {
-            if (!TryConvertImagePointToHostPosition(measurement.StartImageX, measurement.StartImageY, out var startPoint))
-            {
-                return false;
-            }
+            if (!TryConvertImagePointToHostPosition(measurement.Point1ImageX, measurement.Point1ImageY, out var point1)) return false;
+            DrawMarker(point1, isSelected: false);
+            if (!measurement.PreviewPointImageX.HasValue || !measurement.PreviewPointImageY.HasValue || !TryConvertImagePointToHostPosition(measurement.PreviewPointImageX.Value, measurement.PreviewPointImageY.Value, out var previewPoint)) return true;
 
-            DrawMarker(startPoint, isSelected: false);
-
-            if (!measurement.PreviewEndImageX.HasValue || !measurement.PreviewEndImageY.HasValue)
+            if (measurement.MeasurementType == Contracts.Enums.MeasurementType.Angle && measurement.VertexImageX.HasValue && measurement.VertexImageY.HasValue)
             {
+                if (!TryConvertImagePointToHostPosition(measurement.VertexImageX.Value, measurement.VertexImageY.Value, out var vertex)) return true;
+                DrawLine(point1, vertex, isDraft: false, isSelected: false);
+                DrawMarker(vertex, isSelected: false);
+                DrawLine(vertex, previewPoint, isDraft: true, isSelected: false);
+                DrawMarker(previewPoint, isSelected: false);
+                if (!string.IsNullOrWhiteSpace(measurement.PreviewLabelText)) DrawLabel(measurement.PreviewLabelText, vertex);
                 return true;
             }
 
-            if (!TryConvertImagePointToHostPosition(measurement.PreviewEndImageX.Value, measurement.PreviewEndImageY.Value, out var previewEndPoint))
-            {
-                return true;
-            }
-
-            DrawLine(startPoint, previewEndPoint, isDraft: true, isSelected: false);
-
-            DrawMarker(previewEndPoint, isSelected: false);
-
-            if (!string.IsNullOrWhiteSpace(measurement.PreviewLabelText))
-            {
-                DrawLabel(measurement.PreviewLabelText, startPoint, previewEndPoint);
-            }
-
+            DrawLine(point1, previewPoint, isDraft: true, isSelected: false);
+            DrawMarker(previewPoint, isSelected: false);
+            if (!string.IsNullOrWhiteSpace(measurement.PreviewLabelText)) DrawLabel(measurement.PreviewLabelText, point1, previewPoint);
             return true;
         }
 

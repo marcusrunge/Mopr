@@ -1,5 +1,6 @@
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Events;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Enums;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
@@ -30,6 +31,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private readonly string _viewportId;
 
         private ViewportMeasurementViewModel? _activeMeasurementDraft, _selectedMeasurement;
+
+        private readonly ViewportMeasurementState _measurementState = new();
+
+        private MeasurementType _activeMeasurementType = MeasurementType.Length;
 
         private ImagingTool _activeTool;
 
@@ -88,6 +93,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             {
                 if (SetProperty(ref _activeTool, value))
                 {
+                    ResetMeasurementDraft();
                     RaisePropertyChanged(nameof(IsPanActive));
                     RaisePropertyChanged(nameof(IsZoomActive));
                 }
@@ -96,11 +102,18 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public bool CanZoomIn => _transformState.CanZoomIn;
         public bool CanZoomOut => _transformState.CanZoomOut;
+        public MeasurementType ActiveMeasurementType => _activeMeasurementType;
 
         public DicomImageFrame? CurrentDicomFrame
         {
             get => _currentDicomFrame;
-            set => SetProperty(ref _currentDicomFrame, value);
+            set
+            {
+                if (!SetProperty(ref _currentDicomFrame, value)) return;
+                foreach (var measurement in Measurements) measurement.SetPixelSpacing(value?.PixelSpacingX, value?.PixelSpacingY);
+                ActiveMeasurementDraft?.SetPixelSpacing(value?.PixelSpacingX, value?.PixelSpacingY);
+                RaiseMeasurementPropertiesChanged();
+            }
         }
 
         public string CurrentFileDisplayText => string.IsNullOrWhiteSpace(CurrentFileName) ? $"{Resources.ViewportTile_File}: -" : $"{Resources.ViewportTile_File}: {CurrentFileName}";
@@ -226,6 +239,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         {
             get
             {
+                if (ActiveMeasurementDraft?.PreviewAngleDegrees.HasValue == true)
+                {
+                    return string.Format(Resources.Status_MeasurementAngleFormat, ActiveMeasurementDraft.PreviewAngleDegrees.Value);
+                }
+
                 if (ActiveMeasurementDraft?.PreviewDistanceMillimeters.HasValue == true)
                 {
                     return string.Format(Resources.Status_MeasurementMillimeterFormat, ActiveMeasurementDraft.PreviewDistanceMillimeters.Value);
@@ -241,6 +259,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 if (lastMeasurement == null)
                 {
                     return Resources.Status_MeasurementEmpty;
+                }
+
+                if (lastMeasurement.AngleDegrees.HasValue)
+                {
+                    return string.Format(Resources.Status_MeasurementAngleFormat, lastMeasurement.AngleDegrees.Value);
                 }
 
                 if (lastMeasurement.DistanceMillimeters.HasValue)
@@ -354,30 +377,33 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public void BeginOrCompleteMeasurement(double imageX, double imageY)
         {
-            if (ActiveMeasurementDraft == null)
+            if (!_measurementState.TrySetNextPoint(imageX, imageY)) return;
+            if (_measurementState.PointCount == 1)
             {
-                ActiveMeasurementDraft = new ViewportMeasurementViewModel(imageX, imageY);
-
+                ActiveMeasurementDraft = _activeMeasurementType == MeasurementType.Angle ? ViewportMeasurementViewModel.CreateNewAngle(new Point2D { X = imageX, Y = imageY }) : ViewportMeasurementViewModel.CreateNewLength(new Point2D { X = imageX, Y = imageY });
                 ActiveMeasurementDraft.SetPixelSpacing(CurrentDicomFrame?.PixelSpacingX, CurrentDicomFrame?.PixelSpacingY);
-
                 RaiseMeasurementPropertiesChanged();
-
                 return;
             }
 
-            ActiveMeasurementDraft.SetPixelSpacing(CurrentDicomFrame?.PixelSpacingX, CurrentDicomFrame?.PixelSpacingY);
+            ViewportMeasurementViewModel draft = ActiveMeasurementDraft ?? throw new InvalidOperationException("A measurement draft must exist after its first point.");
+            _measurementState.ClearPreviewPoint();
+            if (_activeMeasurementType == MeasurementType.Angle && _measurementState.PointCount == 2)
+            {
+                draft.SetVertex(new Point2D { X = imageX, Y = imageY });
+                draft.SetPixelSpacing(CurrentDicomFrame?.PixelSpacingX, CurrentDicomFrame?.PixelSpacingY);
+                RaiseMeasurementPropertiesChanged();
+                return;
+            }
 
-            ActiveMeasurementDraft.Complete(imageX, imageY);
-
-            var completedMeasurement = ActiveMeasurementDraft;
-
+            if (!_measurementState.IsComplete) return;
+            draft.SetPixelSpacing(CurrentDicomFrame?.PixelSpacingX, CurrentDicomFrame?.PixelSpacingY);
+            draft.Complete(imageX, imageY);
             ImagingMeasurementInstanceKey instanceKey = _measurementInstanceKey ?? throw new InvalidOperationException("The displayed DICOM instance is not resolved for measurement creation.");
-            _measurementSessionStore.Create(instanceKey, completedMeasurement);
-
+            _measurementSessionStore.Create(instanceKey, draft);
+            _measurementState.Clear();
             ActiveMeasurementDraft = null;
-
-            SelectedMeasurement = completedMeasurement;
-
+            SelectedMeasurement = draft;
             RaiseMeasurementPropertiesChanged();
         }
 
@@ -391,7 +417,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public void ClearMeasurements()
         {
             SelectedMeasurement = null;
-            ActiveMeasurementDraft = null;
+            ResetMeasurementDraft();
             _measurementInstanceKey = null;
             Measurements = [];
             RaiseMeasurementPropertiesChanged();
@@ -492,6 +518,16 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public void SetActiveTool(ImagingTool activeTool) => ActiveTool = activeTool;
 
+        public void SetActiveMeasurementType(MeasurementType measurementType)
+        {
+            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "Only length and angle measurements are supported.");
+            if (_activeMeasurementType == measurementType) return;
+            _activeMeasurementType = measurementType;
+            _measurementState.SetMeasurementType(measurementType);
+            ResetMeasurementDraft();
+            RaisePropertyChanged(nameof(ActiveMeasurementType));
+        }
+
         public void SetCurrentPixel(int pixelX, int pixelY, double value)
         {
             CurrentPixelX = pixelX;
@@ -550,13 +586,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public void UpdateMeasurementDraft(double imageX, double imageY)
         {
-            if (ActiveMeasurementDraft == null)
-            {
-                return;
-            }
-
-            ActiveMeasurementDraft.SetPreviewEndPoint(imageX, imageY);
-
+            if (ActiveMeasurementDraft == null) return;
+            _measurementState.SetPreviewPoint(imageX, imageY);
+            ActiveMeasurementDraft.SetPreviewPoint(imageX, imageY);
             RaiseMeasurementPropertiesChanged();
         }
 
@@ -618,6 +650,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         private void PublishLocal(ViewportStateChange change) => ViewportStateChanged?.Invoke(this, new ViewportStateChangedEventArgs(change));
 
+        private void ResetMeasurementDraft()
+        {
+            ActiveMeasurementDraft = null;
+            _measurementState.Clear();
+        }
+
         private void RaiseMeasurementPropertiesChanged()
         {
             RaisePropertyChanged(nameof(MeasurementDisplayText));
@@ -667,7 +705,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
                 ClearCurrentPixel();
                 SelectedMeasurement = null;
-                ActiveMeasurementDraft = null;
+                ResetMeasurementDraft();
             }
 
             CurrentSlice = slice;

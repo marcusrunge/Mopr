@@ -10,302 +10,92 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 {
     public sealed class ViewportMeasurementViewModel : ViewModelBase
     {
-        private readonly DateTime _createdAt;
-        private readonly Guid _id;
-        private readonly double _startImageX, _startImageY;
-
-        public ViewportMeasurementViewModel(double startImageX, double startImageY) : this(Guid.NewGuid(), startImageX, startImageY, DateTime.UtcNow, modifiedAtUtc: null)
-        {
-        }
-
-        internal ViewportMeasurementViewModel(Guid id, double startImageX, double startImageY, DateTime createdAtUtc, DateTime? modifiedAtUtc)
-        {
-            if (id == Guid.Empty) throw new ArgumentException("The measurement ID must not be empty.", nameof(id));
-            _id = id;
-            _startImageX = startImageX;
-            _startImageY = startImageY;
-            _createdAt = NormalizeUtc(createdAtUtc);
-            _modifiedAt = modifiedAtUtc.HasValue ? NormalizeUtc(modifiedAtUtc.Value) : null;
-        }
-
+        private readonly DateTime _createdAtUtc;
+        private readonly Guid _entityId;
+        private readonly double _point1ImageX, _point1ImageY;
         private string? _description, _title;
-        private double? _endImageX, _endImageY, _pixelSpacingX, _pixelSpacingY, _previewEndImageX, _previewEndImageY;
+        private double? _vertexImageX, _vertexImageY, _point2ImageX, _point2ImageY, _pixelSpacingX, _pixelSpacingY, _previewPointImageX, _previewPointImageY;
         private bool _isSelected;
-        private DateTime? _modifiedAt;
+        private DateTime? _modifiedAtUtc;
 
-        public DateTime CreatedAt => _createdAt;
-
-        public string? Description
+        public ViewportMeasurementViewModel(double startImageX, double startImageY) : this(Guid.NewGuid(), MeasurementType.Length, new Point2D { X = startImageX, Y = startImageY }, DateTime.UtcNow, null)
         {
-            get => _description;
-            set
-            {
-                if (SetProperty(ref _description, value))
-                {
-                    Touch();
-                }
-            }
         }
 
-        public string DisplayTitle
+        private ViewportMeasurementViewModel(Guid entityId, MeasurementType measurementType, Point2D point1, DateTime createdAtUtc, DateTime? modifiedAtUtc)
         {
-            get
-            {
-                if (!string.IsNullOrWhiteSpace(Title))
-                {
-                    return Title;
-                }
-
-                if (DistanceMillimeters.HasValue)
-                {
-                    return string.Format(
-                        Resources.Measurement_DefaultTitleMillimeterFormat,
-                        DistanceMillimeters.Value);
-                }
-
-                if (DistancePixels.HasValue)
-                {
-                    return string.Format(
-                        Resources.Measurement_DefaultTitlePixelFormat,
-                        DistancePixels.Value);
-                }
-
-                return Resources.Measurement_DefaultTitle;
-            }
+            if (entityId == Guid.Empty) throw new ArgumentException("The measurement entity ID must not be empty.", nameof(entityId));
+            ValidatePoint(point1, nameof(point1));
+            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "Only length and angle measurements are supported by this view model.");
+            _entityId = entityId;
+            MeasurementType = measurementType;
+            _point1ImageX = point1.X;
+            _point1ImageY = point1.Y;
+            _createdAtUtc = NormalizeUtc(createdAtUtc);
+            _modifiedAtUtc = modifiedAtUtc.HasValue ? NormalizeUtc(modifiedAtUtc.Value) : null;
         }
 
-        public double? DistanceMillimeters
-        {
-            get
-            {
-                if (!IsComplete || !HasPixelSpacing)
-                {
-                    return null;
-                }
-
-                return CalculatePhysicalDistance(
-                    StartImageX,
-                    StartImageY,
-                    EndImageX!.Value,
-                    EndImageY!.Value,
-                    PixelSpacingX!.Value,
-                    PixelSpacingY!.Value);
-            }
-        }
-
-        public double? DistancePixels
-        {
-            get
-            {
-                if (!IsComplete)
-                {
-                    return null;
-                }
-
-                return CalculateDistance(StartImageX, StartImageY, EndImageX!.Value, EndImageY!.Value);
-            }
-        }
-
-        public double? EndImageX
-        {
-            get => _endImageX;
-            private set
-            {
-                if (SetProperty(ref _endImageX, value))
-                {
-                    RaiseMeasurementPropertiesChanged();
-                }
-            }
-        }
-
-        public double? EndImageY
-        {
-            get => _endImageY;
-            private set
-            {
-                if (SetProperty(ref _endImageY, value))
-                {
-                    RaiseMeasurementPropertiesChanged();
-                }
-            }
-        }
-
-        public bool HasPixelSpacing => PixelSpacingX.HasValue && PixelSpacingY.HasValue && PixelSpacingX.Value > 0 && PixelSpacingY.Value > 0;
-
-        public bool HasPreviewEndPoint => PreviewEndImageX.HasValue && PreviewEndImageY.HasValue;
-
-        public Guid Id => _id;
-
-        public bool IsComplete => EndImageX.HasValue && EndImageY.HasValue;
-
+        public DateTime CreatedAt => _createdAtUtc;
+        public DateTime CreatedAtUtc => _createdAtUtc;
+        public string? Description { get => _description; set { if (SetProperty(ref _description, value)) Touch(); } }
+        public string DisplayTitle => !string.IsNullOrWhiteSpace(Title) ? Title : MeasurementType == MeasurementType.Angle ? Resources.Measurement_AngleDefaultTitle : DistanceMillimeters.HasValue ? string.Format(Resources.Measurement_DefaultTitleMillimeterFormat, DistanceMillimeters.Value) : DistancePixels.HasValue ? string.Format(Resources.Measurement_DefaultTitlePixelFormat, DistancePixels.Value) : Resources.Measurement_DefaultTitle;
+        public double? DistanceMillimeters => MeasurementType == MeasurementType.Length && IsComplete && HasPixelSpacing ? CalculateDistance(Point1ImageX, Point1ImageY, Point2ImageX!.Value, Point2ImageY!.Value, PixelSpacingX!.Value, PixelSpacingY!.Value) : null;
+        public double? DistancePixels => MeasurementType == MeasurementType.Length && IsComplete ? CalculateDistance(Point1ImageX, Point1ImageY, Point2ImageX!.Value, Point2ImageY!.Value, 1, 1) : null;
+        public double? EndImageX => MeasurementType == MeasurementType.Length ? Point2ImageX : null;
+        public double? EndImageY => MeasurementType == MeasurementType.Length ? Point2ImageY : null;
+        public double? AngleDegrees => MeasurementType == MeasurementType.Angle && IsComplete ? CalculateAngle(Point1ImageX, Point1ImageY, VertexImageX!.Value, VertexImageY!.Value, Point2ImageX!.Value, Point2ImageY!.Value, PixelSpacingX, PixelSpacingY) : null;
+        public bool HasPixelSpacing => PixelSpacingX is > 0 && PixelSpacingY is > 0 && double.IsFinite(PixelSpacingX.Value) && double.IsFinite(PixelSpacingY.Value);
+        public bool HasPreviewEndPoint => HasPreviewPoint;
+        public bool HasPreviewPoint => PreviewPointImageX.HasValue && PreviewPointImageY.HasValue;
+        public Guid Id => _entityId;
+        public bool IsComplete => MeasurementType == MeasurementType.Length ? Point2ImageX.HasValue && Point2ImageY.HasValue : VertexImageX.HasValue && VertexImageY.HasValue && Point2ImageX.HasValue && Point2ImageY.HasValue && TryCalculateAngle(Point1ImageX, Point1ImageY, VertexImageX.Value, VertexImageY.Value, Point2ImageX.Value, Point2ImageY.Value, PixelSpacingX, PixelSpacingY, out _);
         public bool IsDraft => !IsComplete;
+        public bool IsSelected { get => _isSelected; set => SetProperty(ref _isSelected, value); }
+        public string LabelText => MeasurementType == MeasurementType.Angle ? AngleDegrees.HasValue ? string.Format(Resources.Measurement_LabelAngleFormat, AngleDegrees.Value) : string.Empty : DistanceMillimeters.HasValue ? string.Format(Resources.Measurement_LabelMillimeterFormat, DistanceMillimeters.Value) : DistancePixels.HasValue ? string.Format(Resources.Measurement_LabelPixelFormat, DistancePixels.Value) : string.Empty;
+        public DateTime? ModifiedAt { get => _modifiedAtUtc; private set => SetProperty(ref _modifiedAtUtc, value); }
+        public DateTime? ModifiedAtUtc => ModifiedAt;
+        public MeasurementType MeasurementType { get; }
+        public double? PixelSpacingX { get => _pixelSpacingX; private set { if (SetProperty(ref _pixelSpacingX, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
+        public double? PixelSpacingY { get => _pixelSpacingY; private set { if (SetProperty(ref _pixelSpacingY, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
+        public double Point1ImageX => _point1ImageX;
+        public double Point1ImageY => _point1ImageY;
+        public double? Point2ImageX { get => _point2ImageX; private set { if (SetProperty(ref _point2ImageX, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
+        public double? Point2ImageY { get => _point2ImageY; private set { if (SetProperty(ref _point2ImageY, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
+        public double? PreviewAngleDegrees => MeasurementType == MeasurementType.Angle && VertexImageX.HasValue && VertexImageY.HasValue && HasPreviewPoint ? TryCalculateAngle(Point1ImageX, Point1ImageY, VertexImageX.Value, VertexImageY.Value, PreviewPointImageX!.Value, PreviewPointImageY!.Value, PixelSpacingX, PixelSpacingY, out var angle) ? angle : null : null;
+        public double? PreviewDistanceMillimeters => MeasurementType == MeasurementType.Length && HasPreviewPoint && HasPixelSpacing ? CalculateDistance(Point1ImageX, Point1ImageY, PreviewPointImageX!.Value, PreviewPointImageY!.Value, PixelSpacingX!.Value, PixelSpacingY!.Value) : null;
+        public double? PreviewDistancePixels => MeasurementType == MeasurementType.Length && HasPreviewPoint ? CalculateDistance(Point1ImageX, Point1ImageY, PreviewPointImageX!.Value, PreviewPointImageY!.Value, 1, 1) : null;
+        public double? PreviewEndImageX => PreviewPointImageX;
+        public double? PreviewEndImageY => PreviewPointImageY;
+        public double? PreviewPointImageX { get => _previewPointImageX; private set { if (SetProperty(ref _previewPointImageX, value)) RaisePreviewPropertiesChanged(); } }
+        public double? PreviewPointImageY { get => _previewPointImageY; private set { if (SetProperty(ref _previewPointImageY, value)) RaisePreviewPropertiesChanged(); } }
+        public string PreviewLabelText => MeasurementType == MeasurementType.Angle ? PreviewAngleDegrees.HasValue ? string.Format(Resources.Measurement_LabelAngleFormat, PreviewAngleDegrees.Value) : string.Empty : PreviewDistanceMillimeters.HasValue ? string.Format(Resources.Measurement_LabelMillimeterFormat, PreviewDistanceMillimeters.Value) : PreviewDistancePixels.HasValue ? string.Format(Resources.Measurement_LabelPixelFormat, PreviewDistancePixels.Value) : string.Empty;
+        public double StartImageX => Point1ImageX;
+        public double StartImageY => Point1ImageY;
+        public double? VertexImageX { get => _vertexImageX; private set { if (SetProperty(ref _vertexImageX, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
+        public double? VertexImageY { get => _vertexImageY; private set { if (SetProperty(ref _vertexImageY, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
+        public string? Title { get => _title; set { if (SetProperty(ref _title, value)) { Touch(); RaisePropertyChanged(nameof(DisplayTitle)); } } }
 
-        public bool IsSelected
+        public static ViewportMeasurementViewModel CreateNewAngle(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Angle, point1, DateTime.UtcNow, null);
+        public static ViewportMeasurementViewModel CreateNewLength(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Length, point1, DateTime.UtcNow, null);
+
+        public static ViewportMeasurementViewModel CreateLoadedAngle(Guid entityId, Point2D point1, Point2D vertex, Point2D point2, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc)
         {
-            get => _isSelected;
-            set => SetProperty(ref _isSelected, value);
+            var measurement = new ViewportMeasurementViewModel(entityId, MeasurementType.Angle, point1, createdAtUtc, modifiedAtUtc);
+            measurement.SetPixelSpacing(null, null);
+            measurement.SetVertex(vertex);
+            measurement.Complete(point2.X, point2.Y);
+            measurement._title = title;
+            measurement._description = description;
+            measurement._modifiedAtUtc = modifiedAtUtc.HasValue ? NormalizeUtc(modifiedAtUtc.Value) : null;
+            return measurement;
         }
 
-        public string LabelText
+        public static ViewportMeasurementViewModel CreateLoadedLength(Guid entityId, Point2D point1, Point2D point2, double? pixelSpacingX, double? pixelSpacingY, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc)
         {
-            get
+            var measurement = new ViewportMeasurementViewModel(entityId, MeasurementType.Length, point1, createdAtUtc, modifiedAtUtc)
             {
-                if (DistanceMillimeters.HasValue)
-                {
-                    return string.Format(Resources.Measurement_LabelMillimeterFormat, DistanceMillimeters.Value);
-                }
-
-                if (DistancePixels.HasValue)
-                {
-                    return string.Format(Resources.Measurement_LabelPixelFormat, DistancePixels.Value);
-                }
-
-                return string.Empty;
-            }
-        }
-
-        public DateTime? ModifiedAt
-        {
-            get => _modifiedAt;
-            private set => SetProperty(ref _modifiedAt, value);
-        }
-
-        public double? PixelSpacingX
-        {
-            get => _pixelSpacingX;
-            private set
-            {
-                if (SetProperty(ref _pixelSpacingX, value))
-                {
-                    RaiseMeasurementPropertiesChanged();
-                    RaisePreviewPropertiesChanged();
-                }
-            }
-        }
-
-        public double? PixelSpacingY
-        {
-            get => _pixelSpacingY;
-            private set
-            {
-                if (SetProperty(ref _pixelSpacingY, value))
-                {
-                    RaiseMeasurementPropertiesChanged();
-                    RaisePreviewPropertiesChanged();
-                }
-            }
-        }
-
-        public double? PreviewDistanceMillimeters
-        {
-            get
-            {
-                if (!HasPreviewEndPoint || !HasPixelSpacing)
-                {
-                    return null;
-                }
-
-                return CalculatePhysicalDistance(
-                    StartImageX,
-                    StartImageY,
-                    PreviewEndImageX!.Value,
-                    PreviewEndImageY!.Value,
-                    PixelSpacingX!.Value,
-                    PixelSpacingY!.Value);
-            }
-        }
-
-        public double? PreviewDistancePixels
-        {
-            get
-            {
-                if (!HasPreviewEndPoint)
-                {
-                    return null;
-                }
-
-                return CalculateDistance(StartImageX, StartImageY, PreviewEndImageX!.Value, PreviewEndImageY!.Value);
-            }
-        }
-
-        public double? PreviewEndImageX
-        {
-            get => _previewEndImageX;
-            private set
-            {
-                if (SetProperty(ref _previewEndImageX, value))
-                {
-                    RaisePreviewPropertiesChanged();
-                }
-            }
-        }
-
-        public double? PreviewEndImageY
-        {
-            get => _previewEndImageY;
-            private set
-            {
-                if (SetProperty(ref _previewEndImageY, value))
-                {
-                    RaisePreviewPropertiesChanged();
-                }
-            }
-        }
-
-        public string PreviewLabelText
-        {
-            get
-            {
-                if (PreviewDistanceMillimeters.HasValue)
-                {
-                    return string.Format(Resources.Measurement_LabelMillimeterFormat, PreviewDistanceMillimeters.Value);
-                }
-
-                if (PreviewDistancePixels.HasValue)
-                {
-                    return string.Format(Resources.Measurement_LabelPixelFormat, PreviewDistancePixels.Value);
-                }
-
-                return string.Empty;
-            }
-        }
-
-        public double StartImageX => _startImageX;
-
-        public double StartImageY => _startImageY;
-
-        public string? Title
-        {
-            get => _title;
-            set
-            {
-                if (SetProperty(ref _title, value))
-                {
-                    Touch();
-                    RaisePropertyChanged(nameof(DisplayTitle));
-                }
-            }
-        }
-
-        public void Complete(double imageX, double imageY)
-        {
-            EndImageX = imageX;
-            EndImageY = imageY;
-
-            PreviewEndImageX = null;
-            PreviewEndImageY = null;
-
-            RaiseMeasurementPropertiesChanged();
-            RaisePreviewPropertiesChanged();
-            Touch();
-        }
-
-        internal static ViewportMeasurementViewModel CreateLoaded(Guid id, double startImageX, double startImageY, double endImageX, double endImageY, double? pixelSpacingX, double? pixelSpacingY, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc)
-        {
-            var measurement = new ViewportMeasurementViewModel(id, startImageX, startImageY, createdAtUtc, modifiedAtUtc)
-            {
-                _endImageX = endImageX,
-                _endImageY = endImageY,
+                _point2ImageX = ValidateCoordinate(point2.X, nameof(point2)),
+                _point2ImageY = ValidateCoordinate(point2.Y, nameof(point2)),
                 _pixelSpacingX = pixelSpacingX,
                 _pixelSpacingY = pixelSpacingY,
                 _title = title,
@@ -314,11 +104,35 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             return measurement;
         }
 
+        internal static ViewportMeasurementViewModel CreateLoaded(Guid entityId, MeasurementType measurementType, MeasurementData data, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc) => (measurementType, data) switch
+        {
+            (MeasurementType.Length, LengthMeasurementData length) => CreateLoadedLength(entityId, length.StartPoint, length.EndPoint, null, null, title, description, createdAtUtc, modifiedAtUtc),
+            (MeasurementType.Angle, AngleMeasurementData angle) => CreateLoadedAngle(entityId, angle.Point1, angle.Vertex, angle.Point2, title, description, createdAtUtc, modifiedAtUtc),
+            _ => throw new NotSupportedException($"Measurement type '{measurementType}' does not match a supported measurement data type.")
+        };
+
+        public void Complete(double imageX, double imageY)
+        {
+            ValidateCoordinates(imageX, imageY);
+            if (MeasurementType == MeasurementType.Angle && (!VertexImageX.HasValue || !VertexImageY.HasValue || (imageX == VertexImageX.Value && imageY == VertexImageY.Value) || (Point1ImageX == VertexImageX.Value && Point1ImageY == VertexImageY.Value))) throw new InvalidOperationException("An angle requires two non-zero arms from its vertex.");
+            Point2ImageX = imageX;
+            Point2ImageY = imageY;
+            PreviewPointImageX = null;
+            PreviewPointImageY = null;
+            if (!IsComplete) throw new InvalidOperationException("The measurement points do not form a valid measurement.");
+            Touch();
+        }
+
         public ImagingMeasurementChangeData ToChangeData()
         {
             if (!IsComplete) throw new InvalidOperationException($"Measurement '{Id}' is not complete.");
-            var data = new LengthMeasurementData { StartPoint = new Point2D { X = StartImageX, Y = StartImageY }, EndPoint = new Point2D { X = EndImageX!.Value, Y = EndImageY!.Value } };
-            return new ImagingMeasurementChangeData(MeasurementType.Length, data, Title, Description);
+            MeasurementData data = MeasurementType switch
+            {
+                MeasurementType.Length => new LengthMeasurementData { StartPoint = CreatePoint(Point1ImageX, Point1ImageY), EndPoint = CreatePoint(Point2ImageX!.Value, Point2ImageY!.Value) },
+                MeasurementType.Angle => new AngleMeasurementData { Point1 = CreatePoint(Point1ImageX, Point1ImageY), Vertex = CreatePoint(VertexImageX!.Value, VertexImageY!.Value), Point2 = CreatePoint(Point2ImageX!.Value, Point2ImageY!.Value) },
+                _ => throw new InvalidOperationException($"Measurement type '{MeasurementType}' is not supported.")
+            };
+            return new ImagingMeasurementChangeData(MeasurementType, data, Title, Description);
         }
 
         public void SetPixelSpacing(double? pixelSpacingX, double? pixelSpacingY)
@@ -327,26 +141,64 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             PixelSpacingY = pixelSpacingY;
         }
 
-        public void SetPreviewEndPoint(double imageX, double imageY)
+        public void SetPreviewEndPoint(double imageX, double imageY) => SetPreviewPoint(imageX, imageY);
+
+        public void SetPreviewPoint(double imageX, double imageY)
         {
-            PreviewEndImageX = imageX;
-            PreviewEndImageY = imageY;
+            ValidateCoordinates(imageX, imageY);
+            PreviewPointImageX = imageX;
+            PreviewPointImageY = imageY;
         }
 
-        private static double CalculateDistance(double x1, double y1, double x2, double y2)
+        public void SetVertex(Point2D vertex)
         {
-            var dx = x2 - x1;
-            var dy = y2 - y1;
-
-            return Math.Sqrt(dx * dx + dy * dy);
+            ArgumentNullException.ThrowIfNull(vertex);
+            if (MeasurementType != MeasurementType.Angle || Point2ImageX.HasValue) throw new InvalidOperationException("Only an incomplete angle measurement can accept a vertex.");
+            ValidatePoint(vertex, nameof(vertex));
+            PreviewPointImageX = null;
+            PreviewPointImageY = null;
+            VertexImageX = vertex.X;
+            VertexImageY = vertex.Y;
         }
 
-        private static double CalculatePhysicalDistance(double x1, double y1, double x2, double y2, double pixelSpacingX, double pixelSpacingY)
+        private static double? CalculateDistance(double x1, double y1, double x2, double y2, double spacingX, double spacingY)
         {
-            var dxMillimeters = (x2 - x1) * pixelSpacingX;
-            var dyMillimeters = (y2 - y1) * pixelSpacingY;
+            var dx = (x2 - x1) * spacingX;
+            var dy = (y2 - y1) * spacingY;
+            var distance = Math.Sqrt(dx * dx + dy * dy);
+            return double.IsFinite(distance) ? distance : null;
+        }
 
-            return Math.Sqrt(dxMillimeters * dxMillimeters + dyMillimeters * dyMillimeters);
+        private static Point2D CreatePoint(double x, double y) => new() { X = x, Y = y };
+
+        private static double? CalculateAngle(double point1X, double point1Y, double vertexX, double vertexY, double point2X, double point2Y, double? spacingX, double? spacingY) => TryCalculateAngle(point1X, point1Y, vertexX, vertexY, point2X, point2Y, spacingX, spacingY, out var angle) ? angle : null;
+
+        private static bool TryCalculateAngle(double point1X, double point1Y, double vertexX, double vertexY, double point2X, double point2Y, double? spacingX, double? spacingY, out double angle)
+        {
+            angle = default;
+            // Lengths use physical axis spacing, so angle vectors must use the same scaling for anisotropic pixels.
+            var scaleX = spacingX is > 0 && double.IsFinite(spacingX.Value) && spacingY is > 0 && double.IsFinite(spacingY.Value) ? spacingX.Value : 1.0;
+            var scaleY = spacingX is > 0 && double.IsFinite(spacingX.Value) && spacingY is > 0 && double.IsFinite(spacingY.Value) ? spacingY.Value : 1.0;
+            var x1 = (point1X - vertexX) * scaleX;
+            var y1 = (point1Y - vertexY) * scaleY;
+            var x2 = (point2X - vertexX) * scaleX;
+            var y2 = (point2Y - vertexY) * scaleY;
+            if (!double.IsFinite(x1) || !double.IsFinite(y1) || !double.IsFinite(x2) || !double.IsFinite(y2)) return false;
+            var magnitude1 = Math.Max(Math.Abs(x1), Math.Abs(y1));
+            var magnitude2 = Math.Max(Math.Abs(x2), Math.Abs(y2));
+            if (magnitude1 == 0 || magnitude2 == 0) return false;
+            x1 /= magnitude1; y1 /= magnitude1; x2 /= magnitude2; y2 /= magnitude2;
+            var denominator = Math.Sqrt(x1 * x1 + y1 * y1) * Math.Sqrt(x2 * x2 + y2 * y2);
+            if (!double.IsFinite(denominator) || denominator == 0) return false;
+            var cosine = Math.Clamp((x1 * x2 + y1 * y2) / denominator, -1.0, 1.0);
+            angle = Math.Acos(cosine) * (180.0 / Math.PI);
+            return double.IsFinite(angle) && angle is >= 0.0 and <= 180.0;
+        }
+
+        private void RaiseMeasurementAndPreviewPropertiesChanged()
+        {
+            RaiseMeasurementPropertiesChanged();
+            RaisePreviewPropertiesChanged();
         }
 
         private void RaiseMeasurementPropertiesChanged()
@@ -355,20 +207,33 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RaisePropertyChanged(nameof(IsDraft));
             RaisePropertyChanged(nameof(DistancePixels));
             RaisePropertyChanged(nameof(DistanceMillimeters));
+            RaisePropertyChanged(nameof(AngleDegrees));
             RaisePropertyChanged(nameof(LabelText));
             RaisePropertyChanged(nameof(DisplayTitle));
+            RaisePropertyChanged(nameof(Point2ImageX));
+            RaisePropertyChanged(nameof(Point2ImageY));
+            RaisePropertyChanged(nameof(EndImageX));
+            RaisePropertyChanged(nameof(EndImageY));
         }
 
         private void RaisePreviewPropertiesChanged()
         {
             RaisePropertyChanged(nameof(HasPreviewEndPoint));
+            RaisePropertyChanged(nameof(HasPreviewPoint));
             RaisePropertyChanged(nameof(PreviewDistancePixels));
             RaisePropertyChanged(nameof(PreviewDistanceMillimeters));
+            RaisePropertyChanged(nameof(PreviewAngleDegrees));
             RaisePropertyChanged(nameof(PreviewLabelText));
+            RaisePropertyChanged(nameof(PreviewPointImageX));
+            RaisePropertyChanged(nameof(PreviewPointImageY));
+            RaisePropertyChanged(nameof(PreviewEndImageX));
+            RaisePropertyChanged(nameof(PreviewEndImageY));
         }
 
         private static DateTime NormalizeUtc(DateTime value) => value.Kind == DateTimeKind.Utc ? value : value.ToUniversalTime();
-
+        private static double ValidateCoordinate(double value, string parameterName) => double.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(parameterName, value, "Measurement coordinates must be finite.");
+        private static void ValidateCoordinates(double x, double y) { ValidateCoordinate(x, nameof(x)); ValidateCoordinate(y, nameof(y)); }
+        private static void ValidatePoint(Point2D point, string parameterName) { ArgumentNullException.ThrowIfNull(point, parameterName); ValidateCoordinates(point.X, point.Y); }
         private void Touch() => ModifiedAt = DateTime.UtcNow;
     }
 }

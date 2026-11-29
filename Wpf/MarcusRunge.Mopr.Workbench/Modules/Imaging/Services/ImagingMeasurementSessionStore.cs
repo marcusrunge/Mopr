@@ -1,5 +1,4 @@
 using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
-using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using System;
 using System.Collections.Generic;
@@ -71,7 +70,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
         {
             if (sender is not ViewportMeasurementViewModel measurement || !IsPersistableProperty(e.PropertyName) || !_registrations.TryGetValue(measurement.Id, out var registration) || !measurement.IsComplete) return;
 
-            var originalMeasurement = ViewportMeasurementViewModel.CreateLoaded(measurement.Id, ((LengthMeasurementData)registration.OriginalValue.Data).StartPoint.X, ((LengthMeasurementData)registration.OriginalValue.Data).StartPoint.Y, ((LengthMeasurementData)registration.OriginalValue.Data).EndPoint.X, ((LengthMeasurementData)registration.OriginalValue.Data).EndPoint.Y, measurement.PixelSpacingX, measurement.PixelSpacingY, registration.OriginalValue.Title, registration.OriginalValue.Description, measurement.CreatedAt, measurement.ModifiedAt);
+            var originalValue = registration.OriginalValue;
+            var originalMeasurement = _changeService.CreateLoadedMeasurement(measurement.Id, originalValue.MeasurementType, originalValue.Data, originalValue.Title, originalValue.Description, measurement.CreatedAtUtc, measurement.ModifiedAtUtc);
+            originalMeasurement.SetPixelSpacing(measurement.PixelSpacingX, measurement.PixelSpacingY);
             _changeService.MarkModified(measurement, originalMeasurement, registration.InstanceKey.StudyInstanceUid, registration.InstanceKey.SeriesInstanceUid, registration.InstanceKey.SopInstanceUid, registration.InstanceKey.FrameIndex);
         }
 
@@ -89,7 +90,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
             if (_registrations.ContainsKey(measurement.Id)) throw new InvalidOperationException($"Measurement '{measurement.Id}' is already registered in the current imaging session.");
         }
 
-        private static bool IsPersistableProperty(string? propertyName) => propertyName is nameof(ViewportMeasurementViewModel.Title) or nameof(ViewportMeasurementViewModel.Description) or nameof(ViewportMeasurementViewModel.EndImageX) or nameof(ViewportMeasurementViewModel.EndImageY);
+        private static bool IsPersistableProperty(string? propertyName) => propertyName is nameof(ViewportMeasurementViewModel.Title) or nameof(ViewportMeasurementViewModel.Description) or nameof(ViewportMeasurementViewModel.Point2ImageX) or nameof(ViewportMeasurementViewModel.Point2ImageY) or nameof(ViewportMeasurementViewModel.VertexImageX) or nameof(ViewportMeasurementViewModel.VertexImageY);
 
         private sealed record MeasurementRegistration(ImagingMeasurementInstanceKey InstanceKey, ViewportMeasurementViewModel Measurement, ImagingMeasurementChangeData OriginalValue);
     }

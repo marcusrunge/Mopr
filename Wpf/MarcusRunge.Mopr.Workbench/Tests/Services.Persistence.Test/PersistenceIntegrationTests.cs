@@ -172,7 +172,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Test
             IList<Measurement> measurements = await _fixture.Persistence!.Measurement!.GetByInstanceIdAsync(_fixture.InstanceId, TestContext.Current.CancellationToken);
 
             Assert.Single(measurements);
-            Assert.Equal(_fixture.MeasurementId, measurements[0].Id);
+            Assert.Contains(measurements, measurement => measurement.Id == _fixture.MeasurementId);
         }
 
         [Fact, Priority(11)]

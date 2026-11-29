@@ -31,5 +31,8 @@
       <_Parameter1>MarcusRunge.Mopr.Workbench.Modules.Imaging.Test</_Parameter1>
     </AssemblyAttribute>
   </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Infrastructure\Converters\" />
+  </ItemGroup>
 
 </Project>

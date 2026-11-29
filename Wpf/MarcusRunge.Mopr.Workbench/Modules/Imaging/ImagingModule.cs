@@ -31,6 +31,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging
         public void RegisterTypes(IContainerRegistry containerRegistry)
         {
             containerRegistry.RegisterSingleton<IImagingMeasurementContext, ImagingMeasurementContext>();
+            containerRegistry.RegisterSingleton<IImagingMeasurementTypeSelectionService, ImagingMeasurementTypeSelectionService>();
             containerRegistry.RegisterSingleton<IImagingMeasurementChangeService, ImagingMeasurementChangeService>();
             containerRegistry.RegisterSingleton<IImagingMeasurementSessionStore, ImagingMeasurementSessionStore>();
             containerRegistry.RegisterSingleton<IImagingMeasurementInstanceResolver, ImagingMeasurementInstanceResolver>();

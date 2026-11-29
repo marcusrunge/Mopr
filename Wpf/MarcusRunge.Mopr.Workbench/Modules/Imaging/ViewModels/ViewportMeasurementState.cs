@@ -1,57 +1,61 @@
-﻿using System;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+using System;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 {
     public sealed class ViewportMeasurementState
     {
-        public double? DistancePixels
-        {
-            get
-            {
-                if (!HasMeasurement)
-                {
-                    return null;
-                }
+        public ViewportMeasurementState(MeasurementType measurementType = MeasurementType.Length) => SetMeasurementType(measurementType);
 
-                var dx = SecondPointX!.Value - FirstPointX!.Value;
-                var dy = SecondPointY!.Value - FirstPointY!.Value;
-
-                return Math.Sqrt(dx * dx + dy * dy);
-            }
-        }
-
-        public double? FirstPointX { get; private set; }
-
-        public double? FirstPointY { get; private set; }
-
-        public bool HasFirstPoint => FirstPointX.HasValue && FirstPointY.HasValue;
-        public bool HasMeasurement => HasFirstPoint && HasSecondPoint;
-        public bool HasSecondPoint => SecondPointX.HasValue && SecondPointY.HasValue;
-        public double? SecondPointX { get; private set; }
-
-        public double? SecondPointY { get; private set; }
+        public MeasurementType MeasurementType { get; private set; }
+        public int RequiredPointCount => MeasurementType switch { MeasurementType.Length => 2, MeasurementType.Angle => 3, _ => throw new InvalidOperationException($"Measurement type '{MeasurementType}' is not supported.") };
+        public int PointCount => HasPoint1 ? HasVertex && MeasurementType == MeasurementType.Angle ? HasPoint2 ? 3 : 2 : HasPoint2 ? 2 : 1 : 0;
+        public bool HasPoint1 => Point1X.HasValue && Point1Y.HasValue;
+        public bool HasVertex => VertexX.HasValue && VertexY.HasValue;
+        public bool HasPoint2 => Point2X.HasValue && Point2Y.HasValue;
+        public bool IsComplete => PointCount == RequiredPointCount;
+        public double? Point1X { get; private set; }
+        public double? Point1Y { get; private set; }
+        public double? VertexX { get; private set; }
+        public double? VertexY { get; private set; }
+        public double? Point2X { get; private set; }
+        public double? Point2Y { get; private set; }
+        public double? PreviewPointX { get; private set; }
+        public double? PreviewPointY { get; private set; }
+        public bool HasPreviewPoint => PreviewPointX.HasValue && PreviewPointY.HasValue;
 
         public void Clear()
         {
-            FirstPointX = null;
-            FirstPointY = null;
-            SecondPointX = null;
-            SecondPointY = null;
+            Point1X = Point1Y = VertexX = VertexY = Point2X = Point2Y = PreviewPointX = PreviewPointY = null;
         }
 
-        public void SetNextPoint(double imageX, double imageY)
+        public void SetMeasurementType(MeasurementType measurementType)
         {
-            if (!HasFirstPoint || HasSecondPoint)
-            {
-                FirstPointX = imageX;
-                FirstPointY = imageY;
-                SecondPointX = null;
-                SecondPointY = null;
-                return;
-            }
-
-            SecondPointX = imageX;
-            SecondPointY = imageY;
+            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "Only length and angle measurements are supported.");
+            if (MeasurementType == measurementType) return;
+            Clear();
+            MeasurementType = measurementType;
         }
+
+        public bool TrySetNextPoint(double imageX, double imageY)
+        {
+            if (!double.IsFinite(imageX) || !double.IsFinite(imageY)) return false;
+            if (!HasPoint1) { Point1X = imageX; Point1Y = imageY; return true; }
+            if (MeasurementType == MeasurementType.Angle && !HasVertex) { VertexX = imageX; VertexY = imageY; return true; }
+            if (HasPoint2) return false;
+            if (MeasurementType == MeasurementType.Angle && ((imageX == VertexX && imageY == VertexY) || (Point1X == VertexX && Point1Y == VertexY))) return false;
+            Point2X = imageX;
+            Point2Y = imageY;
+            return true;
+        }
+
+        public void SetPreviewPoint(double imageX, double imageY)
+        {
+            if (!double.IsFinite(imageX) || !double.IsFinite(imageY)) { ClearPreviewPoint(); return; }
+            PreviewPointX = imageX;
+            PreviewPointY = imageY;
+        }
+
+        public void ClearPreviewPoint() => PreviewPointX = PreviewPointY = null;
     }
 }

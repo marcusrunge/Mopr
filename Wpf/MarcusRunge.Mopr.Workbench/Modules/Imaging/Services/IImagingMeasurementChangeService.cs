@@ -1,3 +1,5 @@
+using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using System;
 
@@ -11,7 +13,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
         /// <summary>
         /// Creates a view model from one persisted measurement without registering an unsaved change.
         /// </summary>
-        ViewportMeasurementViewModel CreateLoadedMeasurement(Guid entityId, double startImageX, double startImageY, double endImageX, double endImageY, double? pixelSpacingX, double? pixelSpacingY, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc);
+        ViewportMeasurementViewModel CreateLoadedMeasurement(Guid entityId, MeasurementType measurementType, MeasurementData data, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc);
 
         /// <summary>
         /// Registers a completed new measurement as created.
