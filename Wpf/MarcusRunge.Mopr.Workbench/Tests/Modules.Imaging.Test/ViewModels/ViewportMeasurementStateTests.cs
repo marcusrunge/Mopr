@@ -41,6 +41,20 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
         }
 
         [Fact]
+        public void Rectangle_State_Should_Complete_After_Two_Confirmed_Points()
+        {
+            var state = new ViewportMeasurementState(MeasurementType.Rectangle);
+
+            Assert.Equal(2, state.RequiredPointCount);
+            Assert.True(state.TrySetNextPoint(1, 2));
+            Assert.False(state.IsComplete);
+            Assert.True(state.TrySetNextPoint(3, 4));
+            Assert.True(state.IsComplete);
+            Assert.Equal(3, state.Point2X);
+            Assert.Equal(4, state.Point2Y);
+        }
+
+        [Fact]
         public void Type_Change_Should_Clear_Points_And_Preview()
         {
             var state = new ViewportMeasurementState(MeasurementType.Angle);

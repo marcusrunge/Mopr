@@ -1,5 +1,4 @@
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
-using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Contracts.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
@@ -9,10 +8,7 @@ using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports;
 using MarcusRunge.Mopr.Workbench.Services.Dicom.Models;
 using Moq;
-using System;
-using System.Linq;
 using System.Runtime.ExceptionServices;
-using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -177,6 +173,136 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
                 store.Verify(service => service.GetMeasurements(instanceKey), Times.Once);
                 store.Verify(service => service.Create(instanceKey, It.IsAny<ViewportMeasurementViewModel>()), Times.Exactly(2));
                 store.VerifyNoOtherCalls();
+                resolver.VerifyAll();
+            });
+        }
+
+        [Fact]
+        public void Rectangle_Draft_Rendering_Selection_Transforms_Overlap_And_Delete_Should_Use_Existing_Paths()
+        {
+            RunOnSta(() =>
+            {
+                var instanceKey = new ImagingMeasurementInstanceKey("Study", "Series", "1.2.3", 0);
+                var changeService = new Mock<IImagingMeasurementChangeService>(MockBehavior.Strict);
+                changeService.Setup(service => service.MarkCreated(It.IsAny<ViewportMeasurementViewModel>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>()));
+                changeService.Setup(service => service.MarkDeleted(It.IsAny<ViewportMeasurementViewModel>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>()));
+                var store = new ImagingMeasurementSessionStore(changeService.Object);
+                var series = new SeriesInfo("Series", "CT", "Rectangle", string.Empty, 1, "Study");
+                var resolver = new Mock<IImagingMeasurementInstanceResolver>(MockBehavior.Strict);
+                resolver.Setup(service => service.Resolve(series, "image.dcm", 0)).Returns(instanceKey);
+                var tile = new ViewportTileViewModel("Viewport", "Viewport", store, resolver.Object);
+                var overlay = new MeasurementOverlayControl { Width = 200, Height = 120 };
+                overlay.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/MarcusRunge.Mopr.Workbench.Core;component/Themes/WorkbenchTheme.xaml", UriKind.Absolute) });
+                overlay.Tile = tile;
+                tile.SetImagePositions(series, [new DicomImagePosition("image.dcm", "1.2.3", 0, 1)]);
+                tile.CurrentDicomFrame = CreateFrame(0);
+                Layout(overlay);
+                tile.SetActiveMeasurementType(MeasurementType.Rectangle);
+
+                tile.BeginOrCompleteMeasurement(20, 20);
+                Assert.Single(overlay.Children.OfType<Ellipse>());
+                Assert.Empty(overlay.Children.OfType<Line>());
+                Assert.Empty(overlay.Children.OfType<Border>());
+                Assert.Empty(overlay.Children.OfType<System.Windows.Shapes.Path>());
+                tile.UpdateMeasurementDraft(60, 50);
+                Assert.Equal(4, overlay.Children.OfType<Line>().Count());
+                Assert.All(overlay.Children.OfType<Line>(), line => Assert.NotEmpty(line.StrokeDashArray));
+                Assert.Equal(2, overlay.Children.OfType<Ellipse>().Count());
+                Assert.Empty(overlay.Children.OfType<Border>());
+                Assert.Empty(overlay.Children.OfType<System.Windows.Shapes.Path>());
+
+                tile.BeginOrCompleteMeasurement(60, 50);
+                ViewportMeasurementViewModel first = Assert.Single(tile.Measurements);
+                Assert.True(first.IsComplete);
+                Assert.Null(tile.ActiveMeasurementDraft);
+                Assert.Same(first, tile.SelectedMeasurement);
+                Assert.Equal(4, overlay.Children.OfType<Line>().Count());
+                Assert.All(overlay.Children.OfType<Line>(), line =>
+                {
+                    Assert.Empty(line.StrokeDashArray);
+                    Assert.Equal(2.5, line.StrokeThickness);
+                });
+                Assert.Empty(overlay.Children.OfType<Ellipse>());
+                Assert.Empty(overlay.Children.OfType<Border>());
+                Assert.Empty(overlay.Children.OfType<System.Windows.Shapes.Path>());
+                RectangleOverlayGeometry rectangleGeometry = RectangleOverlayGeometry.Create(first.RectangleData!);
+
+                foreach (ViewportRotation rotation in new[] { ViewportRotation.None, ViewportRotation.Clockwise90, ViewportRotation.HalfTurn, ViewportRotation.CounterClockwise90 })
+                {
+                    if (tile.Rotation != rotation) tile.RotateRight();
+                    tile.SetZoomAndPan(1.7, 4, -3);
+                    tile.FlipHorizontal();
+                    tile.FlipVertical();
+                    Assert.True(ViewportImageGeometryCalculator.TryCreate(tile.CurrentDicomFrame, overlay, tile.ZoomFactor, tile.PanOffsetX, tile.PanOffsetY, tile.Rotation, tile.IsFlippedHorizontally, tile.IsFlippedVertically, out var viewportGeometry));
+                    for (int edge = 0; edge < rectangleGeometry.CornersImage.Count; edge++)
+                    {
+                        Point start = viewportGeometry.ImagePointToHostPoint(rectangleGeometry.CornersImage[edge].X, rectangleGeometry.CornersImage[edge].Y);
+                        Point end = viewportGeometry.ImagePointToHostPoint(rectangleGeometry.CornersImage[(edge + 1) % rectangleGeometry.CornersImage.Count].X, rectangleGeometry.CornersImage[(edge + 1) % rectangleGeometry.CornersImage.Count].Y);
+                        Assert.Same(first, tile.SelectRectangleAt(new Point((start.X + end.X) / 2, (start.Y + end.Y) / 2), viewportGeometry, 7));
+                    }
+                    tile.FlipHorizontal();
+                    tile.FlipVertical();
+                }
+
+                Assert.All(overlay.Children.OfType<Line>(), line => Assert.Equal(2.5, line.StrokeThickness));
+                tile.SelectMeasurement(null);
+                Assert.All(overlay.Children.OfType<Line>(), line =>
+                {
+                    Assert.Equal(1.5, line.StrokeThickness);
+                    Assert.Same(overlay.FindResource("MeasurementInnerAngleBrush"), line.Stroke);
+                });
+                Assert.True(ViewportImageGeometryCalculator.TryCreate(tile.CurrentDicomFrame, overlay, tile.ZoomFactor, tile.PanOffsetX, tile.PanOffsetY, tile.Rotation, tile.IsFlippedHorizontally, tile.IsFlippedVertically, out var finalViewportGeometry));
+                Assert.Null(tile.SelectRectangleAt(finalViewportGeometry.ImagePointToHostPoint(5, 90), finalViewportGeometry, 7));
+                Assert.Null(tile.SelectedMeasurement);
+                Point edgeStart = finalViewportGeometry.ImagePointToHostPoint(rectangleGeometry.CornersImage[0].X, rectangleGeometry.CornersImage[0].Y);
+                Point edgeEnd = finalViewportGeometry.ImagePointToHostPoint(rectangleGeometry.CornersImage[1].X, rectangleGeometry.CornersImage[1].Y);
+                Vector edgeDirection = edgeEnd - edgeStart;
+                Vector outwardNormal = new(-edgeDirection.Y, edgeDirection.X);
+                outwardNormal.Normalize();
+                Point outsideTolerance = new((edgeStart.X + edgeEnd.X) / 2 + outwardNormal.X * 8, (edgeStart.Y + edgeEnd.Y) / 2 + outwardNormal.Y * 8);
+                Assert.Null(tile.SelectRectangleAt(outsideTolerance, finalViewportGeometry, 7));
+                Assert.Null(tile.SelectedMeasurement);
+
+                tile.BeginOrCompleteMeasurement(20, 20);
+                tile.BeginOrCompleteMeasurement(60, 50);
+                ViewportMeasurementViewModel second = tile.Measurements[^1];
+                RectangleOverlayGeometry secondGeometry = RectangleOverlayGeometry.Create(second.RectangleData!);
+                Assert.True(ViewportImageGeometryCalculator.TryCreate(tile.CurrentDicomFrame, overlay, tile.ZoomFactor, tile.PanOffsetX, tile.PanOffsetY, tile.Rotation, tile.IsFlippedHorizontally, tile.IsFlippedVertically, out finalViewportGeometry));
+                Point overlapStart = finalViewportGeometry.ImagePointToHostPoint(secondGeometry.CornersImage[0].X, secondGeometry.CornersImage[0].Y);
+                Point overlapEnd = finalViewportGeometry.ImagePointToHostPoint(secondGeometry.CornersImage[1].X, secondGeometry.CornersImage[1].Y);
+                Assert.Same(second, tile.SelectRectangleAt(new Point((overlapStart.X + overlapEnd.X) / 2, (overlapStart.Y + overlapEnd.Y) / 2), finalViewportGeometry, 7));
+                Assert.Same(second, tile.SelectedMeasurement);
+                Assert.Equal(8, overlay.Children.OfType<Line>().Count());
+                tile.DeleteMeasurements([second]);
+                Assert.Single(tile.Measurements);
+                Assert.Null(tile.SelectedMeasurement);
+                Assert.Equal(4, overlay.Children.OfType<Line>().Count());
+
+                RectangleMeasurementData loadedData = new() { Center = new Point2D { X = 80, Y = 80 }, Width = 24, Height = 16, RotationDegrees = 45 };
+                ViewportMeasurementViewModel loadedRotated = ViewportMeasurementViewModel.CreateLoadedRectangle(Guid.NewGuid(), loadedData, null, null, DateTime.UtcNow, null);
+                store.Load(instanceKey, loadedRotated);
+                RectangleOverlayGeometry loadedGeometry = RectangleOverlayGeometry.Create(loadedData);
+                Assert.Equal(8, overlay.Children.OfType<Line>().Count());
+                for (int edge = 0; edge < loadedGeometry.CornersImage.Count; edge++) AssertLineBetween(overlay, new Point2D { X = loadedGeometry.CornersImage[edge].X, Y = loadedGeometry.CornersImage[edge].Y }, new Point2D { X = loadedGeometry.CornersImage[(edge + 1) % loadedGeometry.CornersImage.Count].X, Y = loadedGeometry.CornersImage[(edge + 1) % loadedGeometry.CornersImage.Count].Y }, isDashed: false);
+                Point loadedStart = finalViewportGeometry.ImagePointToHostPoint(loadedGeometry.CornersImage[0].X, loadedGeometry.CornersImage[0].Y);
+                Point loadedEnd = finalViewportGeometry.ImagePointToHostPoint(loadedGeometry.CornersImage[1].X, loadedGeometry.CornersImage[1].Y);
+                Vector loadedEdge = loadedEnd - loadedStart;
+                Vector loadedNormal = new(-loadedEdge.Y, loadedEdge.X);
+                loadedNormal.Normalize();
+                Point nearRotatedEdge = new((loadedStart.X + loadedEnd.X) / 2 + loadedNormal.X * 6.5, (loadedStart.Y + loadedEnd.Y) / 2 + loadedNormal.Y * 6.5);
+                Assert.Same(loadedRotated, tile.SelectRectangleAt(nearRotatedEdge, finalViewportGeometry, 7));
+                Point outsideRotatedTolerance = new((loadedStart.X + loadedEnd.X) / 2 + loadedNormal.X * 7.5, (loadedStart.Y + loadedEnd.Y) / 2 + loadedNormal.Y * 7.5);
+                Assert.Null(tile.SelectRectangleAt(outsideRotatedTolerance, finalViewportGeometry, 7));
+                Assert.Null(tile.SelectedMeasurement);
+                Assert.Same(loadedRotated, tile.SelectRectangleAt(new Point((loadedStart.X + loadedEnd.X) / 2, (loadedStart.Y + loadedEnd.Y) / 2), finalViewportGeometry, 7));
+                tile.DeleteMeasurements([loadedRotated]);
+                Assert.Equal(4, overlay.Children.OfType<Line>().Count());
+
+                changeService.Verify(service => service.MarkCreated(It.IsAny<ViewportMeasurementViewModel>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>()), Times.Exactly(2));
+                changeService.Verify(service => service.MarkDeleted(second, instanceKey.StudyInstanceUid, instanceKey.SeriesInstanceUid, instanceKey.SopInstanceUid, instanceKey.FrameIndex), Times.Once);
+                changeService.Verify(service => service.MarkDeleted(loadedRotated, instanceKey.StudyInstanceUid, instanceKey.SeriesInstanceUid, instanceKey.SopInstanceUid, instanceKey.FrameIndex), Times.Once);
+                changeService.Verify(service => service.MarkModified(It.IsAny<ViewportMeasurementViewModel>(), It.IsAny<ViewportMeasurementViewModel>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>()), Times.Never);
+                changeService.VerifyNoOtherCalls();
                 resolver.VerifyAll();
             });
         }

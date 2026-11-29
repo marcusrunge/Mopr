@@ -136,7 +136,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
 
         private static void SetIsBusy(ImagingCommandBarViewModelTestContext context, bool value)
         {
-            var property = typeof(Modules.Imaging.ViewModels.ImagingCommandBarViewModel).GetProperty(nameof(Modules.Imaging.ViewModels.ImagingCommandBarViewModel.IsBusy));
+            var property = typeof(Modules.Imaging.ViewModels.ImagingCommandBarViewModel).GetProperty(nameof(ImagingCommandBarViewModel.IsBusy));
 
             Assert.NotNull(property);
 

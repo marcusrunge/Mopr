@@ -183,7 +183,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Test
                 var persistenceBase = new Mock<IPersistenceBase>(MockBehavior.Strict);
                 persistenceBase.Setup(baseService => baseService.CreateDbContext()).Returns(() => new PersistenceDbContext(options));
                 IImagingSessionPersistenceService imagingSession = ImagingSessionPersistenceService.Create(persistenceBase.Object, CreationLifetime.Scoped) ?? throw new InvalidOperationException("The imaging-session persistence service could not be created.");
-                IMeasurementRepository measurementRepository = MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations.MeasurementRepository.Create(persistenceBase.Object, CreationLifetime.Scoped) ?? throw new InvalidOperationException("The measurement repository could not be created.");
+                IMeasurementRepository measurementRepository = Implementations.MeasurementRepository.Create(persistenceBase.Object, CreationLifetime.Scoped) ?? throw new InvalidOperationException("The measurement repository could not be created.");
                 return new TestPersistenceContext(imagingSession, measurementRepository, instanceId);
             }
         }

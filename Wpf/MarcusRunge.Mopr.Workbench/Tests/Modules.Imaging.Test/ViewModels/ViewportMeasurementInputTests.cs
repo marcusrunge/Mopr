@@ -1,7 +1,6 @@
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
-using MarcusRunge.Mopr.Workbench.Modules.Imaging.Enums;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Services;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using Moq;
@@ -66,6 +65,93 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             context.Tile.UpdateMeasurementDraft(20, 20);
             Assert.Null(draft.PreviewAngleDegrees);
             Assert.Empty(draft.PreviewLabelText);
+        }
+
+        [Fact]
+        public void Rectangle_Should_Create_Draft_Preview_And_Complete_Exactly_Once_In_Either_Drag_Direction()
+        {
+            var context = new TestContext();
+            context.Tile.SetActiveMeasurementType(MeasurementType.Rectangle);
+
+            context.Tile.BeginOrCompleteMeasurement(10, 20);
+            ViewportMeasurementViewModel firstDraft = Assert.IsType<ViewportMeasurementViewModel>(context.Tile.ActiveMeasurementDraft);
+            Assert.Equal(MeasurementType.Rectangle, firstDraft.MeasurementType);
+            Assert.False(firstDraft.IsComplete);
+            Assert.Null(firstDraft.RectangleData);
+            Assert.Throws<InvalidOperationException>(() => firstDraft.ToChangeData());
+            context.Store.Verify(store => store.Create(It.IsAny<ImagingMeasurementInstanceKey>(), It.IsAny<ViewportMeasurementViewModel>()), Times.Never);
+
+            context.Tile.UpdateMeasurementDraft(30, 40);
+            Assert.Equal(30, firstDraft.PreviewPointImageX);
+            Assert.Equal(40, firstDraft.PreviewPointImageY);
+            Assert.True(firstDraft.TryGetPreviewRectangleData(out RectangleMeasurementData? firstPreview));
+            Assert.Equal(20, firstPreview!.Center.X);
+            Assert.Equal(30, firstPreview.Center.Y);
+            Assert.Equal(20, firstPreview.Width);
+            Assert.Equal(20, firstPreview.Height);
+            Assert.Null(firstDraft.RectangleData);
+            context.Store.Verify(store => store.Create(It.IsAny<ImagingMeasurementInstanceKey>(), It.IsAny<ViewportMeasurementViewModel>()), Times.Never);
+
+            context.Tile.BeginOrCompleteMeasurement(30, 40);
+
+            ViewportMeasurementViewModel firstCompleted = Assert.Single(context.Measurements);
+            RectangleMeasurementData firstData = Assert.IsType<RectangleMeasurementData>(firstCompleted.ToChangeData().Data);
+            Assert.Same(firstCompleted, context.Tile.SelectedMeasurement);
+            Assert.True(firstCompleted.IsSelected);
+            Assert.True(firstCompleted.IsComplete);
+            Assert.Equal(20, firstData.Center.X);
+            Assert.Equal(30, firstData.Center.Y);
+            Assert.Equal(20, firstData.Width);
+            Assert.Equal(20, firstData.Height);
+            Assert.Null(context.Tile.ActiveMeasurementDraft);
+
+            context.Tile.BeginOrCompleteMeasurement(50, 60);
+            ViewportMeasurementViewModel reverseDraft = Assert.IsType<ViewportMeasurementViewModel>(context.Tile.ActiveMeasurementDraft);
+            context.Tile.UpdateMeasurementDraft(40, 45);
+            Assert.True(reverseDraft.TryGetPreviewRectangleData(out RectangleMeasurementData? reversePreview));
+            Assert.Equal(45, reversePreview!.Center.X);
+            Assert.Equal(52.5, reversePreview.Center.Y);
+            Assert.Equal(10, reversePreview.Width);
+            Assert.Equal(15, reversePreview.Height);
+
+            context.Tile.BeginOrCompleteMeasurement(40, 45);
+
+            Assert.Equal(2, context.Measurements.Count);
+            ViewportMeasurementViewModel reverseCompleted = context.Tile.SelectedMeasurement!;
+            RectangleMeasurementData reverseData = Assert.IsType<RectangleMeasurementData>(reverseCompleted.ToChangeData().Data);
+            Assert.Equal(45, reverseData.Center.X);
+            Assert.Equal(52.5, reverseData.Center.Y);
+            Assert.Equal(10, reverseData.Width);
+            Assert.Equal(15, reverseData.Height);
+            Assert.Same(reverseCompleted, context.Tile.SelectedMeasurement);
+            Assert.Null(context.Tile.ActiveMeasurementDraft);
+            context.Store.Verify(store => store.Create(It.IsAny<ImagingMeasurementInstanceKey>(), It.IsAny<ViewportMeasurementViewModel>()), Times.Exactly(2));
+        }
+
+        [Theory]
+        [InlineData(0, 5)]
+        [InlineData(5, 0)]
+        public void Rectangle_With_Zero_Width_Or_Height_Should_Keep_Draft_Without_Created_Change(double deltaX, double deltaY)
+        {
+            var context = new TestContext();
+            context.Tile.SetActiveMeasurementType(MeasurementType.Rectangle);
+            context.Tile.BeginOrCompleteMeasurement(10, 20);
+            ViewportMeasurementViewModel draft = Assert.IsType<ViewportMeasurementViewModel>(context.Tile.ActiveMeasurementDraft);
+            context.Tile.UpdateMeasurementDraft(10 + deltaX, 20 + deltaY);
+
+            context.Tile.BeginOrCompleteMeasurement(10 + deltaX, 20 + deltaY);
+
+            Assert.Same(draft, context.Tile.ActiveMeasurementDraft);
+            Assert.False(draft.IsComplete);
+            Assert.Null(draft.RectangleData);
+            Assert.Empty(context.Measurements);
+            context.Store.Verify(store => store.Create(It.IsAny<ImagingMeasurementInstanceKey>(), It.IsAny<ViewportMeasurementViewModel>()), Times.Never);
+
+            context.Tile.BeginOrCompleteMeasurement(11, 21);
+
+            Assert.True(draft.IsComplete);
+            Assert.Single(context.Measurements);
+            context.Store.Verify(store => store.Create(It.IsAny<ImagingMeasurementInstanceKey>(), It.IsAny<ViewportMeasurementViewModel>()), Times.Once);
         }
 
         [Fact]

@@ -139,14 +139,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
         }
 
         [Fact]
-        public void Measurement_Type_Selection_Should_Be_Shared_And_Limited_To_Length_And_Angle()
+        public void Measurement_Type_Selection_Should_Be_Shared_With_Rectangle_And_Existing_Types()
         {
             var context = new ImagingCommandBarViewModelTestContext();
 
-            context.ViewModel.ActiveMeasurementType = MarcusRunge.Mopr.Workbench.Contracts.Enums.MeasurementType.Angle;
+            context.ViewModel.ActiveMeasurementType = Contracts.Enums.MeasurementType.Rectangle;
 
-            Assert.Equal(MarcusRunge.Mopr.Workbench.Contracts.Enums.MeasurementType.Angle, context.MeasurementTypeSelectionService.ActiveMeasurementType);
-            Assert.Equal([MarcusRunge.Mopr.Workbench.Contracts.Enums.MeasurementType.Length, MarcusRunge.Mopr.Workbench.Contracts.Enums.MeasurementType.Angle], context.ViewModel.MeasurementTypes);
+            Assert.Equal(Contracts.Enums.MeasurementType.Rectangle, context.MeasurementTypeSelectionService.ActiveMeasurementType);
+            Assert.Equal([Contracts.Enums.MeasurementType.Length, Contracts.Enums.MeasurementType.Angle, Contracts.Enums.MeasurementType.Rectangle], context.ViewModel.MeasurementTypes);
         }
 
         [Fact]

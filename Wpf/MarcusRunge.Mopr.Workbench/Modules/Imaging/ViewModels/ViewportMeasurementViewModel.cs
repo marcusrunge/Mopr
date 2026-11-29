@@ -111,22 +111,32 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public static ViewportMeasurementViewModel CreateNewLength(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Length, point1, DateTime.UtcNow, null);
 
         /// <summary>
+        /// Creates an incomplete Rectangle draft whose geometry is not persistable until a second point is confirmed.
+        /// </summary>
+        public static ViewportMeasurementViewModel CreateNewRectangleDraft(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Rectangle, point1, DateTime.UtcNow, null);
+
+        /// <summary>
         /// Creates a complete axis-aligned rectangle from two finite image-coordinate points.
         /// </summary>
         public static ViewportMeasurementViewModel CreateNewRectangle(Point2D point1, Point2D point2)
         {
             ValidatePoint(point1, nameof(point1));
             ValidatePoint(point2, nameof(point2));
-            RectangleMeasurementData data = new()
+            if (!TryCreateRectangleData(point1, point2, out RectangleMeasurementData? data)) throw new ArgumentException("Rectangle points must define positive finite width and height.", nameof(point2));
+            var measurement = new ViewportMeasurementViewModel(Guid.NewGuid(), MeasurementType.Rectangle, data!.Center, DateTime.UtcNow, null)
             {
-                Center = new Point2D { X = point1.X / 2 + point2.X / 2, Y = point1.Y / 2 + point2.Y / 2 },
-                Width = Math.Abs(point2.X - point1.X),
-                Height = Math.Abs(point2.Y - point1.Y),
-                RotationDegrees = 0
+                _rectangleData = data
             };
-            var measurement = new ViewportMeasurementViewModel(Guid.NewGuid(), MeasurementType.Rectangle, data.Center, DateTime.UtcNow, null);
-            measurement._rectangleData = data.CreateValidatedCopy();
             return measurement;
+        }
+
+        internal static bool CanCreateRectangle(Point2D point1, Point2D point2) => point1 is not null && point2 is not null && double.IsFinite(point1.X) && double.IsFinite(point1.Y) && double.IsFinite(point2.X) && double.IsFinite(point2.Y) && TryCreateRectangleData(point1, point2, out _);
+
+        internal bool TryGetPreviewRectangleData(out RectangleMeasurementData? data)
+        {
+            data = null;
+            if (MeasurementType != MeasurementType.Rectangle || !HasPreviewPoint) return false;
+            return TryCreateRectangleData(new Point2D { X = Point1ImageX, Y = Point1ImageY }, new Point2D { X = PreviewPointImageX!.Value, Y = PreviewPointImageY!.Value }, out data);
         }
 
         /// <summary>
@@ -181,6 +191,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public void Complete(double imageX, double imageY)
         {
             ValidateCoordinates(imageX, imageY);
+            if (MeasurementType == MeasurementType.Rectangle)
+            {
+                if (!TryCreateRectangleData(new Point2D { X = Point1ImageX, Y = Point1ImageY }, new Point2D { X = imageX, Y = imageY }, out RectangleMeasurementData? rectangleData)) throw new InvalidOperationException("Rectangle points must define positive finite width and height.");
+                PreviewPointImageX = null;
+                PreviewPointImageY = null;
+                SetRectangleGeometry(rectangleData!);
+                return;
+            }
             if (MeasurementType == MeasurementType.Angle && (!VertexImageX.HasValue || !VertexImageY.HasValue || (imageX == VertexImageX.Value && imageY == VertexImageY.Value) || (Point1ImageX == VertexImageX.Value && Point1ImageY == VertexImageY.Value))) throw new InvalidOperationException("An angle requires two non-zero arms from its vertex.");
             Point2ImageX = imageX;
             Point2ImageY = imageY;
@@ -223,6 +241,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
             _rectangleData = normalizedGeometry;
             RaisePropertyChanged(nameof(RectangleData));
+            RaisePropertyChanged(nameof(IsComplete));
+            RaisePropertyChanged(nameof(IsDraft));
+            RaisePropertyChanged(nameof(DisplayTitle));
             Touch();
         }
 
@@ -242,6 +263,22 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             PreviewPointImageY = null;
             VertexImageX = vertex.X;
             VertexImageY = vertex.Y;
+        }
+
+        private static bool TryCreateRectangleData(Point2D point1, Point2D point2, out RectangleMeasurementData? data)
+        {
+            data = null;
+            double width = Math.Abs(point2.X - point1.X);
+            double height = Math.Abs(point2.Y - point1.Y);
+            if (!double.IsFinite(width) || width <= 0 || !double.IsFinite(height) || height <= 0) return false;
+            data = new RectangleMeasurementData
+            {
+                Center = new Point2D { X = point1.X / 2.0 + point2.X / 2.0, Y = point1.Y / 2.0 + point2.Y / 2.0 },
+                Width = width,
+                Height = height,
+                RotationDegrees = 0
+            }.CreateValidatedCopy();
+            return true;
         }
 
         private static double? CalculateDistance(double x1, double y1, double x2, double y2, double spacingX, double spacingY)

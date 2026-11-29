@@ -20,7 +20,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             ConfigureDecision(context, UnsavedChangesDecision.Save);
 
             context.ViewModel.CloseStudyCommand.Execute();
-            await WaitUntilAsync(() => context.ViewModel.StatusText == Resources.CommandBar_StudyClosed, Xunit.TestContext.Current.CancellationToken);
+            await WaitUntilAsync(() => context.ViewModel.StatusText == Resources.CommandBar_StudyClosed, TestContext.Current.CancellationToken);
 
             context.ImagingSessionApplicationService.Verify(service => service.SaveAsync(It.IsAny<CancellationToken>()), Times.Once);
             context.ImagingSessionService.Verify(service => service.Clear(), Times.Once);
@@ -36,7 +36,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             ConfigureDecision(context, UnsavedChangesDecision.Save);
 
             context.ViewModel.CloseStudyCommand.Execute();
-            await WaitUntilAsync(() => context.ViewModel.StatusText == Resources.CommandBar_SaveCompletedWithRemainingChanges, Xunit.TestContext.Current.CancellationToken);
+            await WaitUntilAsync(() => context.ViewModel.StatusText == Resources.CommandBar_SaveCompletedWithRemainingChanges, TestContext.Current.CancellationToken);
 
             context.ImagingSessionService.Verify(service => service.Clear(), Times.Never);
             context.ImagingSessionService.Verify(service => service.DiscardChangesAndClear(), Times.Never);
@@ -52,7 +52,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             ConfigureDecision(context, UnsavedChangesDecision.Save);
 
             context.ViewModel.CloseStudyCommand.Execute();
-            await WaitUntilAsync(() => context.ViewModel.StatusText == Resources.CommandBar_SaveFailed, Xunit.TestContext.Current.CancellationToken);
+            await WaitUntilAsync(() => context.ViewModel.StatusText == Resources.CommandBar_SaveFailed, TestContext.Current.CancellationToken);
 
             context.Application.Verify(service => service.ReportException(exception), Times.Once);
             context.ImagingSessionService.Verify(service => service.Clear(), Times.Never);
@@ -67,7 +67,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             ConfigureDecision(context, UnsavedChangesDecision.Save);
 
             context.ViewModel.CloseStudyCommand.Execute();
-            await WaitUntilAsync(() => context.ViewModel.StatusText == Resources.CommandBar_SaveCanceled || context.ViewModel.StatusText == Resources.CommandBar_SaveFailed, Xunit.TestContext.Current.CancellationToken);
+            await WaitUntilAsync(() => context.ViewModel.StatusText == Resources.CommandBar_SaveCanceled || context.ViewModel.StatusText == Resources.CommandBar_SaveFailed, TestContext.Current.CancellationToken);
 
             context.ImagingSessionService.Verify(service => service.Clear(), Times.Never);
             context.ImagingSessionService.Verify(service => service.DiscardChangesAndClear(), Times.Never);

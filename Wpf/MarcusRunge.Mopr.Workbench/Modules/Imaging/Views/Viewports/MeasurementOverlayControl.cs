@@ -1,4 +1,5 @@
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using System;
@@ -162,6 +163,23 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
 
         private Brush GetAngleBrush(AngleMeasurementMode mode) => (Brush)FindResource(mode == AngleMeasurementMode.Reflex ? "MeasurementReflexAngleBrush" : "MeasurementInnerAngleBrush");
 
+        private void DrawRectangle(RectangleOverlayGeometry rectangle, ViewportImageGeometry viewportGeometry, bool isDraft, bool isSelected)
+        {
+            IReadOnlyList<Point> corners = rectangle.CornersImage;
+            for (int index = 0; index < corners.Count; index++)
+            {
+                Point start = viewportGeometry.ImagePointToHostPoint(corners[index].X, corners[index].Y);
+                Point end = viewportGeometry.ImagePointToHostPoint(corners[(index + 1) % corners.Count].X, corners[(index + 1) % corners.Count].Y);
+                DrawLine(start, end, isDraft, isSelected, AngleMeasurementMode.Inner);
+            }
+        }
+
+        private bool TryCreateViewportGeometry(out ViewportImageGeometry geometry)
+        {
+            geometry = default;
+            return ViewportImageGeometryCalculator.TryCreate(Tile?.CurrentDicomFrame, this, Tile?.ZoomFactor ?? ViewportImageGeometryCalculator.DefaultZoomFactor, Tile?.PanOffsetX ?? 0.0, Tile?.PanOffsetY ?? 0.0, Tile?.Rotation ?? ViewportRotation.None, Tile?.IsFlippedHorizontally ?? false, Tile?.IsFlippedVertically ?? false, out geometry) && geometry.Placement.IsValid;
+        }
+
         private void DrawLabelAt(Border border, Point position)
         {
             border.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -229,7 +247,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
 
         private void OnMeasurementPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName is null or "" or nameof(ViewportMeasurementViewModel.AngleMode) or nameof(ViewportMeasurementViewModel.IsSelected) or nameof(ViewportMeasurementViewModel.PixelSpacingX) or nameof(ViewportMeasurementViewModel.PixelSpacingY) or nameof(ViewportMeasurementViewModel.Point2ImageX) or nameof(ViewportMeasurementViewModel.Point2ImageY) or nameof(ViewportMeasurementViewModel.PreviewPointImageX) or nameof(ViewportMeasurementViewModel.PreviewPointImageY) or nameof(ViewportMeasurementViewModel.VertexImageX) or nameof(ViewportMeasurementViewModel.VertexImageY)) UpdateOverlay();
+            if (e.PropertyName is null or "" or nameof(ViewportMeasurementViewModel.AngleMode) or nameof(ViewportMeasurementViewModel.IsSelected) or nameof(ViewportMeasurementViewModel.PixelSpacingX) or nameof(ViewportMeasurementViewModel.PixelSpacingY) or nameof(ViewportMeasurementViewModel.Point2ImageX) or nameof(ViewportMeasurementViewModel.Point2ImageY) or nameof(ViewportMeasurementViewModel.PreviewPointImageX) or nameof(ViewportMeasurementViewModel.PreviewPointImageY) or nameof(ViewportMeasurementViewModel.RectangleData) or nameof(ViewportMeasurementViewModel.VertexImageX) or nameof(ViewportMeasurementViewModel.VertexImageY)) UpdateOverlay();
         }
 
         private void OnMeasurementsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -282,8 +300,15 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
 
         private bool TryDrawCompletedMeasurement(ViewportMeasurementViewModel measurement)
         {
-            if (!measurement.IsComplete || !measurement.Point2ImageX.HasValue || !measurement.Point2ImageY.HasValue || !TryConvertImagePointToHostPosition(measurement.Point1ImageX, measurement.Point1ImageY, out var point1) || !TryConvertImagePointToHostPosition(measurement.Point2ImageX.Value, measurement.Point2ImageY.Value, out var point2)) return false;
-            if (measurement.MeasurementType == Contracts.Enums.MeasurementType.Angle)
+            if (!measurement.IsComplete) return false;
+            if (measurement.MeasurementType == MeasurementType.Rectangle)
+            {
+                if (measurement.RectangleData is not { } rectangleData || !TryCreateViewportGeometry(out var viewportGeometry)) return false;
+                DrawRectangle(RectangleOverlayGeometry.Create(rectangleData), viewportGeometry, isDraft: false, measurement.IsSelected);
+                return true;
+            }
+            if (!measurement.Point2ImageX.HasValue || !measurement.Point2ImageY.HasValue || !TryConvertImagePointToHostPosition(measurement.Point1ImageX, measurement.Point1ImageY, out var point1) || !TryConvertImagePointToHostPosition(measurement.Point2ImageX.Value, measurement.Point2ImageY.Value, out var point2)) return false;
+            if (measurement.MeasurementType == MeasurementType.Angle)
             {
                 if (!measurement.VertexImageX.HasValue || !measurement.VertexImageY.HasValue || !TryConvertImagePointToHostPosition(measurement.VertexImageX.Value, measurement.VertexImageY.Value, out var vertex)) return false;
                 DrawLine(point1, vertex, isDraft: false, measurement.IsSelected, measurement.AngleMode);
@@ -309,10 +334,18 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
 
         private bool TryDrawDraftMeasurement(ViewportMeasurementViewModel measurement)
         {
-            if (!TryConvertImagePointToHostPosition(measurement.Point1ImageX, measurement.Point1ImageY, out var point1)) return false;
+            if (measurement.IsComplete || !TryConvertImagePointToHostPosition(measurement.Point1ImageX, measurement.Point1ImageY, out var point1)) return false;
             DrawMarker(point1, isSelected: false, measurement.AngleMode);
 
-            if (measurement.MeasurementType == Contracts.Enums.MeasurementType.Angle && measurement.VertexImageX.HasValue && measurement.VertexImageY.HasValue)
+            if (measurement.MeasurementType == MeasurementType.Rectangle)
+            {
+                if (!measurement.PreviewPointImageX.HasValue || !measurement.PreviewPointImageY.HasValue || !TryConvertImagePointToHostPosition(measurement.PreviewPointImageX.Value, measurement.PreviewPointImageY.Value, out var previewPoint)) return true;
+                if (measurement.TryGetPreviewRectangleData(out RectangleMeasurementData? previewData) && TryCreateViewportGeometry(out var viewportGeometry)) DrawRectangle(RectangleOverlayGeometry.Create(previewData!), viewportGeometry, isDraft: true, isSelected: false);
+                DrawMarker(previewPoint, isSelected: false, measurement.AngleMode);
+                return true;
+            }
+
+            if (measurement.MeasurementType == MeasurementType.Angle && measurement.VertexImageX.HasValue && measurement.VertexImageY.HasValue)
             {
                 if (!TryConvertImagePointToHostPosition(measurement.VertexImageX.Value, measurement.VertexImageY.Value, out var vertex)) return true;
                 DrawLine(point1, vertex, isDraft: false, isSelected: false, measurement.AngleMode);
@@ -333,7 +366,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
             if (!measurement.PreviewPointImageX.HasValue || !measurement.PreviewPointImageY.HasValue || !TryConvertImagePointToHostPosition(measurement.PreviewPointImageX.Value, measurement.PreviewPointImageY.Value, out var firstPreviewPoint)) return true;
             DrawLine(point1, firstPreviewPoint, isDraft: true, isSelected: false, measurement.AngleMode);
             DrawMarker(firstPreviewPoint, isSelected: false, measurement.AngleMode);
-            if (measurement.MeasurementType == Contracts.Enums.MeasurementType.Length && !string.IsNullOrWhiteSpace(measurement.PreviewLabelText)) DrawLabel(measurement.PreviewLabelText, point1, firstPreviewPoint, GetAngleBrush(AngleMeasurementMode.Inner));
+            if (measurement.MeasurementType == MeasurementType.Length && !string.IsNullOrWhiteSpace(measurement.PreviewLabelText)) DrawLabel(measurement.PreviewLabelText, point1, firstPreviewPoint, GetAngleBrush(AngleMeasurementMode.Inner));
             return true;
         }
 

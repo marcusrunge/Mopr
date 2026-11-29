@@ -41,7 +41,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
 
             await WaitUntilAsync(
                 () => !context.ViewModel.IsBusy && context.ViewModel.StatusText != Resources.CommandBar_Status,
-                Xunit.TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken);
 
             Assert.Equal(Resources.CommandBar_SaveCompleted, context.ViewModel.StatusText);
             Assert.Equal(new[] { Resources.CommandBar_Saving, Resources.CommandBar_SaveCompleted }, publishedStatuses);
@@ -68,7 +68,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
 
             await WaitUntilAsync(
                 () => !context.ViewModel.IsBusy && context.ViewModel.StatusText != Resources.CommandBar_Status,
-                Xunit.TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken);
 
             Assert.Equal(Resources.CommandBar_SaveFailed, context.ViewModel.StatusText);
 

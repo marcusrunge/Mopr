@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Windows;
 using System.Windows.Media;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
@@ -377,10 +378,17 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public void BeginOrCompleteMeasurement(double imageX, double imageY)
         {
+            if (_activeMeasurementType == MeasurementType.Rectangle && _measurementState.PointCount == 1 && !ViewportMeasurementViewModel.CanCreateRectangle(new Point2D { X = _measurementState.Point1X!.Value, Y = _measurementState.Point1Y!.Value }, new Point2D { X = imageX, Y = imageY })) return;
             if (!_measurementState.TrySetNextPoint(imageX, imageY)) return;
             if (_measurementState.PointCount == 1)
             {
-                ActiveMeasurementDraft = _activeMeasurementType == MeasurementType.Angle ? ViewportMeasurementViewModel.CreateNewAngle(new Point2D { X = imageX, Y = imageY }) : ViewportMeasurementViewModel.CreateNewLength(new Point2D { X = imageX, Y = imageY });
+                Point2D point = new() { X = imageX, Y = imageY };
+                ActiveMeasurementDraft = _activeMeasurementType switch
+                {
+                    MeasurementType.Angle => ViewportMeasurementViewModel.CreateNewAngle(point),
+                    MeasurementType.Rectangle => ViewportMeasurementViewModel.CreateNewRectangleDraft(point),
+                    _ => ViewportMeasurementViewModel.CreateNewLength(point)
+                };
                 ActiveMeasurementDraft.SetPixelSpacing(CurrentDicomFrame?.PixelSpacingX, CurrentDicomFrame?.PixelSpacingY);
                 RaiseMeasurementPropertiesChanged();
                 return;
@@ -508,19 +516,32 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public void SelectMeasurement(ViewportMeasurementViewModel? measurement)
         {
-            if (measurement != null && !Measurements.Contains(measurement))
-            {
-                return;
-            }
-
+            if (measurement != null && !Measurements.Contains(measurement)) return;
             SelectedMeasurement = measurement;
+        }
+
+        internal ViewportMeasurementViewModel? SelectRectangleAt(Point hostPoint, ViewportImageGeometry geometry, double hitTolerance)
+        {
+            ViewportMeasurementViewModel? hitMeasurement = null;
+            for (int index = Measurements.Count - 1; index >= 0; index--)
+            {
+                ViewportMeasurementViewModel measurement = Measurements[index];
+                if (measurement.MeasurementType != MeasurementType.Rectangle || !measurement.IsComplete || measurement.RectangleData is not { } data) continue;
+                if (RectangleOverlayGeometry.Create(data).IsNearContour(hostPoint, geometry, hitTolerance))
+                {
+                    hitMeasurement = measurement;
+                    break;
+                }
+            }
+            SelectMeasurement(hitMeasurement);
+            return hitMeasurement;
         }
 
         public void SetActiveTool(ImagingTool activeTool) => ActiveTool = activeTool;
 
         public void SetActiveMeasurementType(MeasurementType measurementType)
         {
-            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "Only length and angle measurements are supported.");
+            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Rectangle)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not supported.");
             if (_activeMeasurementType == measurementType) return;
             _activeMeasurementType = measurementType;
             _measurementState.SetMeasurementType(measurementType);

@@ -11,6 +11,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
 {
     public sealed class ViewportInteractionBehavior : Behavior<ViewportTile>
     {
+        private const double RectangleSelectionTolerance = 7.0;
         private FrameworkElement? _interactionHost;
         private bool _isPanDragging;
         private bool _isWindowLevelDragging;
@@ -224,6 +225,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
                 return;
             }
 
+            var tile = viewportTile.Tile;
+            var selectionHost = GetInteractionHost();
+            if (tile?.CurrentDicomFrame != null && selectionHost != null && ViewportImageGeometryCalculator.TryCreate(tile.CurrentDicomFrame, selectionHost, tile.ZoomFactor, tile.PanOffsetX, tile.PanOffsetY, tile.Rotation, tile.IsFlippedHorizontally, tile.IsFlippedVertically, out var geometry)) tile.SelectRectangleAt(e.GetPosition(selectionHost), geometry, RectangleSelectionTolerance);
             e.Handled = true;
         }
 

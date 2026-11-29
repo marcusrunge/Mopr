@@ -148,7 +148,7 @@
     <value>Polygon</value>
   </data>
   <data name="MeasurementType_Rectangle" xml:space="preserve">
-    <value>Rechteck</value>
+    <value>Rechteck-ROI</value>
   </data>
   <data name="MeasurementType_Roi3D" xml:space="preserve">
     <value>3D-ROI</value>

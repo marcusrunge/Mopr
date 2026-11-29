@@ -59,11 +59,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Converters
         {
             var context = new ImagingCommandBarViewModelTestContext();
 
-            context.ViewModel.ActiveMeasurementType = MeasurementType.Angle;
+            context.ViewModel.ActiveMeasurementType = MeasurementType.Rectangle;
 
-            Assert.Equal(MeasurementType.Angle, context.MeasurementTypeSelectionService.ActiveMeasurementType);
-            Assert.Equal(MeasurementType.Angle, context.ViewModel.ActiveMeasurementType);
-            Assert.Equal([MeasurementType.Length, MeasurementType.Angle], context.ViewModel.MeasurementTypes);
+            Assert.Equal(MeasurementType.Rectangle, context.MeasurementTypeSelectionService.ActiveMeasurementType);
+            Assert.Equal(MeasurementType.Rectangle, context.ViewModel.ActiveMeasurementType);
+            Assert.Equal([MeasurementType.Length, MeasurementType.Angle, MeasurementType.Rectangle], context.ViewModel.MeasurementTypes);
             Assert.All(context.ViewModel.MeasurementTypes, value => Assert.IsType<MeasurementType>(value));
         }
 

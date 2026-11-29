@@ -18,7 +18,7 @@ public sealed class RepositoryRecoveryActionServiceTests
     public async Task RecreateDirectoryAsync_WhenAdministrativeAuthorizationIsMissing_ReturnsUnauthorized()
     {
         using var context = new RepositoryRecoveryActionServiceTestContext(isElevatedAdministrator: false);
-        var result = await context.Service.RecreateDirectoryAsync(1, context.RepositoryPath, Xunit.TestContext.Current.CancellationToken);
+        var result = await context.Service.RecreateDirectoryAsync(1, context.RepositoryPath, TestContext.Current.CancellationToken);
         Assert.Equal(RepositoryRecoveryActionStatus.Unauthorized, result.Status);
         context.Validation.Verify(service => service.ValidateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -28,7 +28,7 @@ public sealed class RepositoryRecoveryActionServiceTests
     {
         using var context = new RepositoryRecoveryActionServiceTestContext();
         context.ConfigureValidPath();
-        var result = await context.Service.RecreateDirectoryAsync(1, context.RepositoryPath, Xunit.TestContext.Current.CancellationToken);
+        var result = await context.Service.RecreateDirectoryAsync(1, context.RepositoryPath, TestContext.Current.CancellationToken);
         Assert.True(result.IsSuccess);
         Assert.Equal(Path.GetFullPath(context.RepositoryPath), result.NormalizedPath);
         Assert.True(Directory.Exists(context.RepositoryPath));
@@ -40,7 +40,7 @@ public sealed class RepositoryRecoveryActionServiceTests
         using var context = new RepositoryRecoveryActionServiceTestContext();
         context.ConfigureValidPath();
         context.Administration.Setup(service => service.UpdateAsync(It.IsAny<RepositoryLocationUpdateRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(RepositoryLocationUpdateResult.Conflict());
-        var result = await context.Service.RelocateAsync(1, "Repository", context.RepositoryPath, true, false, [1, 2, 3], Xunit.TestContext.Current.CancellationToken);
+        var result = await context.Service.RelocateAsync(1, "Repository", context.RepositoryPath, true, false, [1, 2, 3], TestContext.Current.CancellationToken);
         Assert.Equal(RepositoryRecoveryActionStatus.Conflict, result.Status);
     }
 
@@ -49,7 +49,7 @@ public sealed class RepositoryRecoveryActionServiceTests
     {
         using var context = new RepositoryRecoveryActionServiceTestContext();
         context.Administration.Setup(service => service.DeleteAsync(It.IsAny<RepositoryLocationDeleteRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(RepositoryLocationDeleteResult.DefaultRepository());
-        var result = await context.Service.RemoveAsync(1, [1, 2, 3], Xunit.TestContext.Current.CancellationToken);
+        var result = await context.Service.RemoveAsync(1, [1, 2, 3], TestContext.Current.CancellationToken);
         Assert.Equal(RepositoryRecoveryActionStatus.DefaultRepository, result.Status);
     }
 
