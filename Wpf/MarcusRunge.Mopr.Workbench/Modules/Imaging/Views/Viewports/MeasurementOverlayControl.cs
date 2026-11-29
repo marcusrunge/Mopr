@@ -311,13 +311,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
         {
             if (!TryConvertImagePointToHostPosition(measurement.Point1ImageX, measurement.Point1ImageY, out var point1)) return false;
             DrawMarker(point1, isSelected: false, measurement.AngleMode);
-            if (!measurement.PreviewPointImageX.HasValue || !measurement.PreviewPointImageY.HasValue || !TryConvertImagePointToHostPosition(measurement.PreviewPointImageX.Value, measurement.PreviewPointImageY.Value, out var previewPoint)) return true;
 
             if (measurement.MeasurementType == Contracts.Enums.MeasurementType.Angle && measurement.VertexImageX.HasValue && measurement.VertexImageY.HasValue)
             {
                 if (!TryConvertImagePointToHostPosition(measurement.VertexImageX.Value, measurement.VertexImageY.Value, out var vertex)) return true;
                 DrawLine(point1, vertex, isDraft: false, isSelected: false, measurement.AngleMode);
                 DrawMarker(vertex, isSelected: false, measurement.AngleMode);
+                if (!measurement.PreviewPointImageX.HasValue || !measurement.PreviewPointImageY.HasValue || !TryConvertImagePointToHostPosition(measurement.PreviewPointImageX.Value, measurement.PreviewPointImageY.Value, out var previewPoint)) return true;
+
                 DrawLine(vertex, previewPoint, isDraft: true, isSelected: false, measurement.AngleMode);
                 AngleOverlayArc? arc = DrawAngleArc(point1, vertex, previewPoint, measurement.AngleMode, isSelected: false);
                 DrawMarker(previewPoint, isSelected: false, measurement.AngleMode);
@@ -329,9 +330,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
                 return true;
             }
 
-            DrawLine(point1, previewPoint, isDraft: true, isSelected: false, AngleMeasurementMode.Inner);
-            DrawMarker(previewPoint, isSelected: false, AngleMeasurementMode.Inner);
-            if (!string.IsNullOrWhiteSpace(measurement.PreviewLabelText)) DrawLabel(measurement.PreviewLabelText, point1, previewPoint, GetAngleBrush(AngleMeasurementMode.Inner));
+            if (!measurement.PreviewPointImageX.HasValue || !measurement.PreviewPointImageY.HasValue || !TryConvertImagePointToHostPosition(measurement.PreviewPointImageX.Value, measurement.PreviewPointImageY.Value, out var firstPreviewPoint)) return true;
+            DrawLine(point1, firstPreviewPoint, isDraft: true, isSelected: false, measurement.AngleMode);
+            DrawMarker(firstPreviewPoint, isSelected: false, measurement.AngleMode);
+            if (measurement.MeasurementType == Contracts.Enums.MeasurementType.Length && !string.IsNullOrWhiteSpace(measurement.PreviewLabelText)) DrawLabel(measurement.PreviewLabelText, point1, firstPreviewPoint, GetAngleBrush(AngleMeasurementMode.Inner));
             return true;
         }
 

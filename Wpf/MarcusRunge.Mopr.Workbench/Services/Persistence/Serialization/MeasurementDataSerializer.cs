@@ -16,13 +16,15 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Serialization
             MeasurementType.Length => JsonSerializer.Deserialize<LengthMeasurementData>(json),
             MeasurementType.Point => JsonSerializer.Deserialize<PointMeasurementData>(json),
             MeasurementType.Polygon => JsonSerializer.Deserialize<PolygonMeasurementData>(json),
-            MeasurementType.Rectangle => JsonSerializer.Deserialize<RectangleMeasurementData>(json),
+            MeasurementType.Rectangle => DeserializeRectangle(json),
             MeasurementType.Roi3D => JsonSerializer.Deserialize<Roi3DMeasurementData>(json),
             MeasurementType.Segmentation => JsonSerializer.Deserialize<SegmentationMeasurementData>(json),
             MeasurementType.Volume => JsonSerializer.Deserialize<VolumeMeasurementData>(json),
             MeasurementType.Unknown => null,
             _ => throw new NotSupportedException($"Unsupported measurement type '{measurementType}'.")
         };
+
+        private static RectangleMeasurementData? DeserializeRectangle(string json) => JsonSerializer.Deserialize<RectangleMeasurementData>(json)?.CreateValidatedCopy();
 
         internal static MeasurementType GetMeasurementType(MeasurementData measurementData) => measurementData switch
         {
@@ -44,7 +46,8 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Serialization
         internal static string Serialize(MeasurementData measurementData)
         {
             ArgumentNullException.ThrowIfNull(measurementData);
-            return JsonSerializer.Serialize(measurementData, measurementData.GetType());
+            MeasurementData serializableData = measurementData is RectangleMeasurementData rectangle ? rectangle.CreateValidatedCopy() : measurementData;
+            return JsonSerializer.Serialize(serializableData, serializableData.GetType());
         }
     }
 }

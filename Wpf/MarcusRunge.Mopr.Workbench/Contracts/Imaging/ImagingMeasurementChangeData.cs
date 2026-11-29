@@ -17,6 +17,7 @@ namespace MarcusRunge.Mopr.Workbench.Contracts.Imaging
         {
             if (data is null) throw new ArgumentNullException(nameof(data));
             if (!MatchesType(measurementType, data)) throw new ArgumentException($"Measurement type '{measurementType}' does not match data type '{data.GetType().Name}'.", nameof(data));
+            data = data is RectangleMeasurementData rectangle ? rectangle.CreateValidatedCopy() : data;
             ValidateCoordinates(data);
 
             MeasurementType = measurementType;

@@ -19,6 +19,8 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Models.Imaging
             if (string.IsNullOrWhiteSpace(sopInstanceUid)) throw new ArgumentException("The SOP instance UID must not be empty.", nameof(sopInstanceUid));
             if (state != ImagingSessionChangeState.Deleted && data is null) throw new ArgumentNullException(nameof(data), "Created and modified measurements require measurement data.");
             if (state != ImagingSessionChangeState.Deleted && measurementType == MeasurementType.Unknown) throw new ArgumentException("Created and modified measurements require a supported measurement type.", nameof(measurementType));
+            if (state != ImagingSessionChangeState.Deleted && (measurementType == MeasurementType.Rectangle) != (data is RectangleMeasurementData)) throw new ArgumentException($"Measurement type '{measurementType}' does not match its data.", nameof(data));
+            if (data is RectangleMeasurementData rectangle) data = rectangle.CreateValidatedCopy();
 
             EntityId = entityId;
             State = state;

@@ -108,6 +108,87 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             });
         }
 
+        [Fact]
+        public void Draft_Angle_Should_Render_Committed_Arm_Without_Preview_After_Second_Measurement_Point()
+        {
+            RunOnSta(() =>
+            {
+                var instanceKey = new ImagingMeasurementInstanceKey("Study", "Series", "1.2.3", 0);
+                var measurements = new System.Collections.ObjectModel.ObservableCollection<ViewportMeasurementViewModel>();
+                var store = new Mock<IImagingMeasurementSessionStore>(MockBehavior.Strict);
+                store.Setup(service => service.GetMeasurements(instanceKey)).Returns(measurements);
+                store.Setup(service => service.Create(instanceKey, It.IsAny<ViewportMeasurementViewModel>())).Callback<ImagingMeasurementInstanceKey, ViewportMeasurementViewModel>((_, measurement) => measurements.Add(measurement));
+                var series = new SeriesInfo("Series", "CT", "Two angles", string.Empty, 1, "Study");
+                var resolver = new Mock<IImagingMeasurementInstanceResolver>(MockBehavior.Strict);
+                resolver.Setup(service => service.Resolve(series, "image.dcm", 0)).Returns(instanceKey);
+                var tile = new ViewportTileViewModel("Viewport", "Viewport", store.Object, resolver.Object);
+                var overlay = new MeasurementOverlayControl { Width = 200, Height = 120 };
+                overlay.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/MarcusRunge.Mopr.Workbench.Core;component/Themes/WorkbenchTheme.xaml", UriKind.Absolute) });
+                overlay.Tile = tile;
+                tile.SetImagePositions(series, [new DicomImagePosition("image.dcm", "1.2.3", 0, 1)]);
+                tile.CurrentDicomFrame = CreateFrame(0);
+                Layout(overlay);
+                tile.SetActiveMeasurementType(MeasurementType.Angle);
+                tile.BeginOrCompleteMeasurement(10, 20);
+                tile.BeginOrCompleteMeasurement(20, 20);
+                tile.BeginOrCompleteMeasurement(20, 10);
+                Assert.Single(measurements);
+
+                tile.BeginOrCompleteMeasurement(40, 40);
+                var draft = Assert.IsType<ViewportMeasurementViewModel>(tile.ActiveMeasurementDraft);
+                Assert.Equal(2, overlay.Children.OfType<Line>().Count());
+                Assert.Equal(4, overlay.Children.OfType<Ellipse>().Count());
+                tile.UpdateMeasurementDraft(50, 40);
+                Assert.Single(overlay.Children.OfType<Line>(), line => line.StrokeDashArray is { Count: > 0 });
+                Assert.Equal(5, overlay.Children.OfType<Ellipse>().Count());
+                AssertLineBetween(overlay, new Point2D { X = 40, Y = 40 }, new Point2D { X = 50, Y = 40 }, isDashed: true);
+
+                tile.BeginOrCompleteMeasurement(50, 40);
+                Assert.Same(draft, tile.ActiveMeasurementDraft);
+                Assert.False(draft.IsComplete);
+                Assert.Equal(50, draft.VertexImageX);
+                Assert.Equal(40, draft.VertexImageY);
+                Assert.Null(draft.PreviewPointImageX);
+                Assert.Null(draft.PreviewPointImageY);
+                Assert.Equal(3, overlay.Children.OfType<Line>().Count());
+                Assert.DoesNotContain(overlay.Children.OfType<Line>(), line => line.StrokeDashArray is { Count: > 0 });
+                Assert.Equal(5, overlay.Children.OfType<Ellipse>().Count());
+                Assert.Single(overlay.Children.OfType<System.Windows.Shapes.Path>());
+                Assert.Single(overlay.Children.OfType<Border>());
+                AssertLineBetween(overlay, new Point2D { X = 40, Y = 40 }, new Point2D { X = 50, Y = 40 }, isDashed: false);
+
+                tile.UpdateMeasurementDraft(50, 30);
+                Assert.Equal(4, overlay.Children.OfType<Line>().Count());
+                Assert.Single(overlay.Children.OfType<Line>(), line => line.StrokeDashArray is { Count: > 0 });
+                Assert.Equal(6, overlay.Children.OfType<Ellipse>().Count());
+                Assert.Equal(2, overlay.Children.OfType<System.Windows.Shapes.Path>().Count());
+                Assert.Equal(2, overlay.Children.OfType<Border>().Count());
+                AssertLineBetween(overlay, new Point2D { X = 40, Y = 40 }, new Point2D { X = 50, Y = 40 }, isDashed: false);
+                AssertLineBetween(overlay, new Point2D { X = 50, Y = 40 }, new Point2D { X = 50, Y = 30 }, isDashed: true);
+
+                tile.BeginOrCompleteMeasurement(50, 30);
+                Assert.Null(tile.ActiveMeasurementDraft);
+                Assert.Equal(2, measurements.Count);
+                Assert.Equal(4, overlay.Children.OfType<Line>().Count());
+                Assert.DoesNotContain(overlay.Children.OfType<Line>(), line => line.StrokeDashArray is { Count: > 0 });
+                Assert.Equal(6, overlay.Children.OfType<Ellipse>().Count());
+                Assert.Equal(2, overlay.Children.OfType<System.Windows.Shapes.Path>().Count());
+                Assert.Equal(2, overlay.Children.OfType<Border>().Count());
+                store.Verify(service => service.GetMeasurements(instanceKey), Times.Once);
+                store.Verify(service => service.Create(instanceKey, It.IsAny<ViewportMeasurementViewModel>()), Times.Exactly(2));
+                store.VerifyNoOtherCalls();
+                resolver.VerifyAll();
+            });
+        }
+
+        private static void AssertLineBetween(MeasurementOverlayControl overlay, Point2D imageStart, Point2D imageEnd, bool isDashed)
+        {
+            Assert.True(ViewportImageGeometryCalculator.TryCreate(overlay.Tile?.CurrentDicomFrame, overlay, overlay.Tile?.ZoomFactor ?? ViewportImageGeometryCalculator.DefaultZoomFactor, overlay.Tile?.PanOffsetX ?? 0, overlay.Tile?.PanOffsetY ?? 0, overlay.Tile?.Rotation ?? ViewportRotation.None, overlay.Tile?.IsFlippedHorizontally ?? false, overlay.Tile?.IsFlippedVertically ?? false, out var geometry));
+            Point start = geometry.ImagePointToHostPoint(imageStart.X, imageStart.Y);
+            Point end = geometry.ImagePointToHostPoint(imageEnd.X, imageEnd.Y);
+            Assert.Contains(overlay.Children.OfType<Line>(), line => (Math.Abs(line.X1 - start.X) < 0.001 && Math.Abs(line.Y1 - start.Y) < 0.001 && Math.Abs(line.X2 - end.X) < 0.001 && Math.Abs(line.Y2 - end.Y) < 0.001 || Math.Abs(line.X1 - end.X) < 0.001 && Math.Abs(line.Y1 - end.Y) < 0.001 && Math.Abs(line.X2 - start.X) < 0.001 && Math.Abs(line.Y2 - start.Y) < 0.001) && (line.StrokeDashArray is { Count: > 0 }) == isDashed);
+        }
+
         private static ViewportMeasurementViewModel CreateAngle()
         {
             var measurement = ViewportMeasurementViewModel.CreateNewAngle(new Point2D { X = 90, Y = 50 });

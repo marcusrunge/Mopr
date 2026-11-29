@@ -15,6 +15,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private readonly double _point1ImageX, _point1ImageY;
         private string? _description, _title;
         private double? _vertexImageX, _vertexImageY, _point2ImageX, _point2ImageY, _pixelSpacingX, _pixelSpacingY, _previewPointImageX, _previewPointImageY;
+        private RectangleMeasurementData? _rectangleData;
         private AngleMeasurementMode _angleMode = AngleMeasurementMode.Inner;
         private bool _isSelected;
         private DateTime? _modifiedAtUtc;
@@ -27,7 +28,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         {
             if (entityId == Guid.Empty) throw new ArgumentException("The measurement entity ID must not be empty.", nameof(entityId));
             ValidatePoint(point1, nameof(point1));
-            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "Only length and angle measurements are supported by this view model.");
+            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Rectangle)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not supported by this view model.");
             if (angleMode is not (AngleMeasurementMode.Inner or AngleMeasurementMode.Reflex)) throw new ArgumentOutOfRangeException(nameof(angleMode), angleMode, "The angle mode is not supported.");
             _entityId = entityId;
             MeasurementType = measurementType;
@@ -67,7 +68,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public bool HasPreviewEndPoint => HasPreviewPoint;
         public bool HasPreviewPoint => PreviewPointImageX.HasValue && PreviewPointImageY.HasValue;
         public Guid Id => _entityId;
-        public bool IsComplete => MeasurementType == MeasurementType.Length ? Point2ImageX.HasValue && Point2ImageY.HasValue : VertexImageX.HasValue && VertexImageY.HasValue && Point2ImageX.HasValue && Point2ImageY.HasValue && TryCalculateAngle(Point1ImageX, Point1ImageY, VertexImageX.Value, VertexImageY.Value, Point2ImageX.Value, Point2ImageY.Value, PixelSpacingX, PixelSpacingY, out _);
+        public bool IsComplete => MeasurementType switch
+        {
+            MeasurementType.Length => Point2ImageX.HasValue && Point2ImageY.HasValue,
+            MeasurementType.Angle => VertexImageX.HasValue && VertexImageY.HasValue && Point2ImageX.HasValue && Point2ImageY.HasValue && TryCalculateAngle(Point1ImageX, Point1ImageY, VertexImageX.Value, VertexImageY.Value, Point2ImageX.Value, Point2ImageY.Value, PixelSpacingX, PixelSpacingY, out _),
+            MeasurementType.Rectangle => _rectangleData is not null,
+            _ => false
+        };
         public bool IsDraft => !IsComplete;
         public bool IsSelected { get => _isSelected; set => SetProperty(ref _isSelected, value); }
         public string LabelText => MeasurementType == MeasurementType.Angle ? AngleDegrees.HasValue ? string.Format(Resources.Measurement_LabelAngleFormat, AngleDegrees.Value) : string.Empty : DistanceMillimeters.HasValue ? string.Format(Resources.Measurement_LabelMillimeterFormat, DistanceMillimeters.Value) : DistancePixels.HasValue ? string.Format(Resources.Measurement_LabelPixelFormat, DistancePixels.Value) : string.Empty;
@@ -90,6 +97,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public double? PreviewPointImageX { get => _previewPointImageX; private set { if (SetProperty(ref _previewPointImageX, value)) RaisePreviewPropertiesChanged(); } }
         public double? PreviewPointImageY { get => _previewPointImageY; private set { if (SetProperty(ref _previewPointImageY, value)) RaisePreviewPropertiesChanged(); } }
         public string PreviewLabelText => MeasurementType == MeasurementType.Angle ? PreviewAngleDegrees.HasValue ? string.Format(Resources.Measurement_LabelAngleFormat, PreviewAngleDegrees.Value) : string.Empty : PreviewDistanceMillimeters.HasValue ? string.Format(Resources.Measurement_LabelMillimeterFormat, PreviewDistanceMillimeters.Value) : PreviewDistancePixels.HasValue ? string.Format(Resources.Measurement_LabelPixelFormat, PreviewDistancePixels.Value) : string.Empty;
+        /// <summary>
+        /// Gets a validated snapshot of the rectangle's canonical image-coordinate geometry.
+        /// </summary>
+        public RectangleMeasurementData? RectangleData => _rectangleData?.CreateValidatedCopy();
         public double StartImageX => Point1ImageX;
         public double StartImageY => Point1ImageY;
         public double? VertexImageX { get => _vertexImageX; private set { if (SetProperty(ref _vertexImageX, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
@@ -98,6 +109,40 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public static ViewportMeasurementViewModel CreateNewAngle(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Angle, point1, DateTime.UtcNow, null);
         public static ViewportMeasurementViewModel CreateNewLength(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Length, point1, DateTime.UtcNow, null);
+
+        /// <summary>
+        /// Creates a complete axis-aligned rectangle from two finite image-coordinate points.
+        /// </summary>
+        public static ViewportMeasurementViewModel CreateNewRectangle(Point2D point1, Point2D point2)
+        {
+            ValidatePoint(point1, nameof(point1));
+            ValidatePoint(point2, nameof(point2));
+            RectangleMeasurementData data = new()
+            {
+                Center = new Point2D { X = point1.X / 2 + point2.X / 2, Y = point1.Y / 2 + point2.Y / 2 },
+                Width = Math.Abs(point2.X - point1.X),
+                Height = Math.Abs(point2.Y - point1.Y),
+                RotationDegrees = 0
+            };
+            var measurement = new ViewportMeasurementViewModel(Guid.NewGuid(), MeasurementType.Rectangle, data.Center, DateTime.UtcNow, null);
+            measurement._rectangleData = data.CreateValidatedCopy();
+            return measurement;
+        }
+
+        /// <summary>
+        /// Creates a loaded rectangle while preserving its persisted identity and metadata.
+        /// </summary>
+        public static ViewportMeasurementViewModel CreateLoadedRectangle(Guid entityId, RectangleMeasurementData data, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc)
+        {
+            ArgumentNullException.ThrowIfNull(data);
+            var measurement = new ViewportMeasurementViewModel(entityId, MeasurementType.Rectangle, data.Center, createdAtUtc, modifiedAtUtc)
+            {
+                _rectangleData = data.CreateValidatedCopy(),
+                _title = title,
+                _description = description
+            };
+            return measurement;
+        }
 
         public static ViewportMeasurementViewModel CreateLoadedAngle(Guid entityId, Point2D point1, Point2D vertex, Point2D point2, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc, AngleMeasurementMode angleMode = AngleMeasurementMode.Inner)
         {
@@ -129,6 +174,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         {
             (MeasurementType.Length, LengthMeasurementData length) => CreateLoadedLength(entityId, length.StartPoint, length.EndPoint, null, null, title, description, createdAtUtc, modifiedAtUtc),
             (MeasurementType.Angle, AngleMeasurementData angle) => CreateLoadedAngle(entityId, angle.Point1, angle.Vertex, angle.Point2, title, description, createdAtUtc, modifiedAtUtc, angle.AngleMode),
+            (MeasurementType.Rectangle, RectangleMeasurementData rectangle) => CreateLoadedRectangle(entityId, rectangle, title, description, createdAtUtc, modifiedAtUtc),
             _ => throw new NotSupportedException($"Measurement type '{measurementType}' does not match a supported measurement data type.")
         };
 
@@ -151,6 +197,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             {
                 MeasurementType.Length => new LengthMeasurementData { StartPoint = CreatePoint(Point1ImageX, Point1ImageY), EndPoint = CreatePoint(Point2ImageX!.Value, Point2ImageY!.Value) },
                 MeasurementType.Angle => new AngleMeasurementData { Point1 = CreatePoint(Point1ImageX, Point1ImageY), Vertex = CreatePoint(VertexImageX!.Value, VertexImageY!.Value), Point2 = CreatePoint(Point2ImageX!.Value, Point2ImageY!.Value), AngleMode = AngleMode },
+                MeasurementType.Rectangle => _rectangleData ?? throw new InvalidOperationException($"Rectangle measurement '{Id}' has no geometry."),
                 _ => throw new InvalidOperationException($"Measurement type '{MeasurementType}' is not supported.")
             };
             return new ImagingMeasurementChangeData(MeasurementType, data, Title, Description);
@@ -163,6 +210,21 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         }
 
         public void SetPreviewEndPoint(double imageX, double imageY) => SetPreviewPoint(imageX, imageY);
+
+        /// <summary>
+        /// Replaces rectangle geometry atomically after validating and normalizing the complete value.
+        /// </summary>
+        public void SetRectangleGeometry(RectangleMeasurementData geometry)
+        {
+            ArgumentNullException.ThrowIfNull(geometry);
+            if (MeasurementType != MeasurementType.Rectangle) throw new InvalidOperationException("Only rectangle measurements have rectangle geometry.");
+            RectangleMeasurementData normalizedGeometry = geometry.CreateValidatedCopy();
+            if (_rectangleData is not null && HasSameGeometry(_rectangleData, normalizedGeometry)) return;
+
+            _rectangleData = normalizedGeometry;
+            RaisePropertyChanged(nameof(RectangleData));
+            Touch();
+        }
 
         public void SetPreviewPoint(double imageX, double imageY)
         {
@@ -191,6 +253,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         }
 
         private static Point2D CreatePoint(double x, double y) => new() { X = x, Y = y };
+
+        private static bool HasSameGeometry(RectangleMeasurementData first, RectangleMeasurementData second) => first.Center.X.Equals(second.Center.X) && first.Center.Y.Equals(second.Center.Y) && first.Width.Equals(second.Width) && first.Height.Equals(second.Height) && first.RotationDegrees.Equals(second.RotationDegrees);
 
         private static double? CalculateAngle(double point1X, double point1Y, double vertexX, double vertexY, double point2X, double point2Y, double? spacingX, double? spacingY) => TryCalculateAngle(point1X, point1Y, vertexX, vertexY, point2X, point2Y, spacingX, spacingY, out var angle) ? angle : null;
 

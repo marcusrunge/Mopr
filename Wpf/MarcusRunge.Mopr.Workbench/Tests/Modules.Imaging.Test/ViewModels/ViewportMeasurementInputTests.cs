@@ -69,6 +69,49 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
         }
 
         [Fact]
+        public void Two_Consecutive_Angles_Should_Set_Second_Vertex_Immediately_And_Use_It_For_Preview()
+        {
+            var context = new TestContext();
+            context.Tile.SetActiveMeasurementType(MeasurementType.Angle);
+
+            context.Tile.BeginOrCompleteMeasurement(10, 20);
+            context.Tile.BeginOrCompleteMeasurement(20, 20);
+            context.Tile.BeginOrCompleteMeasurement(20, 10);
+            Assert.Single(context.Measurements);
+
+            context.Tile.BeginOrCompleteMeasurement(40, 40);
+            ViewportMeasurementViewModel draft = Assert.IsType<ViewportMeasurementViewModel>(context.Tile.ActiveMeasurementDraft);
+            Assert.Null(draft.VertexImageX);
+            context.Tile.UpdateMeasurementDraft(50, 40);
+            Assert.Equal(50, draft.PreviewPointImageX);
+            Assert.Equal(40, draft.PreviewPointImageY);
+
+            context.Tile.BeginOrCompleteMeasurement(50, 40);
+
+            Assert.Same(draft, context.Tile.ActiveMeasurementDraft);
+            Assert.False(draft.IsComplete);
+            Assert.Equal(50, draft.VertexImageX);
+            Assert.Equal(40, draft.VertexImageY);
+            Assert.Null(draft.PreviewPointImageX);
+            Assert.Null(draft.PreviewPointImageY);
+            Assert.Single(context.Measurements);
+
+            context.Tile.UpdateMeasurementDraft(50, 30);
+            Assert.Equal(50, draft.VertexImageX);
+            Assert.Equal(40, draft.VertexImageY);
+            Assert.Equal(50, draft.PreviewPointImageX);
+            Assert.Equal(30, draft.PreviewPointImageY);
+            Assert.Equal(90, draft.PreviewAngleDegrees);
+
+            context.Tile.BeginOrCompleteMeasurement(50, 30);
+
+            Assert.Null(context.Tile.ActiveMeasurementDraft);
+            Assert.Equal(2, context.Measurements.Count);
+            Assert.All(context.Measurements, measurement => Assert.True(measurement.IsComplete));
+            context.Store.Verify(store => store.Create(It.IsAny<ImagingMeasurementInstanceKey>(), It.IsAny<ViewportMeasurementViewModel>()), Times.Exactly(2));
+        }
+
+        [Fact]
         public void Degenerate_Third_Point_Should_Keep_Angle_Draft_Incomplete()
         {
             var context = new TestContext();

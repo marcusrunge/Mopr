@@ -1,4 +1,5 @@
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts;
@@ -55,10 +56,18 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
 
         private ViewportMeasurementViewModel CreateMeasurement(LoadedImagingMeasurement persistedMeasurement)
         {
-            if (persistedMeasurement.MeasurementType is not (MeasurementType.Length or MeasurementType.Angle)) throw new NotSupportedException($"Persisted measurement '{persistedMeasurement.EntityId}' has unsupported type '{persistedMeasurement.MeasurementType}'.");
-            if (persistedMeasurement.MeasurementType == MeasurementType.Length && persistedMeasurement.Data is not LengthMeasurementData || persistedMeasurement.MeasurementType == MeasurementType.Angle && persistedMeasurement.Data is not AngleMeasurementData) throw new NotSupportedException($"Persisted measurement '{persistedMeasurement.EntityId}' has data inconsistent with type '{persistedMeasurement.MeasurementType}'.");
-            return _changeService.CreateLoadedMeasurement(persistedMeasurement.EntityId, persistedMeasurement.MeasurementType, persistedMeasurement.Data, persistedMeasurement.Title, persistedMeasurement.Description, persistedMeasurement.CreatedAtUtc, persistedMeasurement.ModifiedAtUtc);
+            if (!IsSupportedMeasurement(persistedMeasurement.MeasurementType, persistedMeasurement.Data)) throw new NotSupportedException($"Persisted measurement '{persistedMeasurement.EntityId}' has unsupported or inconsistent type '{persistedMeasurement.MeasurementType}'.");
+            var changeData = new ImagingMeasurementChangeData(persistedMeasurement.MeasurementType, persistedMeasurement.Data, persistedMeasurement.Title, persistedMeasurement.Description);
+            return _changeService.CreateLoadedMeasurement(persistedMeasurement.EntityId, changeData.MeasurementType, changeData.Data, changeData.Title, changeData.Description, persistedMeasurement.CreatedAtUtc, persistedMeasurement.ModifiedAtUtc);
         }
+
+        private static bool IsSupportedMeasurement(MeasurementType measurementType, MeasurementData data) => (measurementType, data) switch
+        {
+            (MeasurementType.Length, LengthMeasurementData) => true,
+            (MeasurementType.Angle, AngleMeasurementData) => true,
+            (MeasurementType.Rectangle, RectangleMeasurementData) => true,
+            _ => false
+        };
 
         private static ImagingMeasurementInstanceKey CreateKey(LoadedImagingMeasurement persistedMeasurement) => new(persistedMeasurement.StudyInstanceUid, persistedMeasurement.SeriesInstanceUid, persistedMeasurement.SopInstanceUid, persistedMeasurement.FrameIndex);
     }

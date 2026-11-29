@@ -137,6 +137,149 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             Assert.Throws<ArgumentOutOfRangeException>(() => measurement.SetPreviewPoint(double.PositiveInfinity, 0));
         }
 
+        [Fact]
+        public void Rectangle_From_Two_Points_Should_Create_Complete_Axis_Aligned_Geometry()
+        {
+            ViewportMeasurementViewModel measurement = ViewportMeasurementViewModel.CreateNewRectangle(new Point2D { X = 2, Y = 4 }, new Point2D { X = 8, Y = 10 });
+            RectangleMeasurementData rectangle = Assert.IsType<RectangleMeasurementData>(measurement.ToChangeData().Data);
+
+            Assert.Equal(MeasurementType.Rectangle, measurement.MeasurementType);
+            Assert.True(measurement.IsComplete);
+            Assert.Equal(5, rectangle.Center.X);
+            Assert.Equal(7, rectangle.Center.Y);
+            Assert.Equal(6, rectangle.Width);
+            Assert.Equal(6, rectangle.Height);
+            Assert.Equal(0, rectangle.RotationDegrees);
+        }
+
+        [Fact]
+        public void Rectangle_From_Reversed_Points_Should_Keep_Positive_Geometry()
+        {
+            ViewportMeasurementViewModel measurement = ViewportMeasurementViewModel.CreateNewRectangle(new Point2D { X = 8, Y = 10 }, new Point2D { X = 2, Y = 4 });
+            RectangleMeasurementData rectangle = Assert.IsType<RectangleMeasurementData>(measurement.ToChangeData().Data);
+
+            Assert.Equal(5, rectangle.Center.X);
+            Assert.Equal(7, rectangle.Center.Y);
+            Assert.Equal(6, rectangle.Width);
+            Assert.Equal(6, rectangle.Height);
+        }
+
+        [Theory]
+        [InlineData(0, 4)]
+        [InlineData(4, 0)]
+        public void Rectangle_From_Two_Points_Should_Reject_Zero_Dimension(double point2X, double point2Y)
+        {
+            Assert.Throws<ArgumentException>(() => ViewportMeasurementViewModel.CreateNewRectangle(new Point2D { X = 0, Y = 0 }, new Point2D { X = point2X, Y = point2Y }));
+        }
+
+        [Theory]
+        [InlineData(double.NaN, 1)]
+        [InlineData(double.PositiveInfinity, 1)]
+        [InlineData(double.NegativeInfinity, 1)]
+        public void Rectangle_From_Two_Points_Should_Reject_NonFinite_Coordinates(double x, double y)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => ViewportMeasurementViewModel.CreateNewRectangle(new Point2D { X = x, Y = 0 }, new Point2D { X = 1, Y = y }));
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(180)]
+        [InlineData(360)]
+        [InlineData(-180)]
+        [InlineData(-90)]
+        [InlineData(270)]
+        public void Rectangle_Change_Data_Should_Normalize_Rotation(double rotationDegrees)
+        {
+            var source = new RectangleMeasurementData { Center = new Point2D { X = 3, Y = 4 }, Width = 5, Height = 6, RotationDegrees = rotationDegrees };
+
+            var changeData = new ImagingMeasurementChangeData(MeasurementType.Rectangle, source);
+            var normalized = Assert.IsType<RectangleMeasurementData>(changeData.Data);
+
+            Assert.InRange(normalized.RotationDegrees, 0, Math.BitDecrement(180.0));
+            Assert.Equal(((rotationDegrees % 180) + 180) % 180, normalized.RotationDegrees);
+            Assert.Equal(rotationDegrees, source.RotationDegrees);
+        }
+
+        [Theory]
+        [InlineData(double.NaN)]
+        [InlineData(double.PositiveInfinity)]
+        [InlineData(double.NegativeInfinity)]
+        public void Rectangle_Change_Data_Should_Reject_NonFinite_Rotation(double rotationDegrees)
+        {
+            var invalid = CreateRectangleData();
+            invalid.RotationDegrees = rotationDegrees;
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => new ImagingMeasurementChangeData(MeasurementType.Rectangle, invalid));
+        }
+
+        [Theory]
+        [InlineData(double.NaN, 1)]
+        [InlineData(double.PositiveInfinity, 1)]
+        [InlineData(double.NegativeInfinity, 1)]
+        [InlineData(1, double.NaN)]
+        [InlineData(1, double.PositiveInfinity)]
+        [InlineData(1, double.NegativeInfinity)]
+        public void Rectangle_Change_Data_Should_Reject_NonFinite_Center(double x, double y)
+        {
+            var invalid = CreateRectangleData();
+            invalid.Center = new Point2D { X = x, Y = y };
+
+            Assert.Throws<ArgumentException>(() => new ImagingMeasurementChangeData(MeasurementType.Rectangle, invalid));
+        }
+
+        [Theory]
+        [InlineData(0, 1)]
+        [InlineData(1, 0)]
+        [InlineData(-1, 1)]
+        [InlineData(1, -1)]
+        [InlineData(double.NaN, 1)]
+        [InlineData(double.PositiveInfinity, 1)]
+        [InlineData(double.NegativeInfinity, 1)]
+        [InlineData(1, double.NaN)]
+        [InlineData(1, double.PositiveInfinity)]
+        [InlineData(1, double.NegativeInfinity)]
+        public void Rectangle_Change_Data_Should_Reject_Invalid_Dimensions(double width, double height)
+        {
+            var invalid = new RectangleMeasurementData { Center = new Point2D { X = 0, Y = 0 }, Width = width, Height = height };
+
+            Assert.Throws<ArgumentException>(() => new ImagingMeasurementChangeData(MeasurementType.Rectangle, invalid));
+        }
+
+        [Fact]
+        public void Rectangle_Change_Data_Should_Reject_Type_Data_Mismatch()
+        {
+            Assert.Throws<ArgumentException>(() => new ImagingMeasurementChangeData(MeasurementType.Rectangle, new LengthMeasurementData()));
+            Assert.Throws<ArgumentException>(() => new ImagingMeasurementChangeData(MeasurementType.Length, CreateRectangleData()));
+        }
+
+        [Fact]
+        public void Loaded_Rectangle_Should_Preserve_Identity_Metadata_And_Geometry()
+        {
+            Guid entityId = Guid.NewGuid();
+            DateTime createdAtUtc = DateTime.UtcNow.AddHours(-2);
+            DateTime modifiedAtUtc = DateTime.UtcNow.AddMinutes(-3);
+            var data = CreateRectangleData();
+            data.RotationDegrees = 225;
+
+            ViewportMeasurementViewModel measurement = ViewportMeasurementViewModel.CreateLoaded(entityId, MeasurementType.Rectangle, data, "Title", "Description", createdAtUtc, modifiedAtUtc);
+            RectangleMeasurementData loaded = measurement.RectangleData ?? throw new InvalidOperationException("Rectangle geometry was not loaded.");
+
+            Assert.Equal(entityId, measurement.Id);
+            Assert.Equal(MeasurementType.Rectangle, measurement.MeasurementType);
+            Assert.Equal("Title", measurement.Title);
+            Assert.Equal("Description", measurement.Description);
+            Assert.Equal(createdAtUtc, measurement.CreatedAtUtc);
+            Assert.Equal(modifiedAtUtc, measurement.ModifiedAtUtc);
+            Assert.Equal(data.Center.X, loaded.Center.X);
+            Assert.Equal(data.Center.Y, loaded.Center.Y);
+            Assert.Equal(data.Width, loaded.Width);
+            Assert.Equal(data.Height, loaded.Height);
+            Assert.Equal(45, loaded.RotationDegrees);
+            Assert.False(measurement.IsDraft);
+        }
+
+        private static RectangleMeasurementData CreateRectangleData() => new() { Center = new Point2D { X = 3, Y = 4 }, Width = 5, Height = 6, RotationDegrees = 0 };
+
         private static ViewportMeasurementViewModel CreateAngle(double point1X, double point1Y, double point2X, double point2Y)
         {
             var measurement = ViewportMeasurementViewModel.CreateNewAngle(new Point2D { X = point1X, Y = point1Y });

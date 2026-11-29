@@ -1,6 +1,8 @@
 using MarcusRunge.Base;
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
+using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
+using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Services.Core.Implementations.Imaging;
@@ -43,6 +45,20 @@ namespace MarcusRunge.Mopr.Workbench.Services.Core.Test
             Assert.Equal(ImagingSessionChangeState.Created, change.State);
             Assert.Null(change.OriginalValue);
             Assert.Equal("Modified", change.CurrentValue!.Value);
+        }
+
+        [Fact]
+        public void Created_Rectangle_Then_Deleted_Should_Remove_Change()
+        {
+            IImagingSessionChangeTracker tracker = CreateTracker();
+            var identity = CreateIdentity();
+            var value = new ImagingMeasurementChangeData(MeasurementType.Rectangle, new RectangleMeasurementData { Center = new Point2D { X = 1, Y = 2 }, Width = 3, Height = 4 });
+            tracker.MarkChanged(identity, ImagingSessionChangeState.Created, originalValue: null, value);
+
+            tracker.MarkChanged(identity, ImagingSessionChangeState.Deleted, value, currentValue: null);
+
+            Assert.False(tracker.HasUnsavedChanges);
+            Assert.Empty(tracker.UnsavedChanges);
         }
 
         [Fact]

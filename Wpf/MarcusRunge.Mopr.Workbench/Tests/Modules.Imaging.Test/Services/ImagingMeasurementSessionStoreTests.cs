@@ -152,6 +152,96 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Services
         }
 
         [Fact]
+        public void Create_And_Geometry_Change_Should_Register_Rectangle_Changes()
+        {
+            var context = new TestContext();
+            ViewportMeasurementViewModel measurement = CreateRectangleMeasurement();
+
+            context.Store.Create(TestContext.InstanceKey, measurement);
+            measurement.SetRectangleGeometry(new RectangleMeasurementData { Center = new Point2D { X = 10, Y = 20 }, Width = 30, Height = 40, RotationDegrees = 210 });
+
+            Assert.Same(measurement, Assert.Single(context.Store.GetMeasurements(TestContext.InstanceKey)));
+            context.ChangeService.Verify(service => service.MarkCreated(measurement, TestContext.InstanceKey.StudyInstanceUid, TestContext.InstanceKey.SeriesInstanceUid, TestContext.InstanceKey.SopInstanceUid, TestContext.InstanceKey.FrameIndex), Times.Once);
+            context.ChangeService.Verify(service => service.MarkModified(measurement, It.Is<ViewportMeasurementViewModel>(original => original.Id == measurement.Id && Assert.IsType<RectangleMeasurementData>(original.ToChangeData().Data).Center.X == 3 && Assert.IsType<RectangleMeasurementData>(original.ToChangeData().Data).RotationDegrees == 0), TestContext.InstanceKey.StudyInstanceUid, TestContext.InstanceKey.SeriesInstanceUid, TestContext.InstanceKey.SopInstanceUid, TestContext.InstanceKey.FrameIndex), Times.Once);
+            RectangleMeasurementData changed = Assert.IsType<RectangleMeasurementData>(measurement.ToChangeData().Data);
+            Assert.Equal(30, changed.RotationDegrees);
+            Assert.Equal(10, changed.Center.X);
+        }
+
+        [Fact]
+        public void Loaded_Rectangle_Geometry_Change_Should_Register_Modified_From_Persisted_Original()
+        {
+            var context = new TestContext();
+            ViewportMeasurementViewModel measurement = CreateRectangleMeasurement();
+            context.Store.Load(TestContext.InstanceKey, measurement);
+
+            measurement.SetRectangleGeometry(new RectangleMeasurementData { Center = new Point2D { X = 10, Y = 20 }, Width = 30, Height = 40, RotationDegrees = 45 });
+
+            context.ChangeService.Verify(service => service.MarkModified(measurement, It.Is<ViewportMeasurementViewModel>(original => original.Id == measurement.Id && Assert.IsType<RectangleMeasurementData>(original.ToChangeData().Data).Center.X == 3 && Assert.IsType<RectangleMeasurementData>(original.ToChangeData().Data).RotationDegrees == 0), TestContext.InstanceKey.StudyInstanceUid, TestContext.InstanceKey.SeriesInstanceUid, TestContext.InstanceKey.SopInstanceUid, TestContext.InstanceKey.FrameIndex), Times.Once);
+        }
+
+        [Fact]
+        public void Loaded_Rectangle_Delete_Should_Register_Deleted_With_Persisted_Geometry()
+        {
+            var context = new TestContext();
+            ViewportMeasurementViewModel measurement = CreateRectangleMeasurement();
+            context.Store.Load(TestContext.InstanceKey, measurement);
+
+            Assert.True(context.Store.Delete(TestContext.InstanceKey, measurement));
+
+            Assert.Empty(context.Store.GetMeasurements(TestContext.InstanceKey));
+            context.ChangeService.Verify(service => service.MarkDeleted(It.Is<ViewportMeasurementViewModel>(deleted => deleted.Id == measurement.Id && Assert.IsType<RectangleMeasurementData>(deleted.ToChangeData().Data).Center.X == 3), TestContext.InstanceKey.StudyInstanceUid, TestContext.InstanceKey.SeriesInstanceUid, TestContext.InstanceKey.SopInstanceUid, TestContext.InstanceKey.FrameIndex), Times.Once);
+        }
+
+        [Fact]
+        public void Invalid_Rectangle_Geometry_Should_Not_Register_A_Change_Or_Replace_Geometry()
+        {
+            var context = new TestContext();
+            ViewportMeasurementViewModel measurement = CreateRectangleMeasurement();
+            context.Store.Load(TestContext.InstanceKey, measurement);
+
+            Assert.Throws<ArgumentException>(() => measurement.SetRectangleGeometry(new RectangleMeasurementData { Center = new Point2D { X = 10, Y = 20 }, Width = 0, Height = 40 }));
+
+            Assert.Equal(3, measurement.RectangleData!.Center.X);
+            context.ChangeService.VerifyNoOtherCalls();
+        }
+
+        [Fact]
+        public void Created_Then_Deleted_Rectangle_Should_Use_Existing_Store_Change_Path()
+        {
+            var context = new TestContext();
+            ViewportMeasurementViewModel measurement = CreateRectangleMeasurement();
+            context.Store.Create(TestContext.InstanceKey, measurement);
+
+            Assert.True(context.Store.Delete(TestContext.InstanceKey, measurement));
+
+            Assert.Empty(context.Store.GetMeasurements(TestContext.InstanceKey));
+            context.ChangeService.Verify(service => service.MarkCreated(measurement, TestContext.InstanceKey.StudyInstanceUid, TestContext.InstanceKey.SeriesInstanceUid, TestContext.InstanceKey.SopInstanceUid, TestContext.InstanceKey.FrameIndex), Times.Once);
+            context.ChangeService.Verify(service => service.MarkDeleted(measurement, TestContext.InstanceKey.StudyInstanceUid, TestContext.InstanceKey.SeriesInstanceUid, TestContext.InstanceKey.SopInstanceUid, TestContext.InstanceKey.FrameIndex), Times.Once);
+        }
+
+        [Fact]
+        public void Discard_And_Reload_Should_Restore_Original_Rectangle_Geometry()
+        {
+            var context = new TestContext();
+            ViewportMeasurementViewModel original = CreateRectangleMeasurement();
+            context.Store.Load(TestContext.InstanceKey, original);
+            original.SetRectangleGeometry(new RectangleMeasurementData { Center = new Point2D { X = 20, Y = 30 }, Width = 50, Height = 60, RotationDegrees = 45 });
+
+            context.Store.Clear();
+            ViewportMeasurementViewModel reloaded = ViewportMeasurementViewModel.CreateLoadedRectangle(original.Id, CreateRectangleData(), original.Title, original.Description, original.CreatedAtUtc, original.ModifiedAtUtc);
+            context.Store.Load(TestContext.InstanceKey, reloaded);
+
+            RectangleMeasurementData geometry = reloaded.RectangleData ?? throw new InvalidOperationException("The original rectangle geometry was not restored.");
+            Assert.Equal(3, geometry.Center.X);
+            Assert.Equal(4, geometry.Center.Y);
+            Assert.Equal(5, geometry.Width);
+            Assert.Equal(6, geometry.Height);
+            Assert.Equal(0, geometry.RotationDegrees);
+            Assert.Same(reloaded, Assert.Single(context.Store.GetMeasurements(TestContext.InstanceKey)));
+        }
+
+        [Fact]
         public void Clear_Should_Unsubscribe_Loaded_Measurements()
         {
             var context = new TestContext();
@@ -180,6 +270,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Services
             measurement.Title = "Original";
             return measurement;
         }
+
+        private static ViewportMeasurementViewModel CreateRectangleMeasurement() => ViewportMeasurementViewModel.CreateLoadedRectangle(Guid.NewGuid(), CreateRectangleData(), "Rectangle", "Original", DateTime.UtcNow, null);
+
+        private static RectangleMeasurementData CreateRectangleData() => new() { Center = new Point2D { X = 3, Y = 4 }, Width = 5, Height = 6, RotationDegrees = 0 };
 
         private sealed class TestContext
         {
