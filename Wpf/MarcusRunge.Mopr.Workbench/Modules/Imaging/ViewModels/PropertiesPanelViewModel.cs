@@ -1,4 +1,4 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models;
 using MarcusRunge.Mopr.Workbench.Core.Mvvm;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties;
@@ -19,8 +19,17 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
     public sealed class PropertiesPanelViewModel : ViewModelBase
     {
         private readonly ICore _core;
-
         private readonly IImagingMeasurementContext _measurementContext;
+        private ViewportMeasurementViewModel? _observedSelectedMeasurement;
+        private PropertyItemViewModel? _rectangleAverageProperty;
+        private PropertyItemViewModel? _rectangleHeightProperty;
+        private PropertyItemViewModel? _rectangleImagePositionXProperty;
+        private PropertyItemViewModel? _rectangleImagePositionYProperty;
+        private PropertyItemViewModel? _rectangleMaximumProperty;
+        private PropertyItemViewModel? _rectangleMinimumProperty;
+        private PropertyItemViewModel? _rectangleOrientationProperty;
+        private PropertyItemViewModel? _rectanglePixelCountProperty;
+        private PropertyItemViewModel? _rectangleWidthProperty;
         private int _currentSlice = 1;
         private DelegateCommand<IList?>? _deleteSelectedMeasurementsCommand;
         private SeriesInfo? _selectedSeries;
@@ -103,6 +112,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _core.ImagingService!.ImagingSelectionService!.SelectedSeriesChanged -= OnSelectedSeriesChanged;
             _core.ImagingService!.ImagingViewportService!.StateChanged -= OnViewportStateChanged;
             _measurementContext.PropertyChanged -= OnMeasurementContextPropertyChanged;
+            DetachSelectedMeasurement();
 
             base.Destroy();
         }
@@ -213,11 +223,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         private void OnMeasurementContextPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (string.Equals(e.PropertyName, nameof(IImagingMeasurementContext.ActiveMeasurements), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(IImagingMeasurementContext.SelectedMeasurement), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(IImagingMeasurementContext.HasSelectedMeasurement), StringComparison.Ordinal))
-            {
-                RebuildSelectedMeasurementProperties();
-                RaiseMeasurementPropertiesChanged();
-            }
+            if (!string.Equals(e.PropertyName, nameof(IImagingMeasurementContext.ActiveMeasurements), StringComparison.Ordinal)
+                && !string.Equals(e.PropertyName, nameof(IImagingMeasurementContext.SelectedMeasurement), StringComparison.Ordinal)
+                && !string.Equals(e.PropertyName, nameof(IImagingMeasurementContext.HasSelectedMeasurement), StringComparison.Ordinal)) return;
+
+            if (!ReferenceEquals(_observedSelectedMeasurement, SelectedMeasurement)) RebuildSelectedMeasurementProperties();
+            RaiseMeasurementPropertiesChanged();
         }
 
         private void OnSelectedSeriesChanged(object? sender, SeriesSelectionChangedEventArgs e) => ApplySelection(e.SelectedStudy, e.SelectedSeries);
@@ -236,21 +247,80 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         private void RebuildSelectedMeasurementProperties()
         {
+            ResetSelectedMeasurementPropertyReferences();
             SelectedMeasurementProperties.Clear();
+            AttachSelectedMeasurement();
             if (SelectedMeasurement is not { MeasurementType: MeasurementType.Rectangle } rectangle) return;
-            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleWidth"), rectangle.RectangleWidthText);
-            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleHeight"), rectangle.RectangleHeightText);
-            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleOrientation"), rectangle.RectangleOrientationText);
-            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleImagePositionX"), rectangle.RectangleImagePositionXText);
-            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleImagePositionY"), rectangle.RectangleImagePositionYText);
+            _rectangleWidthProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleWidth"), rectangle.RectangleWidthText);
+            _rectangleHeightProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleHeight"), rectangle.RectangleHeightText);
+            _rectangleOrientationProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleOrientation"), rectangle.RectangleOrientationText);
+            _rectangleImagePositionXProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleImagePositionX"), rectangle.RectangleImagePositionXText);
+            _rectangleImagePositionYProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleImagePositionY"), rectangle.RectangleImagePositionYText);
             AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_FrameIndex"), rectangle.FrameIndex?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "-");
-            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectanglePixelCount"), rectangle.RectanglePixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture));
-            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleMinimum"), rectangle.RectangleMinimumText);
-            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleMaximum"), rectangle.RectangleMaximumText);
-            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleAverage"), rectangle.RectangleAverageText);
+            _rectanglePixelCountProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectanglePixelCount"), rectangle.RectanglePixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture));
+            _rectangleMinimumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleMinimum"), rectangle.RectangleMinimumText);
+            _rectangleMaximumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleMaximum"), rectangle.RectangleMaximumText);
+            _rectangleAverageProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleAverage"), rectangle.RectangleAverageText);
         }
 
-        private void AddSelectedMeasurementProperty(string name, string value) => SelectedMeasurementProperties.Add(new PropertyItemViewModel(name, value));
+        private PropertyItemViewModel AddSelectedMeasurementProperty(string name, string value)
+        {
+            var property = new PropertyItemViewModel(name, value);
+            SelectedMeasurementProperties.Add(property);
+            return property;
+        }
+
+        private void AttachSelectedMeasurement()
+        {
+            ViewportMeasurementViewModel? selectedMeasurement = SelectedMeasurement;
+            if (ReferenceEquals(_observedSelectedMeasurement, selectedMeasurement)) return;
+            DetachSelectedMeasurement();
+            _observedSelectedMeasurement = selectedMeasurement;
+            if (_observedSelectedMeasurement != null) _observedSelectedMeasurement.PropertyChanged += OnSelectedMeasurementPropertyChanged;
+        }
+
+        private void DetachSelectedMeasurement()
+        {
+            if (_observedSelectedMeasurement != null) _observedSelectedMeasurement.PropertyChanged -= OnSelectedMeasurementPropertyChanged;
+            _observedSelectedMeasurement = null;
+        }
+
+        private void OnSelectedMeasurementPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (sender is not ViewportMeasurementViewModel { MeasurementType: MeasurementType.Rectangle } rectangle || !ReferenceEquals(rectangle, SelectedMeasurement)) return;
+            if (e.PropertyName is null or "" or nameof(ViewportMeasurementViewModel.RectangleCenterImageX) or nameof(ViewportMeasurementViewModel.RectangleCenterImageY) or nameof(ViewportMeasurementViewModel.RectangleImagePositionXText) or nameof(ViewportMeasurementViewModel.RectangleImagePositionYText) or nameof(ViewportMeasurementViewModel.RectangleWidth) or nameof(ViewportMeasurementViewModel.RectangleHeight) or nameof(ViewportMeasurementViewModel.RectangleWidthText) or nameof(ViewportMeasurementViewModel.RectangleHeightText) or nameof(ViewportMeasurementViewModel.RectangleOrientationDegrees) or nameof(ViewportMeasurementViewModel.RectangleOrientationText)) UpdateLiveRectangleProperties(rectangle);
+            if (e.PropertyName is null or "" or nameof(ViewportMeasurementViewModel.RectanglePixelCount) or nameof(ViewportMeasurementViewModel.RectangleMinimum) or nameof(ViewportMeasurementViewModel.RectangleMaximum) or nameof(ViewportMeasurementViewModel.RectangleAverage) or nameof(ViewportMeasurementViewModel.RectangleMinimumText) or nameof(ViewportMeasurementViewModel.RectangleMaximumText) or nameof(ViewportMeasurementViewModel.RectangleAverageText)) UpdateRectangleStatisticsProperties(rectangle);
+        }
+
+        private void UpdateLiveRectangleProperties(ViewportMeasurementViewModel rectangle)
+        {
+            if (_rectangleWidthProperty != null) _rectangleWidthProperty.Value = rectangle.RectangleWidthText;
+            if (_rectangleHeightProperty != null) _rectangleHeightProperty.Value = rectangle.RectangleHeightText;
+            if (_rectangleOrientationProperty != null) _rectangleOrientationProperty.Value = rectangle.RectangleOrientationText;
+            if (_rectangleImagePositionXProperty != null) _rectangleImagePositionXProperty.Value = rectangle.RectangleImagePositionXText;
+            if (_rectangleImagePositionYProperty != null) _rectangleImagePositionYProperty.Value = rectangle.RectangleImagePositionYText;
+        }
+
+        private void UpdateRectangleStatisticsProperties(ViewportMeasurementViewModel rectangle)
+        {
+            if (_rectanglePixelCountProperty != null) _rectanglePixelCountProperty.Value = rectangle.RectanglePixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture);
+            if (_rectangleMinimumProperty != null) _rectangleMinimumProperty.Value = rectangle.RectangleMinimumText;
+            if (_rectangleMaximumProperty != null) _rectangleMaximumProperty.Value = rectangle.RectangleMaximumText;
+            if (_rectangleAverageProperty != null) _rectangleAverageProperty.Value = rectangle.RectangleAverageText;
+        }
+
+        private void ResetSelectedMeasurementPropertyReferences()
+        {
+            _rectangleWidthProperty = null;
+            _rectangleHeightProperty = null;
+            _rectangleOrientationProperty = null;
+            _rectangleImagePositionXProperty = null;
+            _rectangleImagePositionYProperty = null;
+            _rectanglePixelCountProperty = null;
+            _rectangleMinimumProperty = null;
+            _rectangleMaximumProperty = null;
+            _rectangleAverageProperty = null;
+        }
         private static string GetLocalizedResource(string key) => Resources.ResourceManager.GetString(key, System.Globalization.CultureInfo.CurrentUICulture) ?? throw new InvalidOperationException($"The imaging resource '{key}' is missing.");
 
         private void RaiseMeasurementPropertiesChanged()
