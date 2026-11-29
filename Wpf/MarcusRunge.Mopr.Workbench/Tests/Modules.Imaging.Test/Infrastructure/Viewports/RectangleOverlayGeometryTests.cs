@@ -52,6 +52,57 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Infrastructure.Viewpor
         }
 
         [Theory]
+        [InlineData(3, -8, 0, 13, 8, 8.5, 20)]
+        [InlineData(2, 8, 0, 13, 8, 11.5, 20)]
+        [InlineData(0, 0, -7, 10, 11, 10, 18.5)]
+        [InlineData(1, 0, 7, 10, 11, 10, 21.5)]
+        [InlineData(5, -8, -7, 13, 11, 8.5, 18.5)]
+        [InlineData(4, 8, -7, 13, 11, 11.5, 18.5)]
+        [InlineData(7, -8, 7, 13, 11, 8.5, 21.5)]
+        [InlineData(6, 8, 7, 13, 11, 11.5, 21.5)]
+        public void Resize_Handle_Should_Expand_From_Anchored_Opposite_Edge(int handleValue, double localX, double localY, double expectedWidth, double expectedHeight, double expectedCenterX, double expectedCenterY)
+        {
+            RectangleResizeHandle handle = (RectangleResizeHandle)handleValue;
+            RectangleOverlayGeometry geometry = RectangleOverlayGeometry.Create(CreateResizeData());
+            RectangleMeasurementData resized = geometry.Resize(handle, new Point(10 + localX, 20 + localY));
+
+            Assert.Equal(expectedWidth, resized.Width);
+            Assert.Equal(expectedHeight, resized.Height);
+            Assert.Equal(expectedCenterX, resized.Center.X);
+            Assert.Equal(expectedCenterY, resized.Center.Y);
+            Assert.Equal(0, resized.RotationDegrees);
+        }
+
+        [Fact]
+        public void Resize_Rotated_Rectangle_Should_Keep_The_Opposite_Corner_Anchored_And_Clamp_Without_Flipping()
+        {
+            RectangleOverlayGeometry geometry = RectangleOverlayGeometry.Create(CreateData(45));
+            Point anchoredCorner = geometry.LocalToImage(new Point(2, 1));
+            Point expandedPoint = geometry.LocalToImage(new Point(-4, -3));
+            RectangleMeasurementData resized = geometry.Resize(RectangleResizeHandle.NorthWest, expandedPoint);
+            Point resultAnchor = RectangleOverlayGeometry.Create(resized).LocalToImage(new Point(resized.Width / 2, resized.Height / 2));
+
+            Assert.Equal(anchoredCorner.X, resultAnchor.X, 10);
+            Assert.Equal(anchoredCorner.Y, resultAnchor.Y, 10);
+            Assert.Equal(6, resized.Width, 10);
+            Assert.Equal(4, resized.Height, 10);
+            RectangleMeasurementData clamped = geometry.Resize(RectangleResizeHandle.West, new Point(20, 20));
+            Assert.Equal(RectangleOverlayGeometry.MinimumDimension, clamped.Width);
+            Assert.True(clamped.Width > 0);
+        }
+
+        [Fact]
+        public void Rotation_Should_Apply_Delta_And_Normalize_Around_Half_Turn()
+        {
+            RectangleOverlayGeometry geometry = RectangleOverlayGeometry.Create(CreateData(170));
+            RectangleMeasurementData rotated = geometry.Rotate(new Point(1, 0), new Point(0, 1));
+
+            Assert.Equal(80, rotated.RotationDegrees, 10);
+            Assert.Equal(10, rotated.Center.X);
+            Assert.Equal(20, rotated.Center.Y);
+        }
+
+        [Theory]
         [InlineData(0, 2, 0)]
         [InlineData(2, 0, 0)]
         [InlineData(double.NaN, 2, 0)]
@@ -73,5 +124,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Infrastructure.Viewpor
             Height = 2,
             RotationDegrees = rotation
         };
+
+        private static RectangleMeasurementData CreateResizeData() => new() { Center = new Point2D { X = 10, Y = 20 }, Width = 10, Height = 8 };
     }
 }

@@ -3,7 +3,7 @@ using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
-using System.Collections.Generic;
+using MarcusRunge.Mopr.Workbench.Services.Dicom.Models;
 using Xunit;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
@@ -250,6 +250,38 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
         {
             Assert.Throws<ArgumentException>(() => new ImagingMeasurementChangeData(MeasurementType.Rectangle, new LengthMeasurementData()));
             Assert.Throws<ArgumentException>(() => new ImagingMeasurementChangeData(MeasurementType.Length, CreateRectangleData()));
+        }
+
+        [Fact]
+        public void Rectangle_Overlay_Label_And_Image_Position_Should_Use_Frame_Statistics_And_Image_Coordinates()
+        {
+            ViewportMeasurementViewModel measurement = ViewportMeasurementViewModel.CreateNewRectangle(new Point2D { X = 10, Y = 20 }, new Point2D { X = 20, Y = 30 });
+            var ctFrame = new DicomImageFrame("ct.dcm", "1.2.3", 7, 1, 40, 40, Enumerable.Repeat(-414.6, 1600).ToArray(), null, null, "MONOCHROME2", "CT") { PixelSpacingX = 0.5, PixelSpacingY = 0.75 };
+            measurement.SetDicomFrameContext(ctFrame);
+            measurement.RefreshRectangleStatistics(ctFrame);
+            measurement.IsSelected = true;
+
+            Assert.Equal(15, measurement.RectangleCenterImageX);
+            Assert.Equal(25, measurement.RectangleCenterImageY);
+            Assert.Equal(7, measurement.FrameIndex);
+            Assert.EndsWith("px", measurement.RectangleImagePositionXText, StringComparison.Ordinal);
+            Assert.EndsWith("px", measurement.RectangleImagePositionYText, StringComparison.Ordinal);
+            Assert.Contains(string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:0.#} × {1:0.#} mm", 5, 7.5), measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+            Assert.Contains(string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:0.#}°", measurement.RectangleOrientationDegrees), measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+            Assert.Contains($"Ø {measurement.RectangleAverageText} · n=100", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+
+            measurement.IsSelected = false;
+            Assert.Contains(measurement.RectangleAverageText, measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+            Assert.Contains("HU", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+            Assert.DoesNotContain("n=", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+
+            measurement.RefreshRectangleStatistics(new DicomImageFrame("mr.dcm", "1.2.4", 7, 1, 40, 40, Enumerable.Repeat(-2.5, 1600).ToArray(), null, null, "MONOCHROME2", "MR") { PixelSpacingX = 0.5, PixelSpacingY = 0.75 });
+            Assert.Contains(measurement.RectangleAverageText, measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+            Assert.DoesNotContain("HU", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+            measurement.IsSelected = true;
+            Assert.Contains($"Ø {measurement.RectangleAverageText}", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+            Assert.Contains("n=100", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+            Assert.DoesNotContain("HU", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
         }
 
         [Fact]

@@ -23,7 +23,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Models
             Id = id;
             Name = name;
             Flags = flags;
-            string[] ids = viewportIds.Select(ValidateViewportId).Distinct(StringComparer.Ordinal).OrderBy(value => value, StringComparer.Ordinal).ToArray();
+            string[] ids = [.. viewportIds.Select(ValidateViewportId).Distinct(StringComparer.Ordinal).OrderBy(value => value, StringComparer.Ordinal)];
             ViewportIds = Array.AsReadOnly(ids);
         }
 

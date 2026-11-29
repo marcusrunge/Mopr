@@ -1,3 +1,4 @@
+using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports;
@@ -13,7 +14,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
     {
         private const double RectangleSelectionTolerance = 7.0;
         private FrameworkElement? _interactionHost;
-        private bool _isPanDragging;
+        private bool _isRectangleDragging, _isPanDragging;
         private bool _isWindowLevelDragging;
         private Point _panDragLastPosition;
         private Point _windowLevelDragStartPosition;
@@ -74,6 +75,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
 
             _interactionHost.PreviewKeyDown += OnPreviewKeyDown;
             _interactionHost.PreviewMouseLeftButtonDown += OnPreviewMouseLeftButtonDown;
+            _interactionHost.LostMouseCapture += OnLostMouseCapture;
             _interactionHost.PreviewMouseWheel += OnPreviewMouseWheel;
             _interactionHost.PreviewMouseMove += OnPreviewMouseMove;
             _interactionHost.PreviewMouseLeftButtonUp += OnPreviewMouseLeftButtonUp;
@@ -82,6 +84,19 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
 
             AssociatedObject.Tile?.PropertyChanged += OnTilePropertyChanged;
             UpdateInteractionCursor();
+        }
+
+        private void CompleteRectangleDrag(bool cancel)
+        {
+            if (!_isRectangleDragging) return;
+            _isRectangleDragging = false;
+            if (cancel) AssociatedObject.Tile?.CancelRectangleEdit(); else AssociatedObject.Tile?.CompleteRectangleEdit();
+            if (_interactionHost?.IsMouseCaptured == true) _interactionHost.ReleaseMouseCapture();
+        }
+
+        private void OnLostMouseCapture(object sender, MouseEventArgs e)
+        {
+            if (_isRectangleDragging) CompleteRectangleDrag(cancel: true);
         }
 
         private void CompletePanDrag()
@@ -103,6 +118,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
 
         private void DetachInteractionHost()
         {
+            CompleteRectangleDrag(cancel: true);
             CompletePanDrag();
 
             if (_interactionHost == null)
@@ -112,6 +128,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
 
             _interactionHost.PreviewKeyDown -= OnPreviewKeyDown;
             _interactionHost.PreviewMouseLeftButtonDown -= OnPreviewMouseLeftButtonDown;
+            _interactionHost.LostMouseCapture -= OnLostMouseCapture;
             _interactionHost.PreviewMouseWheel -= OnPreviewMouseWheel;
             _interactionHost.PreviewMouseMove -= OnPreviewMouseMove;
             _interactionHost.PreviewMouseLeftButtonUp -= OnPreviewMouseLeftButtonUp;
@@ -154,6 +171,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
 
         private void OnPreviewKeyDown(object sender, KeyEventArgs e)
         {
+            if (e.Key == Key.Escape && _isRectangleDragging)
+            {
+                CompleteRectangleDrag(cancel: true);
+                e.Handled = true;
+                return;
+            }
             if (!AssociatedObject.IsInteractive || !AssociatedObject.IsActive || !ViewportSliceNavigation.TryNavigate(AssociatedObject.Tile, e.Key))
             {
                 return;
@@ -186,6 +209,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
                 _panDragLastPosition = e.GetPosition(host);
                 _isPanDragging = true;
                 host.CaptureMouse();
+                e.Handled = true;
+                return;
+            }
+
+            if (!viewportTile.IsWindowLevelActive && viewportTile.Tile?.CurrentDicomFrame is { } frame && GetInteractionHost() is { } editHost && viewportTile.Tile.SelectedMeasurement?.MeasurementType == MeasurementType.Rectangle && ViewportImageGeometryCalculator.TryCreate(frame, editHost, viewportTile.Tile.ZoomFactor, viewportTile.Tile.PanOffsetX, viewportTile.Tile.PanOffsetY, viewportTile.Tile.Rotation, viewportTile.Tile.IsFlippedHorizontally, viewportTile.Tile.IsFlippedVertically, out var editGeometry) && viewportTile.Tile.TryGetRectangleInteractionTarget(e.GetPosition(editHost), editGeometry, RectangleSelectionTolerance, out var editMode, out var resizeHandle) && viewportTile.Tile.BeginRectangleEdit(editMode, resizeHandle, e.GetPosition(editHost), editGeometry))
+            {
+                _isRectangleDragging = true;
+                if (!editHost.CaptureMouse()) { CompleteRectangleDrag(cancel: true); return; }
                 e.Handled = true;
                 return;
             }
@@ -233,6 +264,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
 
         private void OnPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
+            if (_isRectangleDragging)
+            {
+                CompleteRectangleDrag(cancel: false);
+                e.Handled = true;
+                return;
+            }
             if (_isPanDragging)
             {
                 CompletePanDrag();
@@ -249,6 +286,16 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
         private void OnPreviewMouseMove(object sender, MouseEventArgs e)
         {
             ReportPixelHover(e);
+
+            if (_isRectangleDragging)
+            {
+                FrameworkElement? editHost = GetInteractionHost();
+                var tile = AssociatedObject.Tile;
+                if (editHost == null || tile?.CurrentDicomFrame == null || e.LeftButton != MouseButtonState.Pressed) { CompleteRectangleDrag(cancel: true); e.Handled = true; return; }
+                if (ViewportImageGeometryCalculator.TryCreate(tile.CurrentDicomFrame, editHost, tile.ZoomFactor, tile.PanOffsetX, tile.PanOffsetY, tile.Rotation, tile.IsFlippedHorizontally, tile.IsFlippedVertically, out var editGeometry)) tile.UpdateRectangleEdit(e.GetPosition(editHost), editGeometry);
+                e.Handled = true;
+                return;
+            }
 
             if (_isPanDragging)
             {
@@ -342,6 +389,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
 
         private void OnTilePropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
+            if (_isRectangleDragging && e.PropertyName is nameof(ViewportTileViewModel.CurrentSlice) or nameof(ViewportTileViewModel.CurrentDicomFrame) or nameof(ViewportTileViewModel.ActiveTool)) CompleteRectangleDrag(cancel: true);
             if (string.Equals(e.PropertyName, nameof(ViewportTileViewModel.IsZoomActive), StringComparison.Ordinal)) UpdateInteractionCursor();
         }
 

@@ -216,16 +216,19 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
                 Assert.True(first.IsComplete);
                 Assert.Null(tile.ActiveMeasurementDraft);
                 Assert.Same(first, tile.SelectedMeasurement);
-                Assert.Equal(4, overlay.Children.OfType<Line>().Count());
-                Assert.All(overlay.Children.OfType<Line>(), line =>
-                {
-                    Assert.Empty(line.StrokeDashArray);
-                    Assert.Equal(2.5, line.StrokeThickness);
-                });
-                Assert.Empty(overlay.Children.OfType<Ellipse>());
-                Assert.Empty(overlay.Children.OfType<Border>());
+                Assert.Equal(5, overlay.Children.OfType<Line>().Count());
+                Assert.All(overlay.Children.OfType<Line>(), line => Assert.Empty(line.StrokeDashArray));
+                Assert.All(overlay.Children.OfType<Line>().Take(4), line => Assert.Equal(2.5, line.StrokeThickness));
+                Assert.Equal(1.5, overlay.Children.OfType<Line>().Last().StrokeThickness);
+                Assert.Equal(2, overlay.Children.OfType<Ellipse>().Count());
+                Assert.Equal(8, overlay.Children.OfType<Rectangle>().Count());
+                Assert.Contains(string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:0.#} × {1:0.#} px", first.RectangleWidth, first.RectangleHeight), Assert.IsType<TextBlock>(Assert.Single(overlay.Children.OfType<Border>()).Child).Text, StringComparison.Ordinal);
                 Assert.Empty(overlay.Children.OfType<System.Windows.Shapes.Path>());
                 RectangleOverlayGeometry rectangleGeometry = RectangleOverlayGeometry.Create(first.RectangleData!);
+                Assert.True(ViewportImageGeometryCalculator.TryCreate(tile.CurrentDicomFrame, overlay, tile.ZoomFactor, tile.PanOffsetX, tile.PanOffsetY, tile.Rotation, tile.IsFlippedHorizontally, tile.IsFlippedVertically, out var initialGeometry));
+                AssertRectangleOverlayPlacement(overlay, rectangleGeometry, initialGeometry);
+                double originalImageX = first.RectangleCenterImageX!.Value, originalImageY = first.RectangleCenterImageY!.Value;
+                Assert.Equal(0, first.FrameIndex);
 
                 foreach (ViewportRotation rotation in new[] { ViewportRotation.None, ViewportRotation.Clockwise90, ViewportRotation.HalfTurn, ViewportRotation.CounterClockwise90 })
                 {
@@ -234,6 +237,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
                     tile.FlipHorizontal();
                     tile.FlipVertical();
                     Assert.True(ViewportImageGeometryCalculator.TryCreate(tile.CurrentDicomFrame, overlay, tile.ZoomFactor, tile.PanOffsetX, tile.PanOffsetY, tile.Rotation, tile.IsFlippedHorizontally, tile.IsFlippedVertically, out var viewportGeometry));
+                    Assert.Equal(originalImageX, first.RectangleCenterImageX);
+                    Assert.Equal(originalImageY, first.RectangleCenterImageY);
+                    Assert.Equal(0, first.FrameIndex);
+                    Assert.True(overlay.Children.OfType<Border>().Any(), $"Rectangle label missing. Selected={first.IsSelected}, Label='{first.RectangleOverlayLabelText}', Host={overlay.ActualWidth}x{overlay.ActualHeight}.");
+                    AssertRectangleOverlayPlacement(overlay, rectangleGeometry, viewportGeometry);
                     for (int edge = 0; edge < rectangleGeometry.CornersImage.Count; edge++)
                     {
                         Point start = viewportGeometry.ImagePointToHostPoint(rectangleGeometry.CornersImage[edge].X, rectangleGeometry.CornersImage[edge].Y);
@@ -244,13 +252,18 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
                     tile.FlipVertical();
                 }
 
-                Assert.All(overlay.Children.OfType<Line>(), line => Assert.Equal(2.5, line.StrokeThickness));
+                Assert.All(overlay.Children.OfType<Line>().Take(4), line => Assert.Equal(2.5, line.StrokeThickness));
+                Assert.Equal(1.5, overlay.Children.OfType<Line>().Last().StrokeThickness);
                 tile.SelectMeasurement(null);
                 Assert.All(overlay.Children.OfType<Line>(), line =>
                 {
                     Assert.Equal(1.5, line.StrokeThickness);
                     Assert.Same(overlay.FindResource("MeasurementInnerAngleBrush"), line.Stroke);
                 });
+                string unselectedLabel = Assert.IsType<TextBlock>(Assert.Single(overlay.Children.OfType<Border>()).Child).Text;
+                Assert.Contains(first.RectangleAverageText, unselectedLabel, StringComparison.Ordinal);
+                Assert.DoesNotContain("n=", unselectedLabel, StringComparison.Ordinal);
+                Assert.Empty(overlay.Children.OfType<Rectangle>());
                 Assert.True(ViewportImageGeometryCalculator.TryCreate(tile.CurrentDicomFrame, overlay, tile.ZoomFactor, tile.PanOffsetX, tile.PanOffsetY, tile.Rotation, tile.IsFlippedHorizontally, tile.IsFlippedVertically, out var finalViewportGeometry));
                 Assert.Null(tile.SelectRectangleAt(finalViewportGeometry.ImagePointToHostPoint(5, 90), finalViewportGeometry, 7));
                 Assert.Null(tile.SelectedMeasurement);
@@ -272,7 +285,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
                 Point overlapEnd = finalViewportGeometry.ImagePointToHostPoint(secondGeometry.CornersImage[1].X, secondGeometry.CornersImage[1].Y);
                 Assert.Same(second, tile.SelectRectangleAt(new Point((overlapStart.X + overlapEnd.X) / 2, (overlapStart.Y + overlapEnd.Y) / 2), finalViewportGeometry, 7));
                 Assert.Same(second, tile.SelectedMeasurement);
-                Assert.Equal(8, overlay.Children.OfType<Line>().Count());
+                Assert.Equal(9, overlay.Children.OfType<Line>().Count());
                 tile.DeleteMeasurements([second]);
                 Assert.Single(tile.Measurements);
                 Assert.Null(tile.SelectedMeasurement);
@@ -305,6 +318,23 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
                 changeService.VerifyNoOtherCalls();
                 resolver.VerifyAll();
             });
+        }
+
+        private static void AssertRectangleOverlayPlacement(MeasurementOverlayControl overlay, RectangleOverlayGeometry rectangle, ViewportImageGeometry viewportGeometry)
+        {
+            Border label = Assert.Single(overlay.Children.OfType<Border>());
+            Assert.True(label.RenderTransform.Value.IsIdentity);
+            Rect labelBounds = new(Canvas.GetLeft(label), Canvas.GetTop(label), label.DesiredSize.Width, label.DesiredSize.Height);
+            Assert.InRange(labelBounds.Left, 0, overlay.ActualWidth);
+            Assert.InRange(labelBounds.Top, 0, overlay.ActualHeight);
+            Assert.True(labelBounds.Right <= overlay.ActualWidth);
+            Assert.True(labelBounds.Bottom <= overlay.ActualHeight);
+            Point center = viewportGeometry.ImagePointToHostPoint(rectangle.CenterImage.X, rectangle.CenterImage.Y);
+            Ellipse centerAnchor = Assert.Single(overlay.Children.OfType<Ellipse>(), ellipse => ellipse.Width == 9);
+            Assert.Equal(center.X, Canvas.GetLeft(centerAnchor) + centerAnchor.Width / 2.0, 6);
+            Assert.Equal(center.Y, Canvas.GetTop(centerAnchor) + centerAnchor.Height / 2.0, 6);
+            RectangleHandleLayout handles = RectangleHandleLayout.Create(rectangle, viewportGeometry);
+            foreach (Point handle in handles.ResizeHandles.Values.Append(handles.RotationHandle)) Assert.False(labelBounds.IntersectsWith(new Rect(handle.X - 5, handle.Y - 5, 10, 10)));
         }
 
         private static void AssertLineBetween(MeasurementOverlayControl overlay, Point2D imageStart, Point2D imageEnd, bool isDashed)

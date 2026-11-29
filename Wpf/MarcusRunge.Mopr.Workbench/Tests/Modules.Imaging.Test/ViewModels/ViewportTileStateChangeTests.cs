@@ -1,3 +1,4 @@
+using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Contracts.Models;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Enums;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
@@ -105,6 +106,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             Assert.Equal(0.0, tile.PanOffsetY);
         }
 
-        private static ViewportTileViewModel CreateTile(string viewportId) => new(viewportId, viewportId, Mock.Of<IImagingMeasurementSessionStore>(), Mock.Of<IImagingMeasurementInstanceResolver>());
+        private static ViewportTileViewModel CreateTile(string viewportId)
+        {
+            var store = new Mock<IImagingMeasurementSessionStore>();
+            store.Setup(value => value.GetMeasurements(It.IsAny<ImagingMeasurementInstanceKey>())).Returns([]);
+            return new ViewportTileViewModel(viewportId, viewportId, store.Object, Mock.Of<IImagingMeasurementInstanceResolver>());
+        }
     }
 }

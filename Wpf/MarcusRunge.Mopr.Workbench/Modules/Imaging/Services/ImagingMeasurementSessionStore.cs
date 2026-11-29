@@ -68,7 +68,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
 
         private void OnMeasurementPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (sender is not ViewportMeasurementViewModel measurement || !IsPersistableProperty(e.PropertyName) || !_registrations.TryGetValue(measurement.Id, out var registration) || !measurement.IsComplete) return;
+            if (sender is not ViewportMeasurementViewModel measurement || measurement.IsRectangleEditing || !IsPersistableProperty(e.PropertyName) || !_registrations.TryGetValue(measurement.Id, out var registration) || !measurement.IsComplete) return;
 
             var originalValue = registration.OriginalValue;
             var originalMeasurement = _changeService.CreateLoadedMeasurement(measurement.Id, originalValue.MeasurementType, originalValue.Data, originalValue.Title, originalValue.Description, measurement.CreatedAtUtc, measurement.ModifiedAtUtc);

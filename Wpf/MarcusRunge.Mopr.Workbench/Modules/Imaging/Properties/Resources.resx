@@ -666,4 +666,29 @@
   <data name="ViewportTile_AddToSynchronizationGroup" xml:space="preserve">
     <value>Add to synchronization group</value>
   </data>
+  <data name="Measurement_RectangleDefaultTitle" xml:space="preserve"><value>Rectangle ROI</value></data>
+  <data name="Measurement_RectangleWidth" xml:space="preserve"><value>Width</value></data>
+  <data name="Measurement_RectangleHeight" xml:space="preserve"><value>Height</value></data>
+  <data name="Measurement_RectangleOrientation" xml:space="preserve"><value>Orientation</value></data>
+  <data name="Measurement_RectanglePixelCount" xml:space="preserve"><value>Pixel count</value></data>
+  <data name="Measurement_RectangleMinimum" xml:space="preserve"><value>Minimum</value></data>
+  <data name="Measurement_RectangleMaximum" xml:space="preserve"><value>Maximum</value></data>
+  <data name="Measurement_RectangleAverage" xml:space="preserve"><value>Average</value></data>
+  <data name="Measurement_RectangleStatisticsUnavailable" xml:space="preserve"><value>Statistics not available</value></data>
+  <data name="Measurement_RectangleDimensionsMmFormat" xml:space="preserve"><value>{0:0.#} × {1:0.#} mm · {2:0.0}°</value></data>
+  <data name="Measurement_RectangleDimensionsPxFormat" xml:space="preserve"><value>{0:0.#} × {1:0.#} px · {2:0.0}°</value></data>
+  <data name="Measurement_RectangleDimensionMmFormat" xml:space="preserve"><value>{0:0.#} mm</value></data>
+  <data name="Measurement_RectangleDimensionPxFormat" xml:space="preserve"><value>{0:0.#} px</value></data>
+  <data name="Measurement_RectangleOrientationFormat" xml:space="preserve"><value>Orientation: {0:0.0}°</value></data>
+  <data name="Measurement_RectangleStatisticValueFormat" xml:space="preserve"><value>{0:0.0} {1}</value></data>
+  <data name="Measurement_RectangleAverageSummaryFormat" xml:space="preserve"><value>Average: {0}</value></data>
+  <data name="Measurement_RectangleStatisticsDetailsFormat" xml:space="preserve"><value>{0} · min {1} · max {2} · avg {3}</value></data>
+  <data name="Measurement_RectangleOverlayAverageFormat" xml:space="preserve"><value>Average: {0}</value></data>
+  <data name="Measurement_RectangleOverlaySelectedFormat" xml:space="preserve"><value>{0:0.#} × {1:0.#} {2} · {3:0.#}° / Ø {4} · n={5}</value></data>
+  <data name="Measurement_RectangleOverlaySelectedUnavailableFormat" xml:space="preserve"><value>{0:0.#} × {1:0.#} {2} · {3:0.#}° / {4} · n=0</value></data>
+  <data name="Measurement_RectangleImagePositionX" xml:space="preserve"><value>Image position X</value></data>
+  <data name="Measurement_RectangleImagePositionY" xml:space="preserve"><value>Image position Y</value></data>
+  <data name="Measurement_FrameIndex" xml:space="preserve"><value>Frame index</value></data>
+  <data name="Measurement_RectangleImagePositionFormat" xml:space="preserve"><value>{0:0.##} px</value></data>
+  <data name="Measurement_UnitHu" xml:space="preserve"><value>HU</value></data>
 </root>

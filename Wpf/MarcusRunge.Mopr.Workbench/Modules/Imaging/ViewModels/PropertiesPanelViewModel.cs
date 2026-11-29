@@ -32,6 +32,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _measurementContext = measurementContext;
 
             Properties = [];
+            SelectedMeasurementProperties = [];
 
             _core.ImagingService!.ImagingSelectionService!.SelectedSeriesChanged += OnSelectedSeriesChanged;
             _core.ImagingService!.ImagingViewportService!.StateChanged += OnViewportStateChanged;
@@ -51,6 +52,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public bool HasSelectedAngleMeasurement => SelectedMeasurement?.MeasurementType == MeasurementType.Angle;
 
         public ObservableCollection<PropertyItemViewModel> Properties { get; }
+        public ObservableCollection<PropertyItemViewModel> SelectedMeasurementProperties { get; }
 
         public ViewportMeasurementViewModel? SelectedMeasurement
         {
@@ -58,6 +60,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             set
             {
                 _measurementContext.SelectedMeasurement = value;
+                RebuildSelectedMeasurementProperties();
 
                 RaisePropertyChanged(nameof(SelectedMeasurement));
                 RaisePropertyChanged(nameof(HasSelectedMeasurement));
@@ -212,6 +215,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         {
             if (string.Equals(e.PropertyName, nameof(IImagingMeasurementContext.ActiveMeasurements), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(IImagingMeasurementContext.SelectedMeasurement), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(IImagingMeasurementContext.HasSelectedMeasurement), StringComparison.Ordinal))
             {
+                RebuildSelectedMeasurementProperties();
                 RaiseMeasurementPropertiesChanged();
             }
         }
@@ -229,6 +233,25 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
             RebuildProperties();
         }
+
+        private void RebuildSelectedMeasurementProperties()
+        {
+            SelectedMeasurementProperties.Clear();
+            if (SelectedMeasurement is not { MeasurementType: MeasurementType.Rectangle } rectangle) return;
+            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleWidth"), rectangle.RectangleWidthText);
+            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleHeight"), rectangle.RectangleHeightText);
+            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleOrientation"), rectangle.RectangleOrientationText);
+            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleImagePositionX"), rectangle.RectangleImagePositionXText);
+            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleImagePositionY"), rectangle.RectangleImagePositionYText);
+            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_FrameIndex"), rectangle.FrameIndex?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "-");
+            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectanglePixelCount"), rectangle.RectanglePixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture));
+            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleMinimum"), rectangle.RectangleMinimumText);
+            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleMaximum"), rectangle.RectangleMaximumText);
+            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleAverage"), rectangle.RectangleAverageText);
+        }
+
+        private void AddSelectedMeasurementProperty(string name, string value) => SelectedMeasurementProperties.Add(new PropertyItemViewModel(name, value));
+        private static string GetLocalizedResource(string key) => Resources.ResourceManager.GetString(key, System.Globalization.CultureInfo.CurrentUICulture) ?? throw new InvalidOperationException($"The imaging resource '{key}' is missing.");
 
         private void RaiseMeasurementPropertiesChanged()
         {

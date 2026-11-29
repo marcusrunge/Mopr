@@ -1,6 +1,7 @@
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
+using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Events;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Enums;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
@@ -31,7 +32,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         private readonly string _viewportId;
 
-        private ViewportMeasurementViewModel? _activeMeasurementDraft, _selectedMeasurement;
+        private ViewportMeasurementViewModel? _activeMeasurementDraft, _selectedMeasurement, _rectangleEditMeasurement;
+        private RectangleOverlayGeometry? _rectangleEditGeometry;
+        private RectangleInteractionMode _rectangleInteractionMode;
+        private RectangleResizeHandle _activeRectangleResizeHandle;
+        private Point _rectangleEditStartImage, _rectangleRotateStartVector;
 
         private readonly ViewportMeasurementState _measurementState = new();
 
@@ -110,9 +115,15 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             get => _currentDicomFrame;
             set
             {
+                if (ReferenceEquals(_currentDicomFrame, value)) return;
+                CancelRectangleEdit();
                 if (!SetProperty(ref _currentDicomFrame, value)) return;
-                foreach (var measurement in Measurements) measurement.SetPixelSpacing(value?.PixelSpacingX, value?.PixelSpacingY);
-                ActiveMeasurementDraft?.SetPixelSpacing(value?.PixelSpacingX, value?.PixelSpacingY);
+                foreach (var measurement in Measurements)
+                {
+                    measurement.SetDicomFrameContext(value);
+                    measurement.RefreshRectangleStatistics(value);
+                }
+                ActiveMeasurementDraft?.SetDicomFrameContext(value);
                 RaiseMeasurementPropertiesChanged();
             }
         }
@@ -235,6 +246,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public bool IsFlippedVertically => _transformState.IsFlippedVertically;
         public bool IsPanActive => ActiveTool == ImagingTool.Pan;
         public bool IsZoomActive => ActiveTool == ImagingTool.Zoom;
+        public bool IsRectangleEditing => _rectangleEditMeasurement is not null;
 
         public string MeasurementDisplayText
         {
@@ -389,7 +401,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                     MeasurementType.Rectangle => ViewportMeasurementViewModel.CreateNewRectangleDraft(point),
                     _ => ViewportMeasurementViewModel.CreateNewLength(point)
                 };
-                ActiveMeasurementDraft.SetPixelSpacing(CurrentDicomFrame?.PixelSpacingX, CurrentDicomFrame?.PixelSpacingY);
+                ActiveMeasurementDraft.SetDicomFrameContext(CurrentDicomFrame);
+                ActiveMeasurementDraft.SetDicomFrameContext(CurrentDicomFrame);
                 RaiseMeasurementPropertiesChanged();
                 return;
             }
@@ -399,16 +412,17 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             if (_activeMeasurementType == MeasurementType.Angle && _measurementState.PointCount == 2)
             {
                 draft.SetVertex(new Point2D { X = imageX, Y = imageY });
-                draft.SetPixelSpacing(CurrentDicomFrame?.PixelSpacingX, CurrentDicomFrame?.PixelSpacingY);
+                draft.SetDicomFrameContext(CurrentDicomFrame);
                 RaiseMeasurementPropertiesChanged();
                 return;
             }
 
             if (!_measurementState.IsComplete) return;
-            draft.SetPixelSpacing(CurrentDicomFrame?.PixelSpacingX, CurrentDicomFrame?.PixelSpacingY);
+            draft.SetDicomFrameContext(CurrentDicomFrame);
             draft.Complete(imageX, imageY);
             ImagingMeasurementInstanceKey instanceKey = _measurementInstanceKey ?? throw new InvalidOperationException("The displayed DICOM instance is not resolved for measurement creation.");
             _measurementSessionStore.Create(instanceKey, draft);
+            draft.RefreshRectangleStatistics(CurrentDicomFrame);
             _measurementState.Clear();
             ActiveMeasurementDraft = null;
             SelectedMeasurement = draft;
@@ -424,6 +438,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public void ClearMeasurements()
         {
+            CancelRectangleEdit();
             SelectedMeasurement = null;
             ResetMeasurementDraft();
             _measurementInstanceKey = null;
@@ -520,6 +535,75 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             SelectedMeasurement = measurement;
         }
 
+        internal bool TryGetRectangleInteractionTarget(Point hostPoint, ViewportImageGeometry geometry, double hitTolerance, out RectangleInteractionMode mode, out RectangleResizeHandle resizeHandle)
+        {
+            mode = RectangleInteractionMode.None;
+            resizeHandle = default;
+            if (SelectedMeasurement is not { MeasurementType: MeasurementType.Rectangle, IsComplete: true, RectangleData: { } data } selected) return false;
+            RectangleOverlayGeometry rectangle = RectangleOverlayGeometry.Create(data);
+            RectangleHandleLayout handles = RectangleHandleLayout.Create(rectangle, geometry);
+            if (handles.TryHit(hostPoint, hitTolerance, out mode, out resizeHandle)) return true;
+            if (!geometry.ContainsHostPoint(hostPoint)) return false;
+            if (!rectangle.ContainsImagePoint(geometry.HostPointToImagePoint(hostPoint))) return false;
+            mode = RectangleInteractionMode.Move;
+            return true;
+        }
+
+        internal bool BeginRectangleEdit(RectangleInteractionMode mode, RectangleResizeHandle resizeHandle, Point hostPoint, ViewportImageGeometry geometry)
+        {
+            if (mode == RectangleInteractionMode.None || SelectedMeasurement is not { MeasurementType: MeasurementType.Rectangle, IsComplete: true } measurement || measurement.RectangleData is not { } data) return false;
+            Point imagePoint = geometry.HostPointToImagePoint(hostPoint);
+            if (!double.IsFinite(imagePoint.X) || !double.IsFinite(imagePoint.Y)) return false;
+            _rectangleEditGeometry = RectangleOverlayGeometry.Create(data);
+            _rectangleEditMeasurement = measurement;
+            _rectangleInteractionMode = mode;
+            _activeRectangleResizeHandle = resizeHandle;
+            _rectangleEditStartImage = imagePoint;
+            _rectangleRotateStartVector = new Point(imagePoint.X - _rectangleEditGeometry.CenterImage.X, imagePoint.Y - _rectangleEditGeometry.CenterImage.Y);
+            measurement.BeginRectangleEdit();
+            RaisePropertyChanged(nameof(IsRectangleEditing));
+            return true;
+        }
+
+        internal void UpdateRectangleEdit(Point hostPoint, ViewportImageGeometry geometry)
+        {
+            if (_rectangleEditMeasurement is null || _rectangleEditGeometry is null) return;
+            Point imagePoint = geometry.HostPointToImagePoint(hostPoint);
+            if (!double.IsFinite(imagePoint.X) || !double.IsFinite(imagePoint.Y)) return;
+            try
+            {
+                RectangleMeasurementData updated = _rectangleInteractionMode switch
+                {
+                    RectangleInteractionMode.Move => _rectangleEditGeometry.Move(new Vector(imagePoint.X - _rectangleEditStartImage.X, imagePoint.Y - _rectangleEditStartImage.Y)),
+                    RectangleInteractionMode.Resize => _rectangleEditGeometry.Resize(_activeRectangleResizeHandle, imagePoint),
+                    RectangleInteractionMode.Rotate => _rectangleEditGeometry.Rotate(_rectangleRotateStartVector, new Point(imagePoint.X - _rectangleEditGeometry.CenterImage.X, imagePoint.Y - _rectangleEditGeometry.CenterImage.Y)),
+                    _ => _rectangleEditGeometry.ToData()
+                };
+                _rectangleEditMeasurement.UpdateRectangleEdit(updated);
+            }
+            catch (ArgumentException)
+            {
+                return;
+            }
+        }
+
+        internal void CompleteRectangleEdit()
+        {
+            ViewportMeasurementViewModel? measurement = _rectangleEditMeasurement;
+            if (measurement is null) return;
+            bool changed = measurement.CompleteRectangleEdit();
+            ClearRectangleEditState();
+            if (changed) measurement.RefreshRectangleStatistics(CurrentDicomFrame);
+        }
+
+        internal void CancelRectangleEdit()
+        {
+            if (_rectangleEditMeasurement is not { } measurement) return;
+            measurement.CancelRectangleEdit();
+            measurement.RefreshRectangleStatistics(CurrentDicomFrame);
+            ClearRectangleEditState();
+        }
+
         internal ViewportMeasurementViewModel? SelectRectangleAt(Point hostPoint, ViewportImageGeometry geometry, double hitTolerance)
         {
             ViewportMeasurementViewModel? hitMeasurement = null;
@@ -537,11 +621,16 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             return hitMeasurement;
         }
 
-        public void SetActiveTool(ImagingTool activeTool) => ActiveTool = activeTool;
+        public void SetActiveTool(ImagingTool activeTool)
+        {
+            if (ActiveTool != activeTool) CancelRectangleEdit();
+            ActiveTool = activeTool;
+        }
 
         public void SetActiveMeasurementType(MeasurementType measurementType)
         {
             if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Rectangle)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not supported.");
+            CancelRectangleEdit();
             if (_activeMeasurementType == measurementType) return;
             _activeMeasurementType = measurementType;
             _measurementState.SetMeasurementType(measurementType);
@@ -641,6 +730,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             return true;
         }
 
+        private void ClearRectangleEditState()
+        {
+            _rectangleEditMeasurement = null; _rectangleEditGeometry = null; _rectangleInteractionMode = RectangleInteractionMode.None; _activeRectangleResizeHandle = default;
+            RaisePropertyChanged(nameof(IsRectangleEditing));
+        }
+
         private void BindMeasurementsToCurrentInstance()
         {
             if (Series is null || string.IsNullOrWhiteSpace(CurrentFilePath))
@@ -652,6 +747,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
             _measurementInstanceKey = _measurementInstanceResolver.Resolve(Series, CurrentFilePath, CurrentImagePosition?.FrameIndex ?? 0);
             Measurements = _measurementSessionStore.GetMeasurements(_measurementInstanceKey);
+            foreach (var measurement in Measurements)
+            {
+                measurement.SetDicomFrameContext(CurrentDicomFrame);
+                measurement.RefreshRectangleStatistics(CurrentDicomFrame);
+            }
         }
 
         private void OnTransformStatePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs eventArgs)
@@ -703,6 +803,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         private bool SetSliceCore(int slice)
         {
+            if (CurrentSlice != slice) CancelRectangleEdit();
             var previousSlice = CurrentSlice;
             if (SliceCount <= 0)
             {

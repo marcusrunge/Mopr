@@ -84,9 +84,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
                     }
                 }
 
-                ViewportSynchronizationRoute[] routes = targetGroups.OrderBy(pair => pair.Key, StringComparer.Ordinal)
-                    .Select(pair => new ViewportSynchronizationRoute(pair.Value, sourceViewportId, pair.Key, synchronizationType))
-                    .ToArray();
+                ViewportSynchronizationRoute[] routes = [.. targetGroups.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => new ViewportSynchronizationRoute(pair.Value, sourceViewportId, pair.Key, synchronizationType))];
                 // Returning a read-only snapshot keeps callers from mutating routing state after the lock is released.
                 return Array.AsReadOnly(routes);
             }

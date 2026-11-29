@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Linq;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -163,7 +164,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
 
         private Brush GetAngleBrush(AngleMeasurementMode mode) => (Brush)FindResource(mode == AngleMeasurementMode.Reflex ? "MeasurementReflexAngleBrush" : "MeasurementInnerAngleBrush");
 
-        private void DrawRectangle(RectangleOverlayGeometry rectangle, ViewportImageGeometry viewportGeometry, bool isDraft, bool isSelected)
+        private void DrawRectangle(RectangleOverlayGeometry rectangle, ViewportImageGeometry viewportGeometry, bool isDraft, bool isSelected, string? labelText = null)
         {
             IReadOnlyList<Point> corners = rectangle.CornersImage;
             for (int index = 0; index < corners.Count; index++)
@@ -172,6 +173,98 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
                 Point end = viewportGeometry.ImagePointToHostPoint(corners[(index + 1) % corners.Count].X, corners[(index + 1) % corners.Count].Y);
                 DrawLine(start, end, isDraft, isSelected, AngleMeasurementMode.Inner);
             }
+            if (isDraft) return;
+            if (!string.IsNullOrWhiteSpace(labelText)) DrawRectangleLabel(rectangle, viewportGeometry, labelText);
+            if (isSelected)
+            {
+                Point center = viewportGeometry.ImagePointToHostPoint(rectangle.CenterImage.X, rectangle.CenterImage.Y);
+                DrawRectangleCenterAnchor(center, GetAngleBrush(AngleMeasurementMode.Inner));
+                DrawRectangleHandles(rectangle, viewportGeometry);
+            }
+        }
+
+        private void DrawRectangleLabel(RectangleOverlayGeometry rectangle, ViewportImageGeometry viewportGeometry, string text)
+        {
+            var brush = GetAngleBrush(AngleMeasurementMode.Inner);
+            var textBlock = new TextBlock { Text = text, Foreground = new SolidColorBrush(Color.FromRgb(0xDD, 0xE5, 0xEC)), FontSize = 10, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+            var border = new Border { Background = new SolidColorBrush(Color.FromArgb(0xE8, 0x10, 0x16, 0x1C)), BorderBrush = brush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 2, 5, 2), MaxWidth = Math.Max(0, ActualWidth - 16), Child = textBlock };
+            border.Measure(new Size(Math.Max(0, ActualWidth - 16), double.PositiveInfinity));
+            double width = border.DesiredSize.Width, height = border.DesiredSize.Height;
+            Point center = viewportGeometry.ImagePointToHostPoint(rectangle.CenterImage.X, rectangle.CenterImage.Y);
+            Point[] corners = [.. rectangle.CornersImage.Select(point => viewportGeometry.ImagePointToHostPoint(point.X, point.Y))];
+            var handles = RectangleHandleLayout.Create(rectangle, viewportGeometry);
+            Point[] handlePoints = [.. handles.ResizeHandles.Values, handles.RotationHandle];
+            const double gap = 10.0, handleHalfSize = 5.0;
+            if (width > ActualWidth || height > ActualHeight) return;
+            foreach (Point corner in corners)
+            {
+                double outsideX = corner.X >= center.X ? corner.X + gap : corner.X - width - gap;
+                double outsideY = corner.Y >= center.Y ? corner.Y + gap : corner.Y - height - gap;
+                (double Left, double Top)[] positions = [(outsideX, outsideY), (corner.X - width / 2.0, corner.Y - height - gap), (corner.X - width / 2.0, corner.Y + gap), (corner.X - width - gap, corner.Y - height / 2.0), (corner.X + gap, corner.Y - height / 2.0)];
+                foreach ((double proposedLeft, double proposedTop) in positions)
+                {
+                    double left = Math.Clamp(proposedLeft, 0, ActualWidth - width);
+                    double top = Math.Clamp(proposedTop, 0, ActualHeight - height);
+                    var candidate = new Rect(left, top, width, height);
+                    if (handlePoints.Any(point => candidate.IntersectsWith(new Rect(point.X - handleHalfSize, point.Y - handleHalfSize, handleHalfSize * 2, handleHalfSize * 2)))) continue;
+                    SetLeft(border, candidate.Left);
+                    SetTop(border, candidate.Top);
+                    Children.Add(border);
+                    return;
+                }
+            }
+
+            double maxLeft = ActualWidth - width, maxTop = ActualHeight - height, nearestDistance = double.PositiveInfinity;
+            Rect? nearestCandidate = null;
+            for (double top = 0; ; top = Math.Min(top + 12.0, maxTop))
+            {
+                for (double left = 0; ; left = Math.Min(left + 12.0, maxLeft))
+                {
+                    var candidate = new Rect(left, top, width, height);
+                    if (!handlePoints.Any(point => candidate.IntersectsWith(new Rect(point.X - handleHalfSize, point.Y - handleHalfSize, handleHalfSize * 2, handleHalfSize * 2))))
+                    {
+                        Point labelCenter = new(candidate.Left + candidate.Width / 2.0, candidate.Top + candidate.Height / 2.0);
+                        double distance = corners.Min(corner => (corner - labelCenter).LengthSquared);
+                        if (distance < nearestDistance) { nearestDistance = distance; nearestCandidate = candidate; }
+                    }
+                    if (left >= maxLeft) break;
+                }
+                if (top >= maxTop) break;
+            }
+            if (nearestCandidate is not Rect nearest) return;
+            SetLeft(border, nearest.Left);
+            SetTop(border, nearest.Top);
+            Children.Add(border);
+        }
+
+        private void DrawRectangleCenterAnchor(Point center, Brush brush)
+        {
+            var anchor = new Ellipse { Width = 9, Height = 9, Stroke = Brushes.White, StrokeThickness = 1.5, Fill = brush, SnapsToDevicePixels = true };
+            SetLeft(anchor, center.X - anchor.Width / 2.0);
+            SetTop(anchor, center.Y - anchor.Height / 2.0);
+            Children.Add(anchor);
+        }
+
+        private void DrawRectangleHandles(RectangleOverlayGeometry rectangle, ViewportImageGeometry viewportGeometry)
+        {
+            RectangleHandleLayout layout = RectangleHandleLayout.Create(rectangle, viewportGeometry);
+            Point north = layout.NorthHandle;
+            Point rotation = layout.RotationHandle;
+            var brush = GetAngleBrush(AngleMeasurementMode.Inner);
+            Children.Add(new Line { X1 = north.X, Y1 = north.Y, X2 = rotation.X, Y2 = rotation.Y, Stroke = brush, StrokeThickness = 1.5, SnapsToDevicePixels = true });
+            foreach (Point point in layout.ResizeHandles.Values) DrawEditHandle(point, 7.0, brush, isRotation: false);
+            DrawEditHandle(rotation, 8.0, brush, isRotation: true);
+        }
+
+        private void DrawEditHandle(Point point, double size, Brush brush, bool isRotation)
+        {
+            Shape handle = isRotation ? new Ellipse { Width = size, Height = size } : new Rectangle { Width = size, Height = size };
+            handle.Stroke = Brushes.White;
+            handle.StrokeThickness = 1.0;
+            handle.Fill = brush;
+            SetLeft(handle, point.X - size / 2.0);
+            SetTop(handle, point.Y - size / 2.0);
+            Children.Add(handle);
         }
 
         private bool TryCreateViewportGeometry(out ViewportImageGeometry geometry)
@@ -247,7 +340,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
 
         private void OnMeasurementPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName is null or "" or nameof(ViewportMeasurementViewModel.AngleMode) or nameof(ViewportMeasurementViewModel.IsSelected) or nameof(ViewportMeasurementViewModel.PixelSpacingX) or nameof(ViewportMeasurementViewModel.PixelSpacingY) or nameof(ViewportMeasurementViewModel.Point2ImageX) or nameof(ViewportMeasurementViewModel.Point2ImageY) or nameof(ViewportMeasurementViewModel.PreviewPointImageX) or nameof(ViewportMeasurementViewModel.PreviewPointImageY) or nameof(ViewportMeasurementViewModel.RectangleData) or nameof(ViewportMeasurementViewModel.VertexImageX) or nameof(ViewportMeasurementViewModel.VertexImageY)) UpdateOverlay();
+            if (e.PropertyName is null or "" or nameof(ViewportMeasurementViewModel.AngleMode) or nameof(ViewportMeasurementViewModel.IsSelected) or nameof(ViewportMeasurementViewModel.PixelSpacingX) or nameof(ViewportMeasurementViewModel.PixelSpacingY) or nameof(ViewportMeasurementViewModel.Point2ImageX) or nameof(ViewportMeasurementViewModel.Point2ImageY) or nameof(ViewportMeasurementViewModel.PreviewPointImageX) or nameof(ViewportMeasurementViewModel.PreviewPointImageY) or nameof(ViewportMeasurementViewModel.RectangleData) or nameof(ViewportMeasurementViewModel.RectangleOverlayLabelText) or nameof(ViewportMeasurementViewModel.VertexImageX) or nameof(ViewportMeasurementViewModel.VertexImageY)) UpdateOverlay();
+
         }
 
         private void OnMeasurementsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -304,7 +398,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
             if (measurement.MeasurementType == MeasurementType.Rectangle)
             {
                 if (measurement.RectangleData is not { } rectangleData || !TryCreateViewportGeometry(out var viewportGeometry)) return false;
-                DrawRectangle(RectangleOverlayGeometry.Create(rectangleData), viewportGeometry, isDraft: false, measurement.IsSelected);
+                DrawRectangle(RectangleOverlayGeometry.Create(rectangleData), viewportGeometry, isDraft: false, measurement.IsSelected, measurement.RectangleOverlayLabelText);
                 return true;
             }
             if (!measurement.Point2ImageX.HasValue || !measurement.Point2ImageY.HasValue || !TryConvertImagePointToHostPosition(measurement.Point1ImageX, measurement.Point1ImageY, out var point1) || !TryConvertImagePointToHostPosition(measurement.Point2ImageX.Value, measurement.Point2ImageY.Value, out var point2)) return false;
