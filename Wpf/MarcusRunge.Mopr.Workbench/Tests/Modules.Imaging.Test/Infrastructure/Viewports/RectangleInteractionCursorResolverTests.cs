@@ -1,5 +1,4 @@
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
-using System.Windows.Input;
 using Xunit;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Infrastructure.Viewports
@@ -7,40 +6,38 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Infrastructure.Viewpor
     public sealed class RectangleInteractionCursorResolverTests
     {
         [Fact]
-        public void Move_Should_Use_SizeAll() => Assert.Same(Cursors.SizeAll, RectangleInteractionCursorResolver.Resolve(RectangleInteractionMode.Move));
+        public void Move_Should_Use_Custom_Move_Resource() => Assert.Equal("RectangleMove.cur", RectangleInteractionCursorResolver.GetResourceFileName(RectangleInteractionMode.Move));
 
         [Fact]
-        public void Rotate_Should_Use_Hand() => Assert.Same(Cursors.Hand, RectangleInteractionCursorResolver.Resolve(RectangleInteractionMode.Rotate));
+        public void Rotate_Should_Use_Custom_Rotate_Resource() => Assert.Equal("RectangleRotate.cur", RectangleInteractionCursorResolver.GetResourceFileName(RectangleInteractionMode.Rotate));
 
         [Fact]
-        public void Vertical_Resize_Should_Use_SizeNS()
+        public void Vertical_Resize_Should_Use_Shared_Custom_Resource()
         {
-            Assert.Same(Cursors.SizeNS, RectangleInteractionCursorResolver.Resolve(RectangleInteractionMode.Resize, RectangleResizeHandle.North));
-            Assert.Same(Cursors.SizeNS, RectangleInteractionCursorResolver.Resolve(RectangleInteractionMode.Resize, RectangleResizeHandle.South));
+            Assert.Equal("RectangleResizeVertical.cur", RectangleInteractionCursorResolver.GetResourceFileName(RectangleInteractionMode.Resize, RectangleResizeHandle.North));
+            Assert.Equal("RectangleResizeVertical.cur", RectangleInteractionCursorResolver.GetResourceFileName(RectangleInteractionMode.Resize, RectangleResizeHandle.South));
         }
 
         [Fact]
-        public void Horizontal_Resize_Should_Use_SizeWE()
+        public void Horizontal_Resize_Should_Use_Shared_Custom_Resource()
         {
-            Assert.Same(Cursors.SizeWE, RectangleInteractionCursorResolver.Resolve(RectangleInteractionMode.Resize, RectangleResizeHandle.East));
-            Assert.Same(Cursors.SizeWE, RectangleInteractionCursorResolver.Resolve(RectangleInteractionMode.Resize, RectangleResizeHandle.West));
+            Assert.Equal("RectangleResizeHorizontal.cur", RectangleInteractionCursorResolver.GetResourceFileName(RectangleInteractionMode.Resize, RectangleResizeHandle.East));
+            Assert.Equal("RectangleResizeHorizontal.cur", RectangleInteractionCursorResolver.GetResourceFileName(RectangleInteractionMode.Resize, RectangleResizeHandle.West));
         }
 
         [Fact]
-        public void NorthEast_SouthWest_Resize_Should_Use_SizeNESW()
+        public void Diagonal_Resize_Should_Use_The_Corresponding_Custom_Resource()
         {
-            Assert.Same(Cursors.SizeNESW, RectangleInteractionCursorResolver.Resolve(RectangleInteractionMode.Resize, RectangleResizeHandle.NorthEast));
-            Assert.Same(Cursors.SizeNESW, RectangleInteractionCursorResolver.Resolve(RectangleInteractionMode.Resize, RectangleResizeHandle.SouthWest));
+            Assert.Equal("RectangleResizeNesw.cur", RectangleInteractionCursorResolver.GetResourceFileName(RectangleInteractionMode.Resize, RectangleResizeHandle.NorthEast));
+            Assert.Equal("RectangleResizeNesw.cur", RectangleInteractionCursorResolver.GetResourceFileName(RectangleInteractionMode.Resize, RectangleResizeHandle.SouthWest));
+            Assert.Equal("RectangleResizeNwse.cur", RectangleInteractionCursorResolver.GetResourceFileName(RectangleInteractionMode.Resize, RectangleResizeHandle.NorthWest));
+            Assert.Equal("RectangleResizeNwse.cur", RectangleInteractionCursorResolver.GetResourceFileName(RectangleInteractionMode.Resize, RectangleResizeHandle.SouthEast));
         }
 
         [Fact]
-        public void NorthWest_SouthEast_Resize_Should_Use_SizeNWSE()
+        public void Unsupported_Target_Should_Not_Claim_A_Custom_Resource()
         {
-            Assert.Same(Cursors.SizeNWSE, RectangleInteractionCursorResolver.Resolve(RectangleInteractionMode.Resize, RectangleResizeHandle.NorthWest));
-            Assert.Same(Cursors.SizeNWSE, RectangleInteractionCursorResolver.Resolve(RectangleInteractionMode.Resize, RectangleResizeHandle.SouthEast));
+            Assert.Empty(RectangleInteractionCursorResolver.GetResourceFileName(RectangleInteractionMode.None));
         }
-
-        [Fact]
-        public void None_Should_Use_Arrow() => Assert.Same(Cursors.Arrow, RectangleInteractionCursorResolver.Resolve(RectangleInteractionMode.None));
     }
 }

@@ -38,4 +38,8 @@
     </AssemblyAttribute>
   </ItemGroup>
 
+  <ItemGroup>
+    <Resource Include="Assets\Cursors\*.cur" />
+  </ItemGroup>
+
 </Project>
