@@ -10,55 +10,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
 {
     public sealed class ViewportMeasurementViewModelTests
     {
-        [Theory]
-        [InlineData(30.0, 1.7320508075688772, 1.0, 1.0, 0.0)]
-        [InlineData(45.0, 1.0, 1.0, 1.0, 0.0)]
-        [InlineData(90.0, 1.0, 0.0, 0.0, 1.0)]
-        [InlineData(180.0, -1.0, 0.0, 1.0, 0.0)]
-        public void AngleDegrees_Should_Calculate_Expected_Angle(double expected, double point1X, double point1Y, double point2X, double point2Y)
-        {
-            ViewportMeasurementViewModel measurement = CreateAngle(point1X, point1Y, point2X, point2Y);
-
-            Assert.Equal(MeasurementType.Angle, measurement.MeasurementType);
-            Assert.InRange(Math.Abs(expected - measurement.AngleDegrees!.Value), 0.0, 1e-8);
-            Assert.InRange(measurement.AngleDegrees.Value, 0.0, 180.0);
-        }
-
-        [Theory]
-        [InlineData(30.0, 330.0)]
-        [InlineData(45.0, 315.0)]
-        [InlineData(90.0, 270.0)]
-        [InlineData(135.0, 225.0)]
-        [InlineData(180.0, 180.0)]
-        public void Reflex_Angle_Should_Be_Complement_Of_Inner_Angle(double expectedInner, double expectedReflex)
-        {
-            var radians = expectedInner * Math.PI / 180.0;
-            var measurement = CreateAngle(1, 0, Math.Cos(radians), Math.Sin(radians));
-            Assert.Equal(AngleMeasurementMode.Inner, measurement.AngleMode);
-            Assert.Equal(expectedInner, measurement.InnerAngleDegrees!.Value, 8);
-            Assert.Equal(expectedReflex, measurement.ReflexAngleDegrees!.Value, 8);
-
-            measurement.AngleMode = AngleMeasurementMode.Reflex;
-
-            Assert.Equal(expectedReflex, measurement.AngleDegrees!.Value, 8);
-            Assert.Equal(AngleMeasurementMode.Reflex, Assert.IsType<AngleMeasurementData>(measurement.ToChangeData().Data).AngleMode);
-        }
-
-        [Fact]
-        public void Incomplete_Angle_And_Reflex_Preview_Should_Avoid_Invalid_Values()
-        {
-            var measurement = ViewportMeasurementViewModel.CreateNewAngle(new Point2D { X = 1, Y = 0 });
-            measurement.AngleMode = AngleMeasurementMode.Reflex;
-            Assert.Null(measurement.AngleDegrees);
-            Assert.Null(measurement.ReflexAngleDegrees);
-
-            measurement.SetVertex(new Point2D { X = 0, Y = 0 });
-            measurement.SetPreviewPoint(Math.Cos(Math.PI / 6), Math.Sin(Math.PI / 6));
-
-            Assert.Equal(330.0, measurement.PreviewAngleDegrees!.Value, 8);
-            Assert.True(double.IsFinite(measurement.PreviewAngleDegrees.Value));
-        }
-
         [Fact]
         public void Angle_Mode_Change_Should_Notify_Dependent_Properties_And_Persist_Through_Loading()
         {
@@ -87,6 +38,29 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             Assert.Equal(270.0, loaded.AngleDegrees!.Value, 8);
         }
 
+        [Theory]
+        [InlineData(30.0, 1.7320508075688772, 1.0, 1.0, 0.0)]
+        [InlineData(45.0, 1.0, 1.0, 1.0, 0.0)]
+        [InlineData(90.0, 1.0, 0.0, 0.0, 1.0)]
+        [InlineData(180.0, -1.0, 0.0, 1.0, 0.0)]
+        public void AngleDegrees_Should_Calculate_Expected_Angle(double expected, double point1X, double point1Y, double point2X, double point2Y)
+        {
+            ViewportMeasurementViewModel measurement = CreateAngle(point1X, point1Y, point2X, point2Y);
+
+            Assert.Equal(MeasurementType.Angle, measurement.MeasurementType);
+            Assert.InRange(Math.Abs(expected - measurement.AngleDegrees!.Value), 0.0, 1e-8);
+            Assert.InRange(measurement.AngleDegrees.Value, 0.0, 180.0);
+        }
+
+        [Fact]
+        public void AngleDegrees_Should_Remain_Finite_For_Nearly_Collinear_Arms()
+        {
+            var measurement = CreateAngle(1, 1e-12, 1, 0);
+
+            Assert.True(double.IsFinite(measurement.AngleDegrees!.Value));
+            Assert.InRange(measurement.AngleDegrees.Value, 0, 0.000001);
+        }
+
         [Fact]
         public void AngleDegrees_Should_Use_Anisotropic_Pixel_Spacing()
         {
@@ -97,6 +71,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
 
             Assert.Equal(26.5650511771, measurement.AngleDegrees!.Value, 8);
             Assert.IsType<AngleMeasurementData>(measurement.ToChangeData().Data);
+        }
+
+        [Fact]
+        public void Change_Data_Should_Reject_Inconsistent_Type_And_NonFinite_Angle_Points()
+        {
+            Assert.Throws<ArgumentException>(() => new ImagingMeasurementChangeData(MeasurementType.Angle, new LengthMeasurementData()));
+            var invalidAngle = new AngleMeasurementData { Point1 = new Point2D { X = double.PositiveInfinity, Y = 1 }, Vertex = new Point2D { X = 0, Y = 0 }, Point2 = new Point2D { X = 1, Y = 0 } };
+            Assert.Throws<ArgumentException>(() => new ImagingMeasurementChangeData(MeasurementType.Angle, invalidAngle));
         }
 
         [Theory]
@@ -113,175 +95,18 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
         }
 
         [Fact]
-        public void Change_Data_Should_Reject_Inconsistent_Type_And_NonFinite_Angle_Points()
+        public void Incomplete_Angle_And_Reflex_Preview_Should_Avoid_Invalid_Values()
         {
-            Assert.Throws<ArgumentException>(() => new ImagingMeasurementChangeData(MeasurementType.Angle, new LengthMeasurementData()));
-            var invalidAngle = new AngleMeasurementData { Point1 = new Point2D { X = double.PositiveInfinity, Y = 1 }, Vertex = new Point2D { X = 0, Y = 0 }, Point2 = new Point2D { X = 1, Y = 0 } };
-            Assert.Throws<ArgumentException>(() => new ImagingMeasurementChangeData(MeasurementType.Angle, invalidAngle));
-        }
-
-        [Fact]
-        public void AngleDegrees_Should_Remain_Finite_For_Nearly_Collinear_Arms()
-        {
-            var measurement = CreateAngle(1, 1e-12, 1, 0);
-
-            Assert.True(double.IsFinite(measurement.AngleDegrees!.Value));
-            Assert.InRange(measurement.AngleDegrees.Value, 0, 0.000001);
-        }
-
-        [Fact]
-        public void NonFinite_Points_Should_Be_Rejected_Before_They_Reach_The_Draft_Or_Payload()
-        {
-            Assert.Throws<ArgumentOutOfRangeException>(() => ViewportMeasurementViewModel.CreateNewAngle(new Point2D { X = double.NaN, Y = 1 }));
             var measurement = ViewportMeasurementViewModel.CreateNewAngle(new Point2D { X = 1, Y = 0 });
-            Assert.Throws<ArgumentOutOfRangeException>(() => measurement.SetPreviewPoint(double.PositiveInfinity, 0));
-        }
+            measurement.AngleMode = AngleMeasurementMode.Reflex;
+            Assert.Null(measurement.AngleDegrees);
+            Assert.Null(measurement.ReflexAngleDegrees);
 
-        [Fact]
-        public void Rectangle_From_Two_Points_Should_Create_Complete_Axis_Aligned_Geometry()
-        {
-            ViewportMeasurementViewModel measurement = ViewportMeasurementViewModel.CreateNewRectangle(new Point2D { X = 2, Y = 4 }, new Point2D { X = 8, Y = 10 });
-            RectangleMeasurementData rectangle = Assert.IsType<RectangleMeasurementData>(measurement.ToChangeData().Data);
+            measurement.SetVertex(new Point2D { X = 0, Y = 0 });
+            measurement.SetPreviewPoint(Math.Cos(Math.PI / 6), Math.Sin(Math.PI / 6));
 
-            Assert.Equal(MeasurementType.Rectangle, measurement.MeasurementType);
-            Assert.True(measurement.IsComplete);
-            Assert.Equal(5, rectangle.Center.X);
-            Assert.Equal(7, rectangle.Center.Y);
-            Assert.Equal(6, rectangle.Width);
-            Assert.Equal(6, rectangle.Height);
-            Assert.Equal(0, rectangle.RotationDegrees);
-        }
-
-        [Fact]
-        public void Rectangle_From_Reversed_Points_Should_Keep_Positive_Geometry()
-        {
-            ViewportMeasurementViewModel measurement = ViewportMeasurementViewModel.CreateNewRectangle(new Point2D { X = 8, Y = 10 }, new Point2D { X = 2, Y = 4 });
-            RectangleMeasurementData rectangle = Assert.IsType<RectangleMeasurementData>(measurement.ToChangeData().Data);
-
-            Assert.Equal(5, rectangle.Center.X);
-            Assert.Equal(7, rectangle.Center.Y);
-            Assert.Equal(6, rectangle.Width);
-            Assert.Equal(6, rectangle.Height);
-        }
-
-        [Theory]
-        [InlineData(0, 4)]
-        [InlineData(4, 0)]
-        public void Rectangle_From_Two_Points_Should_Reject_Zero_Dimension(double point2X, double point2Y)
-        {
-            Assert.Throws<ArgumentException>(() => ViewportMeasurementViewModel.CreateNewRectangle(new Point2D { X = 0, Y = 0 }, new Point2D { X = point2X, Y = point2Y }));
-        }
-
-        [Theory]
-        [InlineData(double.NaN, 1)]
-        [InlineData(double.PositiveInfinity, 1)]
-        [InlineData(double.NegativeInfinity, 1)]
-        public void Rectangle_From_Two_Points_Should_Reject_NonFinite_Coordinates(double x, double y)
-        {
-            Assert.Throws<ArgumentOutOfRangeException>(() => ViewportMeasurementViewModel.CreateNewRectangle(new Point2D { X = x, Y = 0 }, new Point2D { X = 1, Y = y }));
-        }
-
-        [Theory]
-        [InlineData(0)]
-        [InlineData(180)]
-        [InlineData(360)]
-        [InlineData(-180)]
-        [InlineData(-90)]
-        [InlineData(270)]
-        public void Rectangle_Change_Data_Should_Normalize_Rotation(double rotationDegrees)
-        {
-            var source = new RectangleMeasurementData { Center = new Point2D { X = 3, Y = 4 }, Width = 5, Height = 6, RotationDegrees = rotationDegrees };
-
-            var changeData = new ImagingMeasurementChangeData(MeasurementType.Rectangle, source);
-            var normalized = Assert.IsType<RectangleMeasurementData>(changeData.Data);
-
-            Assert.InRange(normalized.RotationDegrees, 0, Math.BitDecrement(180.0));
-            Assert.Equal(((rotationDegrees % 180) + 180) % 180, normalized.RotationDegrees);
-            Assert.Equal(rotationDegrees, source.RotationDegrees);
-        }
-
-        [Theory]
-        [InlineData(double.NaN)]
-        [InlineData(double.PositiveInfinity)]
-        [InlineData(double.NegativeInfinity)]
-        public void Rectangle_Change_Data_Should_Reject_NonFinite_Rotation(double rotationDegrees)
-        {
-            var invalid = CreateRectangleData();
-            invalid.RotationDegrees = rotationDegrees;
-
-            Assert.Throws<ArgumentOutOfRangeException>(() => new ImagingMeasurementChangeData(MeasurementType.Rectangle, invalid));
-        }
-
-        [Theory]
-        [InlineData(double.NaN, 1)]
-        [InlineData(double.PositiveInfinity, 1)]
-        [InlineData(double.NegativeInfinity, 1)]
-        [InlineData(1, double.NaN)]
-        [InlineData(1, double.PositiveInfinity)]
-        [InlineData(1, double.NegativeInfinity)]
-        public void Rectangle_Change_Data_Should_Reject_NonFinite_Center(double x, double y)
-        {
-            var invalid = CreateRectangleData();
-            invalid.Center = new Point2D { X = x, Y = y };
-
-            Assert.Throws<ArgumentException>(() => new ImagingMeasurementChangeData(MeasurementType.Rectangle, invalid));
-        }
-
-        [Theory]
-        [InlineData(0, 1)]
-        [InlineData(1, 0)]
-        [InlineData(-1, 1)]
-        [InlineData(1, -1)]
-        [InlineData(double.NaN, 1)]
-        [InlineData(double.PositiveInfinity, 1)]
-        [InlineData(double.NegativeInfinity, 1)]
-        [InlineData(1, double.NaN)]
-        [InlineData(1, double.PositiveInfinity)]
-        [InlineData(1, double.NegativeInfinity)]
-        public void Rectangle_Change_Data_Should_Reject_Invalid_Dimensions(double width, double height)
-        {
-            var invalid = new RectangleMeasurementData { Center = new Point2D { X = 0, Y = 0 }, Width = width, Height = height };
-
-            Assert.Throws<ArgumentException>(() => new ImagingMeasurementChangeData(MeasurementType.Rectangle, invalid));
-        }
-
-        [Fact]
-        public void Rectangle_Change_Data_Should_Reject_Type_Data_Mismatch()
-        {
-            Assert.Throws<ArgumentException>(() => new ImagingMeasurementChangeData(MeasurementType.Rectangle, new LengthMeasurementData()));
-            Assert.Throws<ArgumentException>(() => new ImagingMeasurementChangeData(MeasurementType.Length, CreateRectangleData()));
-        }
-
-        [Fact]
-        public void Rectangle_Overlay_Label_And_Image_Position_Should_Use_Frame_Statistics_And_Image_Coordinates()
-        {
-            ViewportMeasurementViewModel measurement = ViewportMeasurementViewModel.CreateNewRectangle(new Point2D { X = 10, Y = 20 }, new Point2D { X = 20, Y = 30 });
-            var ctFrame = new DicomImageFrame("ct.dcm", "1.2.3", 7, 1, 40, 40, Enumerable.Repeat(-414.6, 1600).ToArray(), null, null, "MONOCHROME2", "CT") { PixelSpacingX = 0.5, PixelSpacingY = 0.75 };
-            measurement.SetDicomFrameContext(ctFrame);
-            measurement.RefreshRectangleStatistics(ctFrame);
-            measurement.IsSelected = true;
-
-            Assert.Equal(15, measurement.RectangleCenterImageX);
-            Assert.Equal(25, measurement.RectangleCenterImageY);
-            Assert.Equal(7, measurement.FrameIndex);
-            Assert.EndsWith("px", measurement.RectangleImagePositionXText, StringComparison.Ordinal);
-            Assert.EndsWith("px", measurement.RectangleImagePositionYText, StringComparison.Ordinal);
-            Assert.Contains(string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:0.#} × {1:0.#} mm", 5, 7.5), measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
-            Assert.Contains(string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:0.#}°", measurement.RectangleOrientationDegrees), measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
-            Assert.Contains($"Ø {measurement.RectangleAverageText} · n=100", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
-
-            measurement.IsSelected = false;
-            Assert.Contains(measurement.RectangleAverageText, measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
-            Assert.Contains("HU", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
-            Assert.DoesNotContain("n=", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
-
-            measurement.RefreshRectangleStatistics(new DicomImageFrame("mr.dcm", "1.2.4", 7, 1, 40, 40, Enumerable.Repeat(-2.5, 1600).ToArray(), null, null, "MONOCHROME2", "MR") { PixelSpacingX = 0.5, PixelSpacingY = 0.75 });
-            Assert.Contains(measurement.RectangleAverageText, measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
-            Assert.DoesNotContain("HU", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
-            measurement.IsSelected = true;
-            Assert.Contains($"Ø {measurement.RectangleAverageText}", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
-            Assert.Contains("n=100", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
-            Assert.DoesNotContain("HU", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+            Assert.Equal(330.0, measurement.PreviewAngleDegrees!.Value, 8);
+            Assert.True(double.IsFinite(measurement.PreviewAngleDegrees.Value));
         }
 
         [Fact]
@@ -310,7 +135,227 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             Assert.False(measurement.IsDraft);
         }
 
-        private static RectangleMeasurementData CreateRectangleData() => new() { Center = new Point2D { X = 3, Y = 4 }, Width = 5, Height = 6, RotationDegrees = 0 };
+        [Fact]
+        public void NonFinite_Points_Should_Be_Rejected_Before_They_Reach_The_Draft_Or_Payload()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => ViewportMeasurementViewModel.CreateNewAngle(new Point2D { X = double.NaN, Y = 1 }));
+            var measurement = ViewportMeasurementViewModel.CreateNewAngle(new Point2D { X = 1, Y = 0 });
+            Assert.Throws<ArgumentOutOfRangeException>(() => measurement.SetPreviewPoint(double.PositiveInfinity, 0));
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(180)]
+        [InlineData(360)]
+        [InlineData(-180)]
+        [InlineData(-90)]
+        [InlineData(270)]
+        public void Rectangle_Change_Data_Should_Normalize_Rotation(double rotationDegrees)
+        {
+            var source = new RectangleMeasurementData { Center = new Point2D { X = 3, Y = 4 }, Width = 5, Height = 6, RotationDegrees = rotationDegrees };
+
+            var changeData = new ImagingMeasurementChangeData(MeasurementType.Rectangle, source);
+            var normalized = Assert.IsType<RectangleMeasurementData>(changeData.Data);
+
+            Assert.InRange(normalized.RotationDegrees, 0, Math.BitDecrement(180.0));
+            Assert.Equal(((rotationDegrees % 180) + 180) % 180, normalized.RotationDegrees);
+            Assert.Equal(rotationDegrees, source.RotationDegrees);
+        }
+
+        [Theory]
+        [InlineData(0, 1)]
+        [InlineData(1, 0)]
+        [InlineData(-1, 1)]
+        [InlineData(1, -1)]
+        [InlineData(double.NaN, 1)]
+        [InlineData(double.PositiveInfinity, 1)]
+        [InlineData(double.NegativeInfinity, 1)]
+        [InlineData(1, double.NaN)]
+        [InlineData(1, double.PositiveInfinity)]
+        [InlineData(1, double.NegativeInfinity)]
+        public void Rectangle_Change_Data_Should_Reject_Invalid_Dimensions(double width, double height)
+        {
+            var invalid = new RectangleMeasurementData { Center = new Point2D { X = 0, Y = 0 }, Width = width, Height = height };
+
+            Assert.Throws<ArgumentException>(() => new ImagingMeasurementChangeData(MeasurementType.Rectangle, invalid));
+        }
+
+        [Theory]
+        [InlineData(double.NaN, 1)]
+        [InlineData(double.PositiveInfinity, 1)]
+        [InlineData(double.NegativeInfinity, 1)]
+        [InlineData(1, double.NaN)]
+        [InlineData(1, double.PositiveInfinity)]
+        [InlineData(1, double.NegativeInfinity)]
+        public void Rectangle_Change_Data_Should_Reject_NonFinite_Center(double x, double y)
+        {
+            var invalid = CreateRectangleData();
+            invalid.Center = new Point2D { X = x, Y = y };
+
+            Assert.Throws<ArgumentException>(() => new ImagingMeasurementChangeData(MeasurementType.Rectangle, invalid));
+        }
+
+        [Theory]
+        [InlineData(double.NaN)]
+        [InlineData(double.PositiveInfinity)]
+        [InlineData(double.NegativeInfinity)]
+        public void Rectangle_Change_Data_Should_Reject_NonFinite_Rotation(double rotationDegrees)
+        {
+            var invalid = CreateRectangleData();
+            invalid.RotationDegrees = rotationDegrees;
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => new ImagingMeasurementChangeData(MeasurementType.Rectangle, invalid));
+        }
+
+        [Fact]
+        public void Rectangle_Change_Data_Should_Reject_Type_Data_Mismatch()
+        {
+            Assert.Throws<ArgumentException>(() => new ImagingMeasurementChangeData(MeasurementType.Rectangle, new LengthMeasurementData()));
+            Assert.Throws<ArgumentException>(() => new ImagingMeasurementChangeData(MeasurementType.Length, CreateRectangleData()));
+        }
+
+        [Fact]
+        public void Rectangle_From_Reversed_Points_Should_Keep_Positive_Geometry()
+        {
+            ViewportMeasurementViewModel measurement = ViewportMeasurementViewModel.CreateNewRectangle(new Point2D { X = 8, Y = 10 }, new Point2D { X = 2, Y = 4 });
+            RectangleMeasurementData rectangle = Assert.IsType<RectangleMeasurementData>(measurement.ToChangeData().Data);
+
+            Assert.Equal(5, rectangle.Center.X);
+            Assert.Equal(7, rectangle.Center.Y);
+            Assert.Equal(6, rectangle.Width);
+            Assert.Equal(6, rectangle.Height);
+        }
+
+        [Fact]
+        public void Rectangle_From_Two_Points_Should_Create_Complete_Axis_Aligned_Geometry()
+        {
+            ViewportMeasurementViewModel measurement = ViewportMeasurementViewModel.CreateNewRectangle(new Point2D { X = 2, Y = 4 }, new Point2D { X = 8, Y = 10 });
+            RectangleMeasurementData rectangle = Assert.IsType<RectangleMeasurementData>(measurement.ToChangeData().Data);
+
+            Assert.Equal(MeasurementType.Rectangle, measurement.MeasurementType);
+            Assert.True(measurement.IsComplete);
+            Assert.Equal(5, rectangle.Center.X);
+            Assert.Equal(7, rectangle.Center.Y);
+            Assert.Equal(6, rectangle.Width);
+            Assert.Equal(6, rectangle.Height);
+            Assert.Equal(0, rectangle.RotationDegrees);
+        }
+
+        [Theory]
+        [InlineData(double.NaN, 1)]
+        [InlineData(double.PositiveInfinity, 1)]
+        [InlineData(double.NegativeInfinity, 1)]
+        public void Rectangle_From_Two_Points_Should_Reject_NonFinite_Coordinates(double x, double y)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => ViewportMeasurementViewModel.CreateNewRectangle(new Point2D { X = x, Y = 0 }, new Point2D { X = 1, Y = y }));
+        }
+
+        [Theory]
+        [InlineData(0, 4)]
+        [InlineData(4, 0)]
+        public void Rectangle_From_Two_Points_Should_Reject_Zero_Dimension(double point2X, double point2Y)
+        {
+            Assert.Throws<ArgumentException>(() => ViewportMeasurementViewModel.CreateNewRectangle(new Point2D { X = 0, Y = 0 }, new Point2D { X = point2X, Y = point2Y }));
+        }
+
+        [Fact]
+        public void Rectangle_Overlay_Label_And_Image_Position_Should_Use_Frame_Statistics_And_Image_Coordinates()
+        {
+            ViewportMeasurementViewModel measurement = ViewportMeasurementViewModel.CreateNewRectangle(new Point2D { X = 10, Y = 20 }, new Point2D { X = 20, Y = 30 });
+            var ctFrame = new DicomImageFrame("ct.dcm", "1.2.3", 7, 1, 40, 40, [.. Enumerable.Repeat(-414.6, 1600)], null, null, "MONOCHROME2", "CT") { PixelSpacingX = 0.5, PixelSpacingY = 0.75 };
+            measurement.SetDicomFrameContext(ctFrame);
+            measurement.RefreshRectangleStatistics(ctFrame);
+            measurement.IsSelected = true;
+
+            Assert.Equal(15, measurement.RectangleCenterImageX);
+            Assert.Equal(25, measurement.RectangleCenterImageY);
+            Assert.Equal(7, measurement.FrameIndex);
+            Assert.EndsWith("px", measurement.RectangleImagePositionXText, StringComparison.Ordinal);
+            Assert.EndsWith("px", measurement.RectangleImagePositionYText, StringComparison.Ordinal);
+            Assert.Contains(string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:0.#} × {1:0.#} mm", 5, 7.5), measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+            Assert.Contains(string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:0.#}°", measurement.RectangleOrientationDegrees), measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+            Assert.Contains($"Ø {measurement.RectangleAverageText} · n=100", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+
+            measurement.IsSelected = false;
+            Assert.Contains(measurement.RectangleAverageText, measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+            Assert.Contains("HU", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+            Assert.DoesNotContain("n=", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+
+            measurement.RefreshRectangleStatistics(new DicomImageFrame("mr.dcm", "1.2.4", 7, 1, 40, 40, [.. Enumerable.Repeat(-2.5, 1600)], null, null, "MONOCHROME2", "MR") { PixelSpacingX = 0.5, PixelSpacingY = 0.75 });
+            Assert.Contains(measurement.RectangleAverageText, measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+            Assert.DoesNotContain("HU", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+            measurement.IsSelected = true;
+            Assert.Contains($"Ø {measurement.RectangleAverageText}", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+            Assert.Contains("n=100", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+            Assert.DoesNotContain("HU", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+
+            Assert.DoesNotContain("X ", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+            Assert.DoesNotContain("Y ", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+        }
+
+        [Theory]
+        [InlineData(30.0, 330.0)]
+        [InlineData(45.0, 315.0)]
+        [InlineData(90.0, 270.0)]
+        [InlineData(135.0, 225.0)]
+        [InlineData(180.0, 180.0)]
+        public void Reflex_Angle_Should_Be_Complement_Of_Inner_Angle(double expectedInner, double expectedReflex)
+        {
+            var radians = expectedInner * Math.PI / 180.0;
+            var measurement = CreateAngle(1, 0, Math.Cos(radians), Math.Sin(radians));
+            Assert.Equal(AngleMeasurementMode.Inner, measurement.AngleMode);
+            Assert.Equal(expectedInner, measurement.InnerAngleDegrees!.Value, 8);
+            Assert.Equal(expectedReflex, measurement.ReflexAngleDegrees!.Value, 8);
+
+            measurement.AngleMode = AngleMeasurementMode.Reflex;
+
+            Assert.Equal(expectedReflex, measurement.AngleDegrees!.Value, 8);
+            Assert.Equal(AngleMeasurementMode.Reflex, Assert.IsType<AngleMeasurementData>(measurement.ToChangeData().Data).AngleMode);
+        }
+
+        [Fact]
+        public void Selected_Rectangle_Overlay_Label_Should_Show_Live_Position_During_Edit()
+        {
+            ViewportMeasurementViewModel measurement = ViewportMeasurementViewModel.CreateLoadedRectangle(
+                Guid.NewGuid(),
+                new RectangleMeasurementData
+                {
+                    Center = new Point2D { X = 10, Y = 20 },
+                    Width = 8,
+                    Height = 6,
+                    RotationDegrees = 15
+                },
+                null,
+                null,
+                DateTime.UtcNow,
+                null);
+
+            measurement.IsSelected = true;
+
+            Assert.DoesNotContain("X ", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+            Assert.DoesNotContain("Y ", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+
+            measurement.BeginRectangleEdit();
+
+            Assert.Equal(string.Format(System.Globalization.CultureInfo.CurrentCulture, "X {0:0.#} · Y {1:0.#} px", 10.0, 20.0), measurement.RectangleOverlayLabelText);
+
+            measurement.UpdateRectangleEdit(new RectangleMeasurementData
+            {
+                Center = new Point2D { X = 25.5, Y = 31.5 },
+                Width = 12,
+                Height = 9,
+                RotationDegrees = 42
+            });
+
+            Assert.Equal(string.Format(System.Globalization.CultureInfo.CurrentCulture, "X {0:0.#} · Y {1:0.#} px", 25.5, 31.5), measurement.RectangleOverlayLabelText);
+            Assert.True(measurement.IsRectangleEditing);
+
+            measurement.CompleteRectangleEdit();
+
+            Assert.False(measurement.IsRectangleEditing);
+            Assert.DoesNotContain("X ", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+            Assert.DoesNotContain("Y ", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+        }
 
         private static ViewportMeasurementViewModel CreateAngle(double point1X, double point1Y, double point2X, double point2Y)
         {
@@ -319,5 +364,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             measurement.Complete(point2X, point2Y);
             return measurement;
         }
+
+        private static RectangleMeasurementData CreateRectangleData() => new() { Center = new Point2D { X = 3, Y = 4 }, Width = 5, Height = 6, RotationDegrees = 0 };
     }
 }

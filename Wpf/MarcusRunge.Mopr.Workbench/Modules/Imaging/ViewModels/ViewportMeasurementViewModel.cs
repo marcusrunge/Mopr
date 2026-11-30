@@ -16,15 +16,15 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private readonly DateTime _createdAtUtc;
         private readonly Guid _entityId;
         private readonly double _point1ImageX, _point1ImageY;
+        private AngleMeasurementMode _angleMode = AngleMeasurementMode.Inner;
         private string? _description, _title;
-        private double? _vertexImageX, _vertexImageY, _point2ImageX, _point2ImageY, _pixelSpacingX, _pixelSpacingY, _previewPointImageX, _previewPointImageY;
         private int? _frameIndex;
+        private bool _isSelected;
+        private DateTime? _modifiedAtUtc;
         private RectangleMeasurementData? _rectangleData, _rectangleEditSnapshot;
         private RectangleRoiStatistics _rectangleStatistics;
         private bool _rectangleStatisticsIsCt, _isRectangleEditing;
-        private AngleMeasurementMode _angleMode = AngleMeasurementMode.Inner;
-        private bool _isSelected;
-        private DateTime? _modifiedAtUtc;
+        private double? _vertexImageX, _vertexImageY, _point2ImageX, _point2ImageY, _pixelSpacingX, _pixelSpacingY, _previewPointImageX, _previewPointImageY;
 
         public ViewportMeasurementViewModel(double startImageX, double startImageY) : this(Guid.NewGuid(), MeasurementType.Length, new Point2D { X = startImageX, Y = startImageY }, DateTime.UtcNow, null)
         {
@@ -45,15 +45,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _modifiedAtUtc = modifiedAtUtc.HasValue ? NormalizeUtc(modifiedAtUtc.Value) : null;
         }
 
-        public DateTime CreatedAt => _createdAtUtc;
-        public DateTime CreatedAtUtc => _createdAtUtc;
-        public double? RectangleAverage => _rectangleStatistics.HasValues ? _rectangleStatistics.Average : null;
-        public int RectanglePixelCount => _rectangleStatistics.PixelCount;
-        public double? RectangleMinimum => _rectangleStatistics.HasValues ? _rectangleStatistics.Minimum : null;
-        public double? RectangleMaximum => _rectangleStatistics.HasValues ? _rectangleStatistics.Maximum : null;
-        public double? RectangleOrientationDegrees => MeasurementType == MeasurementType.Rectangle ? _rectangleData?.RotationDegrees : null;
-        public bool HasRectangleStatistics => _rectangleStatistics.HasValues;
-        public bool IsRectangleEditing => _isRectangleEditing;
+        /// <summary>Gets the measurement's angle in degrees, based on the current angle mode.</summary>
+        public double? AngleDegrees => AngleMode == AngleMeasurementMode.Reflex ? ReflexAngleDegrees : InnerAngleDegrees;
+
+        /// <summary>Gets or sets the angle measurement mode.</summary>
         public AngleMeasurementMode AngleMode
         {
             get => _angleMode;
@@ -66,21 +61,53 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 Touch();
             }
         }
+
+        /// <summary>Gets the measurement's creation timestamp in UTC.</summary>
+        public DateTime CreatedAt => _createdAtUtc;
+
+        /// <summary>Gets the measurement's creation timestamp in UTC.</summary>
+        public DateTime CreatedAtUtc => _createdAtUtc;
+
+        /// <summary>Gets or sets the measurement's description.</summary>
         public string? Description { get => _description; set { if (SetProperty(ref _description, value)) Touch(); } }
+
+        /// <summary>Gets the measurement's display title, which is either the user-defined title or a default title based on the measurement type and values.</summary>
         public string DisplayTitle => !string.IsNullOrWhiteSpace(Title) ? Title : MeasurementType switch { MeasurementType.Angle => Resources.Measurement_AngleDefaultTitle, MeasurementType.Rectangle => GetLocalizedResource("Measurement_RectangleDefaultTitle"), _ => DistanceMillimeters.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_DefaultTitleMillimeterFormat, DistanceMillimeters.Value) : DistancePixels.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_DefaultTitlePixelFormat, DistancePixels.Value) : Resources.Measurement_DefaultTitle };
+
+        /// <summary>Gets or sets the measurement's title.</summary>
         public double? DistanceMillimeters => MeasurementType == MeasurementType.Length && IsComplete && HasPixelSpacing ? CalculateDistance(Point1ImageX, Point1ImageY, Point2ImageX!.Value, Point2ImageY!.Value, PixelSpacingX!.Value, PixelSpacingY!.Value) : null;
+
+        /// <summary>Gets the measurement's distance in pixels, if applicable.</summary>
         public double? DistancePixels => MeasurementType == MeasurementType.Length && IsComplete ? CalculateDistance(Point1ImageX, Point1ImageY, Point2ImageX!.Value, Point2ImageY!.Value, 1, 1) : null;
+
+        /// <summary>Gets the measurement's end point's image X coordinate, if applicable.</summary>
         public double? EndImageX => MeasurementType == MeasurementType.Length ? Point2ImageX : null;
+
+        /// <summary>Gets the measurement's end point's image Y coordinate, if applicable.</summary>
         public double? EndImageY => MeasurementType == MeasurementType.Length ? Point2ImageY : null;
-        public double? InnerAngleDegrees => MeasurementType == MeasurementType.Angle && IsComplete ? CalculateAngle(Point1ImageX, Point1ImageY, VertexImageX!.Value, VertexImageY!.Value, Point2ImageX!.Value, Point2ImageY!.Value, PixelSpacingX, PixelSpacingY) : null;
-        public double? ReflexAngleDegrees => InnerAngleDegrees is double innerAngle ? 360.0 - innerAngle : null;
-        public double? AngleDegrees => AngleMode == AngleMeasurementMode.Reflex ? ReflexAngleDegrees : InnerAngleDegrees;
-        public bool IsInnerAngle => MeasurementType == MeasurementType.Angle && AngleMode == AngleMeasurementMode.Inner;
-        public bool IsReflexAngle => MeasurementType == MeasurementType.Angle && AngleMode == AngleMeasurementMode.Reflex;
+
+        /// <summary>Gets the DICOM frame index associated with this measurement, if any.</summary>
+        public int? FrameIndex { get => _frameIndex; private set => SetProperty(ref _frameIndex, value); }
+
+        /// <summary>Gets a value indicating whether the measurement has valid pixel spacing in both X and Y directions.</summary>
         public bool HasPixelSpacing => PixelSpacingX is > 0 && PixelSpacingY is > 0 && double.IsFinite(PixelSpacingX.Value) && double.IsFinite(PixelSpacingY.Value);
+
+        /// <summary>Gets a value indicating whether the measurement has a preview point.</summary>
         public bool HasPreviewEndPoint => HasPreviewPoint;
+
+        /// <summary>Gets a value indicating whether the measurement has a preview point.</summary>
         public bool HasPreviewPoint => PreviewPointImageX.HasValue && PreviewPointImageY.HasValue;
+
+        /// <summary>Gets a value indicating whether the rectangle has statistics available.</summary>
+        public bool HasRectangleStatistics => _rectangleStatistics.HasValues;
+
+        /// <summary>Gets the measurement's unique identifier.</summary>
         public Guid Id => _entityId;
+
+        /// <summary>Gets the measurement's inner angle in degrees, if applicable.</summary>
+        public double? InnerAngleDegrees => MeasurementType == MeasurementType.Angle && IsComplete ? CalculateAngle(Point1ImageX, Point1ImageY, VertexImageX!.Value, VertexImageY!.Value, Point2ImageX!.Value, Point2ImageY!.Value, PixelSpacingX, PixelSpacingY) : null;
+
+        /// <summary>Gets a value indicating whether the measurement is complete and valid.</summary>
         public bool IsComplete => MeasurementType switch
         {
             MeasurementType.Length => Point2ImageX.HasValue && Point2ImageY.HasValue,
@@ -88,118 +115,194 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             MeasurementType.Rectangle => _rectangleData is not null,
             _ => false
         };
+
+        /// <summary>Gets a value indicating whether the measurement is a draft (incomplete).</summary>
         public bool IsDraft => !IsComplete;
+
+        /// <summary>Gets a value indicating whether the measurement is an inner angle.</summary>
+        public bool IsInnerAngle => MeasurementType == MeasurementType.Angle && AngleMode == AngleMeasurementMode.Inner;
+
+        /// <summary>Gets a value indicating whether the rectangle is being edited.</summary>
+        public bool IsRectangleEditing => _isRectangleEditing;
+
+        /// <summary>Gets a value indicating whether the measurement is a reflex angle.</summary>
+        public bool IsReflexAngle => MeasurementType == MeasurementType.Angle && AngleMode == AngleMeasurementMode.Reflex;
+
+        /// <summary>Gets or sets a value indicating whether the measurement is selected.</summary>
         public bool IsSelected { get => _isSelected; set { if (SetProperty(ref _isSelected, value)) RaisePropertyChanged(nameof(RectangleOverlayLabelText)); } }
+
+        /// <summary>Gets the measurement's label text, which displays the angle or distance based on the measurement type.</summary>
         public string LabelText => MeasurementType == MeasurementType.Rectangle ? RectangleSummaryText : MeasurementType == MeasurementType.Angle ? AngleDegrees.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_LabelAngleFormat, AngleDegrees.Value) : string.Empty : DistanceMillimeters.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_LabelMillimeterFormat, DistanceMillimeters.Value) : DistancePixels.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_LabelPixelFormat, DistancePixels.Value) : string.Empty;
-        public double RectangleWidth => _rectangleData?.Width ?? 0;
-        public double RectangleHeight => _rectangleData?.Height ?? 0;
-        public string RectangleWidthText => _rectangleData is null ? string.Empty : HasPixelSpacing ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleDimensionMmFormat"), _rectangleData.Width * PixelSpacingX!.Value) : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleDimensionPxFormat"), _rectangleData.Width);
-        public string RectangleHeightText => _rectangleData is null ? string.Empty : HasPixelSpacing ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleDimensionMmFormat"), _rectangleData.Height * PixelSpacingY!.Value) : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleDimensionPxFormat"), _rectangleData.Height);
-        public string RectangleDimensionsText => _rectangleData is null ? string.Empty : HasPixelSpacing ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleDimensionsMmFormat"), _rectangleData.Width * PixelSpacingX!.Value, _rectangleData.Height * PixelSpacingY!.Value, _rectangleData.RotationDegrees) : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleDimensionsPxFormat"), _rectangleData.Width, _rectangleData.Height, _rectangleData.RotationDegrees);
-        public string RectangleOrientationText => _rectangleData is null ? string.Empty : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleOrientationFormat"), _rectangleData.RotationDegrees);
-        public string RectangleMinimumText => RectangleMinimum.HasValue ? FormatStatistic(RectangleMinimum.Value) : GetLocalizedResource("Measurement_RectangleStatisticsUnavailable");
-        public string RectangleMaximumText => RectangleMaximum.HasValue ? FormatStatistic(RectangleMaximum.Value) : GetLocalizedResource("Measurement_RectangleStatisticsUnavailable");
+
+        /// <summary>Gets the measurement type, which can be Length, Angle, or Rectangle.</summary>
+        public MeasurementType MeasurementType { get; }
+
+        /// <summary>Gets the last modified timestamp in UTC, if available.</summary>
+        public DateTime? ModifiedAt { get => _modifiedAtUtc; private set => SetProperty(ref _modifiedAtUtc, value); }
+
+        /// <summary>Gets the last modified timestamp in UTC, if available.</summary>
+        public DateTime? ModifiedAtUtc => ModifiedAt;
+
+        /// <summary>Gets the pixel spacing in the X direction, if available.</summary>
+        public double? PixelSpacingX { get => _pixelSpacingX; private set { if (SetProperty(ref _pixelSpacingX, value)) { RaiseMeasurementAndPreviewPropertiesChanged(); RaiseRectangleDisplayPropertiesChanged(); } } }
+
+        /// <summary>Gets the pixel spacing in the Y direction, if available.</summary>
+        public double? PixelSpacingY { get => _pixelSpacingY; private set { if (SetProperty(ref _pixelSpacingY, value)) { RaiseMeasurementAndPreviewPropertiesChanged(); RaiseRectangleDisplayPropertiesChanged(); } } }
+
+        /// <summary>Gets the first point's image X coordinate.</summary>
+        public double Point1ImageX => _point1ImageX;
+
+        /// <summary>Gets the first point's image Y coordinate.</summary>
+        public double Point1ImageY => _point1ImageY;
+
+        /// <summary>Gets the second point's image X coordinate, if available.</summary>
+        public double? Point2ImageX { get => _point2ImageX; private set { if (SetProperty(ref _point2ImageX, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
+
+        /// <summary>Gets the second point's image Y coordinate, if available.</summary>
+        public double? Point2ImageY { get => _point2ImageY; private set { if (SetProperty(ref _point2ImageY, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
+
+        /// <summary>Gets the preview angle in degrees, based on the current angle mode.</summary>
+        public double? PreviewAngleDegrees => AngleMode == AngleMeasurementMode.Reflex ? PreviewReflexAngleDegrees : PreviewInnerAngleDegrees;
+
+        /// <summary>Gets the preview distance in millimeters, if applicable.</summary>
+        public double? PreviewDistanceMillimeters => MeasurementType == MeasurementType.Length && HasPreviewPoint && HasPixelSpacing ? CalculateDistance(Point1ImageX, Point1ImageY, PreviewPointImageX!.Value, PreviewPointImageY!.Value, PixelSpacingX!.Value, PixelSpacingY!.Value) : null;
+
+        /// <summary>Gets the preview distance in pixels, if applicable.</summary>
+        public double? PreviewDistancePixels => MeasurementType == MeasurementType.Length && HasPreviewPoint ? CalculateDistance(Point1ImageX, Point1ImageY, PreviewPointImageX!.Value, PreviewPointImageY!.Value, 1, 1) : null;
+
+        /// <summary>Gets the preview end point's image X coordinate, if available.</summary>
+        public double? PreviewEndImageX => PreviewPointImageX;
+
+        /// <summary>Gets the preview end point's image Y coordinate, if available.</summary>
+        public double? PreviewEndImageY => PreviewPointImageY;
+
+        /// <summary>Gets the preview point's image X coordinate, if available.</summary>
+        public double? PreviewInnerAngleDegrees => MeasurementType == MeasurementType.Angle && VertexImageX.HasValue && VertexImageY.HasValue && HasPreviewPoint && TryCalculateAngle(Point1ImageX, Point1ImageY, VertexImageX.Value, VertexImageY.Value, PreviewPointImageX!.Value, PreviewPointImageY!.Value, PixelSpacingX, PixelSpacingY, out var angle) ? angle : null;
+
+        /// <summary>Gets the preview label text, which displays the preview angle or distance based on the measurement type.</summary>
+        public string PreviewLabelText => MeasurementType == MeasurementType.Angle ? PreviewAngleDegrees.HasValue ? string.Format(Resources.Measurement_LabelAngleFormat, PreviewAngleDegrees.Value) : string.Empty : PreviewDistanceMillimeters.HasValue ? string.Format(Resources.Measurement_LabelMillimeterFormat, PreviewDistanceMillimeters.Value) : PreviewDistancePixels.HasValue ? string.Format(Resources.Measurement_LabelPixelFormat, PreviewDistancePixels.Value) : string.Empty;
+
+        /// <summary>Gets the preview point's image X coordinate, if available.</summary>
+        public double? PreviewPointImageX { get => _previewPointImageX; private set { if (SetProperty(ref _previewPointImageX, value)) RaisePreviewPropertiesChanged(); } }
+
+        /// <summary>Gets the preview point's image Y coordinate, if available.</summary>
+        public double? PreviewPointImageY { get => _previewPointImageY; private set { if (SetProperty(ref _previewPointImageY, value)) RaisePreviewPropertiesChanged(); } }
+
+        /// <summary>Gets the preview point's image Y coordinate, if available.</summary>
+        public double? PreviewReflexAngleDegrees => PreviewInnerAngleDegrees is double innerAngle ? 360.0 - innerAngle : null;
+
+        /// <summary>Gets the rectangle's average pixel value, if available.</summary>
+        public double? RectangleAverage => _rectangleStatistics.HasValues ? _rectangleStatistics.Average : null;
+
+        /// <summary>Gets the rectangle's average pixel value as a formatted string, if available.</summary>
         public string RectangleAverageText => RectangleAverage.HasValue ? FormatStatistic(RectangleAverage.Value) : GetLocalizedResource("Measurement_RectangleStatisticsUnavailable");
-        public string RectangleStatisticsDetailsText => HasRectangleStatistics ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleStatisticsDetailsFormat"), RectanglePixelCount, RectangleMinimumText, RectangleMaximumText, RectangleAverageText) : GetLocalizedResource("Measurement_RectangleStatisticsUnavailable");
+
         /// <summary>Gets the rectangle center's image column, with the top-left pixel center at X = 0.</summary>
         public double? RectangleCenterImageX => _rectangleData?.Center.X;
 
         /// <summary>Gets the rectangle center's image row, with the top-left pixel center at Y = 0.</summary>
         public double? RectangleCenterImageY => _rectangleData?.Center.Y;
 
+        /// <summary>
+        /// Gets a validated snapshot of the rectangle's canonical image-coordinate geometry.
+        /// </summary>
+        public RectangleMeasurementData? RectangleData => _rectangleData?.CreateValidatedCopy();
+
+        /// <summary>Gets the rectangle's dimensions and orientation as a formatted string, in either millimeters or pixels based on pixel spacing availability.</summary>
+        public string RectangleDimensionsText => _rectangleData is null ? string.Empty : HasPixelSpacing ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleDimensionsMmFormat"), _rectangleData.Width * PixelSpacingX!.Value, _rectangleData.Height * PixelSpacingY!.Value, _rectangleData.RotationDegrees) : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleDimensionsPxFormat"), _rectangleData.Width, _rectangleData.Height, _rectangleData.RotationDegrees);
+
+        /// <summary>Gets the rectangle's height in pixels, if available.</summary>
+        public double RectangleHeight => _rectangleData?.Height ?? 0;
+
+        /// <summary>Gets the rectangle's height as a formatted string, in either millimeters or pixels based on pixel spacing availability.</summary>
+        public string RectangleHeightText => _rectangleData is null ? string.Empty : HasPixelSpacing ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleDimensionMmFormat"), _rectangleData.Height * PixelSpacingY!.Value) : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleDimensionPxFormat"), _rectangleData.Height);
+
+        /// <summary>Gets the rectangle center's image position as a formatted string, with the top-left pixel center at (0,0).</summary>
         public string RectangleImagePositionXText => RectangleCenterImageX.HasValue ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleImagePositionFormat"), RectangleCenterImageX.Value) : string.Empty;
+
+        /// <summary>Gets the rectangle center's image position as a formatted string, with the top-left pixel center at (0,0).</summary>
         public string RectangleImagePositionYText => RectangleCenterImageY.HasValue ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleImagePositionFormat"), RectangleCenterImageY.Value) : string.Empty;
-        public int? FrameIndex { get => _frameIndex; private set => SetProperty(ref _frameIndex, value); }
+
+        /// <summary>Gets the rectangle's maximum pixel value, if available.</summary>
+        public double? RectangleMaximum => _rectangleStatistics.HasValues ? _rectangleStatistics.Maximum : null;
+
+        /// <summary>Gets the rectangle's maximum pixel value as a formatted string, if available.</summary>
+        public string RectangleMaximumText => RectangleMaximum.HasValue ? FormatStatistic(RectangleMaximum.Value) : GetLocalizedResource("Measurement_RectangleStatisticsUnavailable");
+
+        /// <summary>Gets the rectangle's minimum pixel value, if available.</summary>
+        public double? RectangleMinimum => _rectangleStatistics.HasValues ? _rectangleStatistics.Minimum : null;
+
+        /// <summary>Gets the rectangle's minimum pixel value as a formatted string, if available.</summary>
+        public string RectangleMinimumText => RectangleMinimum.HasValue ? FormatStatistic(RectangleMinimum.Value) : GetLocalizedResource("Measurement_RectangleStatisticsUnavailable");
+
+        /// <summary>Gets the rectangle's orientation in degrees, if available.</summary>
+        public double? RectangleOrientationDegrees => MeasurementType == MeasurementType.Rectangle ? _rectangleData?.RotationDegrees : null;
+
+        /// <summary>Gets the rectangle's orientation as a formatted string, in degrees.</summary>
+        public string RectangleOrientationText => _rectangleData is null ? string.Empty : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleOrientationFormat"), _rectangleData.RotationDegrees);
+
+        /// <summary>Gets a formatted string for the rectangle overlay label, which includes the rectangle's dimensions, orientation, center position, and average pixel value if available.</summary>
         public string RectangleOverlayLabelText
         {
             get
             {
                 if (_rectangleData is null) return string.Empty;
                 if (!IsSelected) return string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleOverlayAverageFormat"), RectangleAverageText);
+                if (IsRectangleEditing) return string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleOverlayEditingFormat"), RectangleCenterImageX ?? 0.0, RectangleCenterImageY ?? 0.0);
+
                 double width = RectangleWidth * (HasPixelSpacing ? PixelSpacingX!.Value : 1);
                 double height = RectangleHeight * (HasPixelSpacing ? PixelSpacingY!.Value : 1);
                 string unit = HasPixelSpacing ? "mm" : "px";
+                double orientation = RectangleOrientationDegrees ?? 0.0;
+
                 return HasRectangleStatistics
-                    ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleOverlaySelectedFormat"), width, height, unit, RectangleOrientationDegrees!.Value, RectangleAverageText, RectanglePixelCount)
-                    : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleOverlaySelectedUnavailableFormat"), width, height, unit, RectangleOrientationDegrees!.Value, GetLocalizedResource("Measurement_RectangleStatisticsUnavailable"));
+                    ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleOverlaySelectedFormat"), width, height, unit, orientation, RectangleAverageText, RectanglePixelCount)
+                    : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleOverlaySelectedUnavailableFormat"), width, height, unit, orientation, GetLocalizedResource("Measurement_RectangleStatisticsUnavailable"));
             }
         }
+
+        /// <summary>Gets the rectangle's pixel count, if available.</summary>
+        public int RectanglePixelCount => _rectangleStatistics.PixelCount;
+
+        /// <summary>Gets the rectangle's statistics details as a formatted string, including pixel count, minimum, maximum, and average values if available.</summary>
+        public string RectangleStatisticsDetailsText => HasRectangleStatistics ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleStatisticsDetailsFormat"), RectanglePixelCount, RectangleMinimumText, RectangleMaximumText, RectangleAverageText) : GetLocalizedResource("Measurement_RectangleStatisticsUnavailable");
+
+        /// <summary>Gets a formatted string for the rectangle summary, which includes the rectangle's dimensions and average pixel value if available.</summary>
         public string RectangleSummaryText => _rectangleData is null ? string.Empty : $"{RectangleDimensionsText}{Environment.NewLine}{(HasRectangleStatistics ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleAverageSummaryFormat"), RectangleAverageText) : GetLocalizedResource("Measurement_RectangleStatisticsUnavailable"))}";
-        public DateTime? ModifiedAt { get => _modifiedAtUtc; private set => SetProperty(ref _modifiedAtUtc, value); }
-        public DateTime? ModifiedAtUtc => ModifiedAt;
-        public MeasurementType MeasurementType { get; }
-        public double? PixelSpacingX { get => _pixelSpacingX; private set { if (SetProperty(ref _pixelSpacingX, value)) { RaiseMeasurementAndPreviewPropertiesChanged(); RaiseRectangleDisplayPropertiesChanged(); } } }
-        public double? PixelSpacingY { get => _pixelSpacingY; private set { if (SetProperty(ref _pixelSpacingY, value)) { RaiseMeasurementAndPreviewPropertiesChanged(); RaiseRectangleDisplayPropertiesChanged(); } } }
-        public double Point1ImageX => _point1ImageX;
-        public double Point1ImageY => _point1ImageY;
-        public double? Point2ImageX { get => _point2ImageX; private set { if (SetProperty(ref _point2ImageX, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
-        public double? Point2ImageY { get => _point2ImageY; private set { if (SetProperty(ref _point2ImageY, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
-        public double? PreviewInnerAngleDegrees => MeasurementType == MeasurementType.Angle && VertexImageX.HasValue && VertexImageY.HasValue && HasPreviewPoint && TryCalculateAngle(Point1ImageX, Point1ImageY, VertexImageX.Value, VertexImageY.Value, PreviewPointImageX!.Value, PreviewPointImageY!.Value, PixelSpacingX, PixelSpacingY, out var angle) ? angle : null;
-        public double? PreviewReflexAngleDegrees => PreviewInnerAngleDegrees is double innerAngle ? 360.0 - innerAngle : null;
-        public double? PreviewAngleDegrees => AngleMode == AngleMeasurementMode.Reflex ? PreviewReflexAngleDegrees : PreviewInnerAngleDegrees;
-        public double? PreviewDistanceMillimeters => MeasurementType == MeasurementType.Length && HasPreviewPoint && HasPixelSpacing ? CalculateDistance(Point1ImageX, Point1ImageY, PreviewPointImageX!.Value, PreviewPointImageY!.Value, PixelSpacingX!.Value, PixelSpacingY!.Value) : null;
-        public double? PreviewDistancePixels => MeasurementType == MeasurementType.Length && HasPreviewPoint ? CalculateDistance(Point1ImageX, Point1ImageY, PreviewPointImageX!.Value, PreviewPointImageY!.Value, 1, 1) : null;
-        public double? PreviewEndImageX => PreviewPointImageX;
-        public double? PreviewEndImageY => PreviewPointImageY;
-        public double? PreviewPointImageX { get => _previewPointImageX; private set { if (SetProperty(ref _previewPointImageX, value)) RaisePreviewPropertiesChanged(); } }
-        public double? PreviewPointImageY { get => _previewPointImageY; private set { if (SetProperty(ref _previewPointImageY, value)) RaisePreviewPropertiesChanged(); } }
-        public string PreviewLabelText => MeasurementType == MeasurementType.Angle ? PreviewAngleDegrees.HasValue ? string.Format(Resources.Measurement_LabelAngleFormat, PreviewAngleDegrees.Value) : string.Empty : PreviewDistanceMillimeters.HasValue ? string.Format(Resources.Measurement_LabelMillimeterFormat, PreviewDistanceMillimeters.Value) : PreviewDistancePixels.HasValue ? string.Format(Resources.Measurement_LabelPixelFormat, PreviewDistancePixels.Value) : string.Empty;
+
+        /// <summary>Gets the rectangle's width in pixels, if available.</summary>
+        public double RectangleWidth => _rectangleData?.Width ?? 0;
+
+        /// <summary>Gets the rectangle's dimensions as a formatted string, in either millimeters or pixels based on pixel spacing availability.</summary>
+        public string RectangleWidthText => _rectangleData is null ? string.Empty : HasPixelSpacing ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleDimensionMmFormat"), _rectangleData.Width * PixelSpacingX!.Value) : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleDimensionPxFormat"), _rectangleData.Width);
+
+        /// <summary>Gets the measurement's reflex angle in degrees, if applicable.</summary>
+        public double? ReflexAngleDegrees => InnerAngleDegrees is double innerAngle ? 360.0 - innerAngle : null;
+
         /// <summary>
-        /// Gets a validated snapshot of the rectangle's canonical image-coordinate geometry.
+        /// Gets the starting point's image X coordinate.
         /// </summary>
-        public RectangleMeasurementData? RectangleData => _rectangleData?.CreateValidatedCopy();
         public double StartImageX => Point1ImageX;
+
+        /// <summary>
+        /// Gets the starting point's image Y coordinate.
+        /// </summary>
         public double StartImageY => Point1ImageY;
-        public double? VertexImageX { get => _vertexImageX; private set { if (SetProperty(ref _vertexImageX, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
-        public double? VertexImageY { get => _vertexImageY; private set { if (SetProperty(ref _vertexImageY, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
+
+        /// <summary>
+        /// Gets or sets the measurement's title.
+        /// </summary>
         public string? Title { get => _title; set { if (SetProperty(ref _title, value)) { Touch(); RaisePropertyChanged(nameof(DisplayTitle)); } } }
 
-        public static ViewportMeasurementViewModel CreateNewAngle(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Angle, point1, DateTime.UtcNow, null);
-        public static ViewportMeasurementViewModel CreateNewLength(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Length, point1, DateTime.UtcNow, null);
+        /// <summary>
+        /// Gets or sets the vertex point's image X coordinate.
+        /// </summary>
+        public double? VertexImageX { get => _vertexImageX; private set { if (SetProperty(ref _vertexImageX, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
 
         /// <summary>
-        /// Creates an incomplete Rectangle draft whose geometry is not persistable until a second point is confirmed.
+        /// Gets or sets the vertex point's image Y coordinate.
         /// </summary>
-        public static ViewportMeasurementViewModel CreateNewRectangleDraft(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Rectangle, point1, DateTime.UtcNow, null);
-
-        /// <summary>
-        /// Creates a complete axis-aligned rectangle from two finite image-coordinate points.
-        /// </summary>
-        public static ViewportMeasurementViewModel CreateNewRectangle(Point2D point1, Point2D point2)
-        {
-            ValidatePoint(point1, nameof(point1));
-            ValidatePoint(point2, nameof(point2));
-            if (!TryCreateRectangleData(point1, point2, out RectangleMeasurementData? data)) throw new ArgumentException("Rectangle points must define positive finite width and height.", nameof(point2));
-            var measurement = new ViewportMeasurementViewModel(Guid.NewGuid(), MeasurementType.Rectangle, data!.Center, DateTime.UtcNow, null)
-            {
-                _rectangleData = data
-            };
-            return measurement;
-        }
-
-        internal static bool CanCreateRectangle(Point2D point1, Point2D point2) => point1 is not null && point2 is not null && double.IsFinite(point1.X) && double.IsFinite(point1.Y) && double.IsFinite(point2.X) && double.IsFinite(point2.Y) && TryCreateRectangleData(point1, point2, out _);
-
-        internal bool TryGetPreviewRectangleData(out RectangleMeasurementData? data)
-        {
-            data = null;
-            if (MeasurementType != MeasurementType.Rectangle || !HasPreviewPoint) return false;
-            return TryCreateRectangleData(new Point2D { X = Point1ImageX, Y = Point1ImageY }, new Point2D { X = PreviewPointImageX!.Value, Y = PreviewPointImageY!.Value }, out data);
-        }
-
-        /// <summary>
-        /// Creates a loaded rectangle while preserving its persisted identity and metadata.
-        /// </summary>
-        public static ViewportMeasurementViewModel CreateLoadedRectangle(Guid entityId, RectangleMeasurementData data, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc)
-        {
-            ArgumentNullException.ThrowIfNull(data);
-            var measurement = new ViewportMeasurementViewModel(entityId, MeasurementType.Rectangle, data.Center, createdAtUtc, modifiedAtUtc)
-            {
-                _rectangleData = data.CreateValidatedCopy(),
-                _title = title,
-                _description = description
-            };
-            return measurement;
-        }
+        public double? VertexImageY { get => _vertexImageY; private set { if (SetProperty(ref _vertexImageY, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
 
         public static ViewportMeasurementViewModel CreateLoadedAngle(Guid entityId, Point2D point1, Point2D vertex, Point2D point2, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc, AngleMeasurementMode angleMode = AngleMeasurementMode.Inner)
         {
@@ -227,13 +330,50 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             return measurement;
         }
 
-        internal static ViewportMeasurementViewModel CreateLoaded(Guid entityId, MeasurementType measurementType, MeasurementData data, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc) => (measurementType, data) switch
+        /// <summary>
+        /// Creates a loaded rectangle while preserving its persisted identity and metadata.
+        /// </summary>
+        public static ViewportMeasurementViewModel CreateLoadedRectangle(Guid entityId, RectangleMeasurementData data, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc)
         {
-            (MeasurementType.Length, LengthMeasurementData length) => CreateLoadedLength(entityId, length.StartPoint, length.EndPoint, null, null, title, description, createdAtUtc, modifiedAtUtc),
-            (MeasurementType.Angle, AngleMeasurementData angle) => CreateLoadedAngle(entityId, angle.Point1, angle.Vertex, angle.Point2, title, description, createdAtUtc, modifiedAtUtc, angle.AngleMode),
-            (MeasurementType.Rectangle, RectangleMeasurementData rectangle) => CreateLoadedRectangle(entityId, rectangle, title, description, createdAtUtc, modifiedAtUtc),
-            _ => throw new NotSupportedException($"Measurement type '{measurementType}' does not match a supported measurement data type.")
-        };
+            ArgumentNullException.ThrowIfNull(data);
+            var measurement = new ViewportMeasurementViewModel(entityId, MeasurementType.Rectangle, data.Center, createdAtUtc, modifiedAtUtc)
+            {
+                _rectangleData = data.CreateValidatedCopy(),
+                _title = title,
+                _description = description
+            };
+            return measurement;
+        }
+
+        /// <summary>
+        /// Creates a new angle measurement.
+        /// </summary>
+        public static ViewportMeasurementViewModel CreateNewAngle(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Angle, point1, DateTime.UtcNow, null);
+
+        /// <summary>
+        /// Creates a new length measurement.
+        /// </summary>
+        public static ViewportMeasurementViewModel CreateNewLength(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Length, point1, DateTime.UtcNow, null);
+
+        /// <summary>
+        /// Creates a complete axis-aligned rectangle from two finite image-coordinate points.
+        /// </summary>
+        public static ViewportMeasurementViewModel CreateNewRectangle(Point2D point1, Point2D point2)
+        {
+            ValidatePoint(point1, nameof(point1));
+            ValidatePoint(point2, nameof(point2));
+            if (!TryCreateRectangleData(point1, point2, out RectangleMeasurementData? data)) throw new ArgumentException("Rectangle points must define positive finite width and height.", nameof(point2));
+            var measurement = new ViewportMeasurementViewModel(Guid.NewGuid(), MeasurementType.Rectangle, data!.Center, DateTime.UtcNow, null)
+            {
+                _rectangleData = data
+            };
+            return measurement;
+        }
+
+        /// <summary>
+        /// Creates an incomplete Rectangle draft whose geometry is not persistable until a second point is confirmed.
+        /// </summary>
+        public static ViewportMeasurementViewModel CreateNewRectangleDraft(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Rectangle, point1, DateTime.UtcNow, null);
 
         public void Complete(double imageX, double imageY)
         {
@@ -255,17 +395,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             Touch();
         }
 
-        public ImagingMeasurementChangeData ToChangeData()
+        public void SetDicomFrameContext(DicomImageFrame? frame)
         {
-            if (!IsComplete) throw new InvalidOperationException($"Measurement '{Id}' is not complete.");
-            MeasurementData data = MeasurementType switch
-            {
-                MeasurementType.Length => new LengthMeasurementData { StartPoint = CreatePoint(Point1ImageX, Point1ImageY), EndPoint = CreatePoint(Point2ImageX!.Value, Point2ImageY!.Value) },
-                MeasurementType.Angle => new AngleMeasurementData { Point1 = CreatePoint(Point1ImageX, Point1ImageY), Vertex = CreatePoint(VertexImageX!.Value, VertexImageY!.Value), Point2 = CreatePoint(Point2ImageX!.Value, Point2ImageY!.Value), AngleMode = AngleMode },
-                MeasurementType.Rectangle => _rectangleData ?? throw new InvalidOperationException($"Rectangle measurement '{Id}' has no geometry."),
-                _ => throw new InvalidOperationException($"Measurement type '{MeasurementType}' is not supported.")
-            };
-            return new ImagingMeasurementChangeData(MeasurementType, data, Title, Description);
+            SetPixelSpacing(frame?.PixelSpacingX, frame?.PixelSpacingY);
+            FrameIndex = frame?.FrameIndex;
         }
 
         public void SetPixelSpacing(double? pixelSpacingX, double? pixelSpacingY)
@@ -274,13 +407,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             PixelSpacingY = pixelSpacingY;
         }
 
-        public void SetDicomFrameContext(DicomImageFrame? frame)
-        {
-            SetPixelSpacing(frame?.PixelSpacingX, frame?.PixelSpacingY);
-            FrameIndex = frame?.FrameIndex;
-        }
-
         public void SetPreviewEndPoint(double imageX, double imageY) => SetPreviewPoint(imageX, imageY);
+
+        public void SetPreviewPoint(double imageX, double imageY)
+        {
+            ValidateCoordinates(imageX, imageY);
+            PreviewPointImageX = imageX;
+            PreviewPointImageY = imageY;
+        }
 
         /// <summary>
         /// Replaces rectangle geometry atomically after validating and normalizing the complete value.
@@ -296,61 +430,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             Touch();
         }
 
-        internal void BeginRectangleEdit()
-        {
-            if (MeasurementType != MeasurementType.Rectangle || !IsComplete || _rectangleData is null) throw new InvalidOperationException("Only a complete rectangle can be edited.");
-            if (_isRectangleEditing) throw new InvalidOperationException("A rectangle edit is already active.");
-            _rectangleEditSnapshot = _rectangleData.CreateValidatedCopy();
-            _isRectangleEditing = true;
-            RaisePropertyChanged(nameof(IsRectangleEditing));
-        }
-
-        internal void UpdateRectangleEdit(RectangleMeasurementData geometry)
-        {
-            if (!_isRectangleEditing) throw new InvalidOperationException("A rectangle edit is not active.");
-            RectangleMeasurementData normalized = geometry.CreateValidatedCopy();
-            if (_rectangleData is not null && HasSameGeometry(_rectangleData, normalized)) return;
-            _rectangleData = normalized;
-            RaiseRectangleGeometryChanged();
-        }
-
-        internal bool CompleteRectangleEdit()
-        {
-            if (!_isRectangleEditing || _rectangleEditSnapshot is null) return false;
-            RectangleMeasurementData before = _rectangleEditSnapshot;
-            bool changed = _rectangleData is not null && !HasSameGeometry(before, _rectangleData);
-            _rectangleEditSnapshot = null;
-            _isRectangleEditing = false;
-            RaisePropertyChanged(nameof(IsRectangleEditing));
-            if (changed) { Touch(); RaisePropertyChanged(nameof(RectangleData)); }
-            return changed;
-        }
-
-        internal void CancelRectangleEdit()
-        {
-            if (!_isRectangleEditing || _rectangleEditSnapshot is null) return;
-            _rectangleData = _rectangleEditSnapshot;
-            RaiseRectangleGeometryChanged();
-            _rectangleEditSnapshot = null;
-            _isRectangleEditing = false;
-            RaisePropertyChanged(nameof(IsRectangleEditing));
-        }
-
-        internal void RefreshRectangleStatistics(DicomImageFrame? frame)
-        {
-            if (MeasurementType != MeasurementType.Rectangle) return;
-            _rectangleStatistics = RectangleRoiStatisticsCalculator.Calculate(frame, _rectangleData);
-            _rectangleStatisticsIsCt = string.Equals(frame?.Modality, "CT", StringComparison.OrdinalIgnoreCase);
-            RaiseRectangleStatisticsChanged();
-        }
-
-        public void SetPreviewPoint(double imageX, double imageY)
-        {
-            ValidateCoordinates(imageX, imageY);
-            PreviewPointImageX = imageX;
-            PreviewPointImageY = imageY;
-        }
-
         public void SetVertex(Point2D vertex)
         {
             ArgumentNullException.ThrowIfNull(vertex);
@@ -362,21 +441,90 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             VertexImageY = vertex.Y;
         }
 
-        private static bool TryCreateRectangleData(Point2D point1, Point2D point2, out RectangleMeasurementData? data)
+        public ImagingMeasurementChangeData ToChangeData()
+        {
+            if (!IsComplete) throw new InvalidOperationException($"Measurement '{Id}' is not complete.");
+            MeasurementData data = MeasurementType switch
+            {
+                MeasurementType.Length => new LengthMeasurementData { StartPoint = CreatePoint(Point1ImageX, Point1ImageY), EndPoint = CreatePoint(Point2ImageX!.Value, Point2ImageY!.Value) },
+                MeasurementType.Angle => new AngleMeasurementData { Point1 = CreatePoint(Point1ImageX, Point1ImageY), Vertex = CreatePoint(VertexImageX!.Value, VertexImageY!.Value), Point2 = CreatePoint(Point2ImageX!.Value, Point2ImageY!.Value), AngleMode = AngleMode },
+                MeasurementType.Rectangle => _rectangleData ?? throw new InvalidOperationException($"Rectangle measurement '{Id}' has no geometry."),
+                _ => throw new InvalidOperationException($"Measurement type '{MeasurementType}' is not supported.")
+            };
+            return new ImagingMeasurementChangeData(MeasurementType, data, Title, Description);
+        }
+
+        internal static bool CanCreateRectangle(Point2D point1, Point2D point2) => point1 is not null && point2 is not null && double.IsFinite(point1.X) && double.IsFinite(point1.Y) && double.IsFinite(point2.X) && double.IsFinite(point2.Y) && TryCreateRectangleData(point1, point2, out _);
+
+        internal static ViewportMeasurementViewModel CreateLoaded(Guid entityId, MeasurementType measurementType, MeasurementData data, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc) => (measurementType, data) switch
+        {
+            (MeasurementType.Length, LengthMeasurementData length) => CreateLoadedLength(entityId, length.StartPoint, length.EndPoint, null, null, title, description, createdAtUtc, modifiedAtUtc),
+            (MeasurementType.Angle, AngleMeasurementData angle) => CreateLoadedAngle(entityId, angle.Point1, angle.Vertex, angle.Point2, title, description, createdAtUtc, modifiedAtUtc, angle.AngleMode),
+            (MeasurementType.Rectangle, RectangleMeasurementData rectangle) => CreateLoadedRectangle(entityId, rectangle, title, description, createdAtUtc, modifiedAtUtc),
+            _ => throw new NotSupportedException($"Measurement type '{measurementType}' does not match a supported measurement data type.")
+        };
+
+        internal static bool HasSameGeometry(RectangleMeasurementData first, RectangleMeasurementData second) => first.Center.X.Equals(second.Center.X) && first.Center.Y.Equals(second.Center.Y) && first.Width.Equals(second.Width) && first.Height.Equals(second.Height) && first.RotationDegrees.Equals(second.RotationDegrees);
+
+        internal void BeginRectangleEdit()
+        {
+            if (MeasurementType != MeasurementType.Rectangle || !IsComplete || _rectangleData is null) throw new InvalidOperationException("Only a complete rectangle can be edited.");
+            if (_isRectangleEditing) throw new InvalidOperationException("A rectangle edit is already active.");
+            _rectangleEditSnapshot = _rectangleData.CreateValidatedCopy();
+            _isRectangleEditing = true;
+            RaisePropertyChanged(nameof(IsRectangleEditing));
+            RaisePropertyChanged(nameof(RectangleOverlayLabelText));
+        }
+
+        internal void CancelRectangleEdit()
+        {
+            if (!_isRectangleEditing || _rectangleEditSnapshot is null) return;
+            _rectangleData = _rectangleEditSnapshot;
+            RaiseRectangleGeometryChanged();
+            _rectangleEditSnapshot = null;
+            _isRectangleEditing = false;
+            RaisePropertyChanged(nameof(IsRectangleEditing));
+            RaisePropertyChanged(nameof(RectangleOverlayLabelText));
+        }
+
+        internal bool CompleteRectangleEdit()
+        {
+            if (!_isRectangleEditing || _rectangleEditSnapshot is null) return false;
+            RectangleMeasurementData before = _rectangleEditSnapshot;
+            bool changed = _rectangleData is not null && !HasSameGeometry(before, _rectangleData);
+            _rectangleEditSnapshot = null;
+            _isRectangleEditing = false;
+            RaisePropertyChanged(nameof(IsRectangleEditing));
+            RaisePropertyChanged(nameof(RectangleOverlayLabelText));
+            if (changed) { Touch(); RaisePropertyChanged(nameof(RectangleData)); }
+            return changed;
+        }
+
+        internal void RefreshRectangleStatistics(DicomImageFrame? frame)
+        {
+            if (MeasurementType != MeasurementType.Rectangle) return;
+            _rectangleStatistics = RectangleRoiStatisticsCalculator.Calculate(frame, _rectangleData);
+            _rectangleStatisticsIsCt = string.Equals(frame?.Modality, "CT", StringComparison.OrdinalIgnoreCase);
+            RaiseRectangleStatisticsChanged();
+        }
+
+        internal bool TryGetPreviewRectangleData(out RectangleMeasurementData? data)
         {
             data = null;
-            double width = Math.Abs(point2.X - point1.X);
-            double height = Math.Abs(point2.Y - point1.Y);
-            if (!double.IsFinite(width) || width <= 0 || !double.IsFinite(height) || height <= 0) return false;
-            data = new RectangleMeasurementData
-            {
-                Center = new Point2D { X = point1.X / 2.0 + point2.X / 2.0, Y = point1.Y / 2.0 + point2.Y / 2.0 },
-                Width = width,
-                Height = height,
-                RotationDegrees = 0
-            }.CreateValidatedCopy();
-            return true;
+            if (MeasurementType != MeasurementType.Rectangle || !HasPreviewPoint) return false;
+            return TryCreateRectangleData(new Point2D { X = Point1ImageX, Y = Point1ImageY }, new Point2D { X = PreviewPointImageX!.Value, Y = PreviewPointImageY!.Value }, out data);
         }
+
+        internal void UpdateRectangleEdit(RectangleMeasurementData geometry)
+        {
+            if (!_isRectangleEditing) throw new InvalidOperationException("A rectangle edit is not active.");
+            RectangleMeasurementData normalized = geometry.CreateValidatedCopy();
+            if (_rectangleData is not null && HasSameGeometry(_rectangleData, normalized)) return;
+            _rectangleData = normalized;
+            RaiseRectangleGeometryChanged();
+        }
+
+        private static double? CalculateAngle(double point1X, double point1Y, double vertexX, double vertexY, double point2X, double point2Y, double? spacingX, double? spacingY) => TryCalculateAngle(point1X, point1Y, vertexX, vertexY, point2X, point2Y, spacingX, spacingY, out var angle) ? angle : null;
 
         private static double? CalculateDistance(double x1, double y1, double x2, double y2, double spacingX, double spacingY)
         {
@@ -388,28 +536,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         private static Point2D CreatePoint(double x, double y) => new() { X = x, Y = y };
 
-        internal static bool HasSameGeometry(RectangleMeasurementData first, RectangleMeasurementData second) => first.Center.X.Equals(second.Center.X) && first.Center.Y.Equals(second.Center.Y) && first.Width.Equals(second.Width) && first.Height.Equals(second.Height) && first.RotationDegrees.Equals(second.RotationDegrees);
-
-        private string FormatStatistic(double value) => string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleStatisticValueFormat"), value, _rectangleStatisticsIsCt ? GetLocalizedResource("Measurement_UnitHu") : string.Empty).TrimEnd();
         private static string GetLocalizedResource(string key) => Resources.ResourceManager.GetString(key, CultureInfo.CurrentUICulture) ?? throw new InvalidOperationException($"The imaging resource '{key}' is missing.");
 
-        private void RaiseRectangleGeometryChanged()
-        {
-            RaisePropertyChanged(nameof(RectangleData)); RaisePropertyChanged(nameof(RectangleWidth)); RaisePropertyChanged(nameof(RectangleHeight)); RaisePropertyChanged(nameof(RectangleWidthText)); RaisePropertyChanged(nameof(RectangleHeightText)); RaisePropertyChanged(nameof(RectangleOrientationDegrees)); RaisePropertyChanged(nameof(RectangleOrientationText)); RaisePropertyChanged(nameof(RectangleDimensionsText)); RaisePropertyChanged(nameof(RectangleCenterImageX)); RaisePropertyChanged(nameof(RectangleCenterImageY)); RaisePropertyChanged(nameof(RectangleImagePositionXText)); RaisePropertyChanged(nameof(RectangleImagePositionYText)); RaisePropertyChanged(nameof(RectangleOverlayLabelText)); RaisePropertyChanged(nameof(RectangleSummaryText)); RaisePropertyChanged(nameof(LabelText)); RaisePropertyChanged(nameof(DisplayTitle));
-        }
-
-        private void RaiseRectangleStatisticsChanged()
-        {
-            RaisePropertyChanged(nameof(RectanglePixelCount)); RaisePropertyChanged(nameof(RectangleMinimum)); RaisePropertyChanged(nameof(RectangleMaximum)); RaisePropertyChanged(nameof(RectangleAverage)); RaisePropertyChanged(nameof(HasRectangleStatistics)); RaisePropertyChanged(nameof(RectangleMinimumText)); RaisePropertyChanged(nameof(RectangleMaximumText)); RaisePropertyChanged(nameof(RectangleAverageText)); RaisePropertyChanged(nameof(RectangleStatisticsDetailsText)); RaisePropertyChanged(nameof(RectangleOverlayLabelText)); RaisePropertyChanged(nameof(RectangleSummaryText)); RaisePropertyChanged(nameof(LabelText));
-        }
-
-        private void RaiseRectangleDisplayPropertiesChanged()
-        {
-            if (MeasurementType != MeasurementType.Rectangle) return;
-            RaisePropertyChanged(nameof(RectangleWidthText)); RaisePropertyChanged(nameof(RectangleHeightText)); RaisePropertyChanged(nameof(RectangleDimensionsText)); RaisePropertyChanged(nameof(RectangleOverlayLabelText)); RaisePropertyChanged(nameof(RectangleSummaryText)); RaisePropertyChanged(nameof(LabelText)); RaisePropertyChanged(nameof(DisplayTitle));
-        }
-
-        private static double? CalculateAngle(double point1X, double point1Y, double vertexX, double vertexY, double point2X, double point2Y, double? spacingX, double? spacingY) => TryCalculateAngle(point1X, point1Y, vertexX, vertexY, point2X, point2Y, spacingX, spacingY, out var angle) ? angle : null;
+        private static DateTime NormalizeUtc(DateTime value) => value.Kind == DateTimeKind.Utc ? value : value.ToUniversalTime();
 
         private static bool TryCalculateAngle(double point1X, double point1Y, double vertexX, double vertexY, double point2X, double point2Y, double? spacingX, double? spacingY, out double angle)
         {
@@ -432,6 +561,30 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             angle = Math.Acos(cosine) * (180.0 / Math.PI);
             return double.IsFinite(angle) && angle is >= 0.0 and <= 180.0;
         }
+
+        private static bool TryCreateRectangleData(Point2D point1, Point2D point2, out RectangleMeasurementData? data)
+        {
+            data = null;
+            double width = Math.Abs(point2.X - point1.X);
+            double height = Math.Abs(point2.Y - point1.Y);
+            if (!double.IsFinite(width) || width <= 0 || !double.IsFinite(height) || height <= 0) return false;
+            data = new RectangleMeasurementData
+            {
+                Center = new Point2D { X = point1.X / 2.0 + point2.X / 2.0, Y = point1.Y / 2.0 + point2.Y / 2.0 },
+                Width = width,
+                Height = height,
+                RotationDegrees = 0
+            }.CreateValidatedCopy();
+            return true;
+        }
+
+        private static double ValidateCoordinate(double value, string parameterName) => double.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(parameterName, value, "Measurement coordinates must be finite.");
+
+        private static void ValidateCoordinates(double x, double y) { ValidateCoordinate(x, nameof(x)); ValidateCoordinate(y, nameof(y)); }
+
+        private static void ValidatePoint(Point2D point, string parameterName) { ArgumentNullException.ThrowIfNull(point, parameterName); ValidateCoordinates(point.X, point.Y); }
+
+        private string FormatStatistic(double value) => string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleStatisticValueFormat"), value, _rectangleStatisticsIsCt ? GetLocalizedResource("Measurement_UnitHu") : string.Empty).TrimEnd();
 
         private void RaiseAngleModePropertiesChanged()
         {
@@ -488,10 +641,22 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RaisePropertyChanged(nameof(PreviewEndImageY));
         }
 
-        private static DateTime NormalizeUtc(DateTime value) => value.Kind == DateTimeKind.Utc ? value : value.ToUniversalTime();
-        private static double ValidateCoordinate(double value, string parameterName) => double.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(parameterName, value, "Measurement coordinates must be finite.");
-        private static void ValidateCoordinates(double x, double y) { ValidateCoordinate(x, nameof(x)); ValidateCoordinate(y, nameof(y)); }
-        private static void ValidatePoint(Point2D point, string parameterName) { ArgumentNullException.ThrowIfNull(point, parameterName); ValidateCoordinates(point.X, point.Y); }
+        private void RaiseRectangleDisplayPropertiesChanged()
+        {
+            if (MeasurementType != MeasurementType.Rectangle) return;
+            RaisePropertyChanged(nameof(RectangleWidthText)); RaisePropertyChanged(nameof(RectangleHeightText)); RaisePropertyChanged(nameof(RectangleDimensionsText)); RaisePropertyChanged(nameof(RectangleOverlayLabelText)); RaisePropertyChanged(nameof(RectangleSummaryText)); RaisePropertyChanged(nameof(LabelText)); RaisePropertyChanged(nameof(DisplayTitle));
+        }
+
+        private void RaiseRectangleGeometryChanged()
+        {
+            RaisePropertyChanged(nameof(RectangleData)); RaisePropertyChanged(nameof(RectangleWidth)); RaisePropertyChanged(nameof(RectangleHeight)); RaisePropertyChanged(nameof(RectangleWidthText)); RaisePropertyChanged(nameof(RectangleHeightText)); RaisePropertyChanged(nameof(RectangleOrientationDegrees)); RaisePropertyChanged(nameof(RectangleOrientationText)); RaisePropertyChanged(nameof(RectangleDimensionsText)); RaisePropertyChanged(nameof(RectangleCenterImageX)); RaisePropertyChanged(nameof(RectangleCenterImageY)); RaisePropertyChanged(nameof(RectangleImagePositionXText)); RaisePropertyChanged(nameof(RectangleImagePositionYText)); RaisePropertyChanged(nameof(RectangleOverlayLabelText)); RaisePropertyChanged(nameof(RectangleSummaryText)); RaisePropertyChanged(nameof(LabelText)); RaisePropertyChanged(nameof(DisplayTitle));
+        }
+
+        private void RaiseRectangleStatisticsChanged()
+        {
+            RaisePropertyChanged(nameof(RectanglePixelCount)); RaisePropertyChanged(nameof(RectangleMinimum)); RaisePropertyChanged(nameof(RectangleMaximum)); RaisePropertyChanged(nameof(RectangleAverage)); RaisePropertyChanged(nameof(HasRectangleStatistics)); RaisePropertyChanged(nameof(RectangleMinimumText)); RaisePropertyChanged(nameof(RectangleMaximumText)); RaisePropertyChanged(nameof(RectangleAverageText)); RaisePropertyChanged(nameof(RectangleStatisticsDetailsText)); RaisePropertyChanged(nameof(RectangleOverlayLabelText)); RaisePropertyChanged(nameof(RectangleSummaryText)); RaisePropertyChanged(nameof(LabelText));
+        }
+
         private void Touch() => ModifiedAt = DateTime.UtcNow;
     }
 }

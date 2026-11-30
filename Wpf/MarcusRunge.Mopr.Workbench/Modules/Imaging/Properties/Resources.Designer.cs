@@ -275,16 +275,16 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
                 return ResourceManager.GetString("CommandBar_Measure", resourceCulture);
             }
         }
-
+        
         /// <summary>
-        ///   Gets the localized measurement type label.
+        ///   Sucht eine lokalisierte Zeichenfolge, die Type ähnelt.
         /// </summary>
         public static string CommandBar_MeasurementType {
             get {
                 return ResourceManager.GetString("CommandBar_MeasurementType", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Open ähnelt.
         /// </summary>
@@ -529,6 +529,24 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         }
         
         /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Angle measurement ähnelt.
+        /// </summary>
+        public static string Measurement_AngleDefaultTitle {
+            get {
+                return ResourceManager.GetString("Measurement_AngleDefaultTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Angle mode ähnelt.
+        /// </summary>
+        public static string Measurement_AngleMode {
+            get {
+                return ResourceManager.GetString("Measurement_AngleMode", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Clear measurements ähnelt.
         /// </summary>
         public static string Measurement_ClearAll {
@@ -545,25 +563,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
                 return ResourceManager.GetString("Measurement_DefaultTitle", resourceCulture);
             }
         }
-
-        /// <summary>
-        ///   Gets the localized default title for an angle measurement.
-        /// </summary>
-        public static string Measurement_AngleDefaultTitle {
-            get {
-                return ResourceManager.GetString("Measurement_AngleDefaultTitle", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Gets the localized label for the selected angle measurement mode.
-        /// </summary>
-        public static string Measurement_AngleMode {
-            get {
-                return ResourceManager.GetString("Measurement_AngleMode", resourceCulture);
-            }
-        }
-
+        
         /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Measurement {0:0.0} mm ähnelt.
         /// </summary>
@@ -610,6 +610,24 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         }
         
         /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Frame index ähnelt.
+        /// </summary>
+        public static string Measurement_FrameIndex {
+            get {
+                return ResourceManager.GetString("Measurement_FrameIndex", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die {0:0.0}° ähnelt.
+        /// </summary>
+        public static string Measurement_LabelAngleFormat {
+            get {
+                return ResourceManager.GetString("Measurement_LabelAngleFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die {0:0.0} mm ähnelt.
         /// </summary>
         public static string Measurement_LabelMillimeterFormat {
@@ -626,22 +644,221 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
                 return ResourceManager.GetString("Measurement_LabelPixelFormat", resourceCulture);
             }
         }
-
-        /// <summary>
-        ///   Gets the localized angle value label.
-        /// </summary>
-        public static string Measurement_LabelAngleFormat {
-            get {
-                return ResourceManager.GetString("Measurement_LabelAngleFormat", resourceCulture);
-            }
-        }
-
+        
         /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Measurements ähnelt.
         /// </summary>
         public static string Measurement_ListTitle {
             get {
                 return ResourceManager.GetString("Measurement_ListTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Average ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleAverage {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleAverage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Average: {0} ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleAverageSummaryFormat {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleAverageSummaryFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Rectangle ROI ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleDefaultTitle {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleDefaultTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die {0:0.#} mm ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleDimensionMmFormat {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleDimensionMmFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die {0:0.#} px ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleDimensionPxFormat {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleDimensionPxFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die {0:0.#} × {1:0.#} mm · {2:0.0}° ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleDimensionsMmFormat {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleDimensionsMmFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die {0:0.#} × {1:0.#} px · {2:0.0}° ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleDimensionsPxFormat {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleDimensionsPxFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Height ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleHeight {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleHeight", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die {0:0.##} px ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleImagePositionFormat {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleImagePositionFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Image position X ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleImagePositionX {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleImagePositionX", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Image position Y ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleImagePositionY {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleImagePositionY", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Maximum ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleMaximum {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleMaximum", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Minimum ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleMinimum {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleMinimum", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Orientation ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleOrientation {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleOrientation", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Orientation: {0:0.0}° ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleOrientationFormat {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleOrientationFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die {0:0.#} × {1:0.#} {2} · {3:0.#}°
+        ///X {4:0.#} · Y {5:0.#} px ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleOverlayEditingFormat {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleOverlayEditingFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die {0:0.#} × {1:0.#} {2} · {3:0.#}° / Ø {4} · n={5} ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleOverlaySelectedFormat {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleOverlaySelectedFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die {0:0.#} × {1:0.#} {2} · {3:0.#}° / {4} · n=0 ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleOverlaySelectedUnavailableFormat {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleOverlaySelectedUnavailableFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Pixel count ähnelt.
+        /// </summary>
+        public static string Measurement_RectanglePixelCount {
+            get {
+                return ResourceManager.GetString("Measurement_RectanglePixelCount", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die {0} · min {1} · max {2} · avg {3} ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleStatisticsDetailsFormat {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleStatisticsDetailsFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Statistics not available ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleStatisticsUnavailable {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleStatisticsUnavailable", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die {0:0.0} {1} ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleStatisticValueFormat {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleStatisticValueFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Width ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleWidth {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleWidth", resourceCulture);
             }
         }
         
@@ -660,6 +877,15 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         public static string Measurement_Title {
             get {
                 return ResourceManager.GetString("Measurement_Title", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die HU ähnelt.
+        /// </summary>
+        public static string Measurement_UnitHu {
+            get {
+                return ResourceManager.GetString("Measurement_UnitHu", resourceCulture);
             }
         }
         
@@ -898,6 +1124,15 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         }
         
         /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Measurement: {0:0.0}° ähnelt.
+        /// </summary>
+        public static string Status_MeasurementAngleFormat {
+            get {
+                return ResourceManager.GetString("Status_MeasurementAngleFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Measurement: - ähnelt.
         /// </summary>
         public static string Status_MeasurementEmpty {
@@ -914,16 +1149,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
                 return ResourceManager.GetString("Status_MeasurementMillimeterFormat", resourceCulture);
             }
         }
-
-        /// <summary>
-        ///   Gets the localized angle status format.
-        /// </summary>
-        public static string Status_MeasurementAngleFormat {
-            get {
-                return ResourceManager.GetString("Status_MeasurementAngleFormat", resourceCulture);
-            }
-        }
-
+        
         /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Measurement: {0:0.0} px ähnelt.
         /// </summary>
