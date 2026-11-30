@@ -2,6 +2,7 @@ using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
+using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using MarcusRunge.Mopr.Workbench.Services.Dicom.Models;
 using Xunit;
@@ -215,6 +216,21 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
         }
 
         [Fact]
+        public void Rectangle_Edit_Label_Should_Return_To_Statistics_After_Cancel()
+        {
+            ViewportMeasurementViewModel measurement = CreateLoadedRectangleForEditing();
+            string selectedLabel = measurement.RectangleOverlayLabelText;
+            measurement.BeginRectangleEdit(RectangleInteractionMode.Move);
+            measurement.UpdateRectangleEdit(new RectangleMeasurementData { Center = new Point2D { X = 30, Y = 40 }, Width = 8, Height = 6, RotationDegrees = 15 });
+
+            measurement.CancelRectangleEdit();
+
+            Assert.Equal(selectedLabel, measurement.RectangleOverlayLabelText);
+            Assert.Equal(RectangleInteractionMode.None, measurement.RectangleEditMode);
+            Assert.False(measurement.IsRectangleEditing);
+        }
+
+        [Fact]
         public void Rectangle_From_Reversed_Points_Should_Keep_Positive_Geometry()
         {
             ViewportMeasurementViewModel measurement = ViewportMeasurementViewModel.CreateNewRectangle(new Point2D { X = 8, Y = 10 }, new Point2D { X = 2, Y = 4 });
@@ -314,47 +330,47 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
         }
 
         [Fact]
-        public void Selected_Rectangle_Overlay_Label_Should_Show_Live_Position_During_Edit()
+        public void Selected_Rectangle_Move_Label_Should_Show_Live_Image_Position()
         {
-            ViewportMeasurementViewModel measurement = ViewportMeasurementViewModel.CreateLoadedRectangle(
-                Guid.NewGuid(),
-                new RectangleMeasurementData
-                {
-                    Center = new Point2D { X = 10, Y = 20 },
-                    Width = 8,
-                    Height = 6,
-                    RotationDegrees = 15
-                },
-                null,
-                null,
-                DateTime.UtcNow,
-                null);
+            ViewportMeasurementViewModel measurement = CreateLoadedRectangleForEditing();
+            measurement.BeginRectangleEdit(RectangleInteractionMode.Move);
+            measurement.UpdateRectangleEdit(new RectangleMeasurementData { Center = new Point2D { X = 25.5, Y = 31.5 }, Width = 8, Height = 6, RotationDegrees = 15 });
 
-            measurement.IsSelected = true;
+            Assert.Equal(string.Format(System.Globalization.CultureInfo.CurrentCulture, "X {0:0.#} · Y {1:0.#} px", 25.5, 31.5), measurement.RectangleOverlayLabelText);
 
+            measurement.CompleteRectangleEdit();
             Assert.DoesNotContain("X ", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
-            Assert.DoesNotContain("Y ", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
+        }
 
-            measurement.BeginRectangleEdit();
+        [Fact]
+        public void Selected_Rectangle_Resize_Label_Should_Show_Live_Dimensions()
+        {
+            ViewportMeasurementViewModel measurement = CreateLoadedRectangleForEditing();
+            measurement.SetPixelSpacing(0.5, 0.75);
+            measurement.BeginRectangleEdit(RectangleInteractionMode.Resize);
+            measurement.UpdateRectangleEdit(new RectangleMeasurementData { Center = new Point2D { X = 12, Y = 22 }, Width = 12, Height = 10, RotationDegrees = 15 });
 
-            Assert.Equal(string.Format(System.Globalization.CultureInfo.CurrentCulture, "X {0:0.#} · Y {1:0.#} px", 10.0, 20.0), measurement.RectangleOverlayLabelText);
+            Assert.Equal(string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:0.#} × {1:0.#} mm", 6.0, 7.5), measurement.RectangleOverlayLabelText);
+        }
 
+        [Fact]
+        public void Selected_Rectangle_Rotate_Label_Should_Show_Live_Orientation()
+        {
+            ViewportMeasurementViewModel measurement = CreateLoadedRectangleForEditing();
+            measurement.BeginRectangleEdit(RectangleInteractionMode.Rotate);
             measurement.UpdateRectangleEdit(new RectangleMeasurementData
             {
-                Center = new Point2D { X = 25.5, Y = 31.5 },
-                Width = 12,
-                Height = 9,
+                Center = new Point2D { X = 10, Y = 20 },
+                Width = 8,
+                Height = 6,
                 RotationDegrees = 42
             });
 
-            Assert.Equal(string.Format(System.Globalization.CultureInfo.CurrentCulture, "X {0:0.#} · Y {1:0.#} px", 25.5, 31.5), measurement.RectangleOverlayLabelText);
+            string expectedLabel = string.Format(System.Globalization.CultureInfo.CurrentCulture, Properties.Resources.ResourceManager.GetString("Measurement_RectangleOverlayEditingRotateFormat", System.Globalization.CultureInfo.CurrentUICulture) ?? throw new InvalidOperationException("The rectangle rotation overlay resource is missing."), 42.0);
+
+            Assert.Equal(expectedLabel, measurement.RectangleOverlayLabelText);
+            Assert.Equal(RectangleInteractionMode.Rotate, measurement.RectangleEditMode);
             Assert.True(measurement.IsRectangleEditing);
-
-            measurement.CompleteRectangleEdit();
-
-            Assert.False(measurement.IsRectangleEditing);
-            Assert.DoesNotContain("X ", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
-            Assert.DoesNotContain("Y ", measurement.RectangleOverlayLabelText, StringComparison.Ordinal);
         }
 
         private static ViewportMeasurementViewModel CreateAngle(double point1X, double point1Y, double point2X, double point2Y)
@@ -362,6 +378,19 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             var measurement = ViewportMeasurementViewModel.CreateNewAngle(new Point2D { X = point1X, Y = point1Y });
             measurement.SetVertex(new Point2D { X = 0, Y = 0 });
             measurement.Complete(point2X, point2Y);
+            return measurement;
+        }
+
+        private static ViewportMeasurementViewModel CreateLoadedRectangleForEditing()
+        {
+            ViewportMeasurementViewModel measurement = ViewportMeasurementViewModel.CreateLoadedRectangle(
+                Guid.NewGuid(),
+                new RectangleMeasurementData { Center = new Point2D { X = 10, Y = 20 }, Width = 8, Height = 6, RotationDegrees = 15 },
+                null,
+                null,
+                DateTime.UtcNow,
+                null);
+            measurement.IsSelected = true;
             return measurement;
         }
 

@@ -687,6 +687,9 @@
   <data name="Measurement_RectangleOverlaySelectedFormat" xml:space="preserve"><value>{0:0.#} × {1:0.#} {2} · {3:0.#}° / Ø {4} · n={5}</value></data>
   <data name="Measurement_RectangleOverlaySelectedUnavailableFormat" xml:space="preserve"><value>{0:0.#} × {1:0.#} {2} · {3:0.#}° / {4} · n=0</value></data>
   <data name="Measurement_RectangleOverlayEditingFormat" xml:space="preserve"><value>X {0:0.#} · Y {1:0.#} px</value></data>
+  <data name="Measurement_RectangleOverlayEditingMoveFormat" xml:space="preserve"><value>X {0:0.#} · Y {1:0.#} px</value></data>
+  <data name="Measurement_RectangleOverlayEditingResizeFormat" xml:space="preserve"><value>{0:0.#} × {1:0.#} {2}</value></data>
+  <data name="Measurement_RectangleOverlayEditingRotateFormat" xml:space="preserve"><value>Ausrichtung {0:0.#}°</value></data>
   <data name="Measurement_RectangleImagePositionX" xml:space="preserve"><value>Bildposition X</value></data>
   <data name="Measurement_RectangleImagePositionY" xml:space="preserve"><value>Bildposition Y</value></data>
   <data name="Measurement_FrameIndex" xml:space="preserve"><value>Frame-Index</value></data>

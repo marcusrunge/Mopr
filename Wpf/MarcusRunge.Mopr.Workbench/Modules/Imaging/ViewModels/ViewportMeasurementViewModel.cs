@@ -22,6 +22,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private bool _isSelected;
         private DateTime? _modifiedAtUtc;
         private RectangleMeasurementData? _rectangleData, _rectangleEditSnapshot;
+        private RectangleInteractionMode _rectangleEditMode;
         private RectangleRoiStatistics _rectangleStatistics;
         private bool _rectangleStatisticsIsCt, _isRectangleEditing;
         private double? _vertexImageX, _vertexImageY, _point2ImageX, _point2ImageY, _pixelSpacingX, _pixelSpacingY, _previewPointImageX, _previewPointImageY;
@@ -124,6 +125,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         /// <summary>Gets a value indicating whether the rectangle is being edited.</summary>
         public bool IsRectangleEditing => _isRectangleEditing;
+
+        /// <summary>Gets the active transient rectangle editing mode.</summary>
+        internal RectangleInteractionMode RectangleEditMode => _rectangleEditMode;
 
         /// <summary>Gets a value indicating whether the measurement is a reflex angle.</summary>
         public bool IsReflexAngle => MeasurementType == MeasurementType.Angle && AngleMode == AngleMeasurementMode.Reflex;
@@ -248,12 +252,22 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             {
                 if (_rectangleData is null) return string.Empty;
                 if (!IsSelected) return string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleOverlayAverageFormat"), RectangleAverageText);
-                if (IsRectangleEditing) return string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleOverlayEditingFormat"), RectangleCenterImageX ?? 0.0, RectangleCenterImageY ?? 0.0);
 
                 double width = RectangleWidth * (HasPixelSpacing ? PixelSpacingX!.Value : 1);
                 double height = RectangleHeight * (HasPixelSpacing ? PixelSpacingY!.Value : 1);
                 string unit = HasPixelSpacing ? "mm" : "px";
                 double orientation = RectangleOrientationDegrees ?? 0.0;
+
+                if (IsRectangleEditing)
+                {
+                    return RectangleEditMode switch
+                    {
+                        RectangleInteractionMode.Move => string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleOverlayEditingMoveFormat"), RectangleCenterImageX ?? 0.0, RectangleCenterImageY ?? 0.0),
+                        RectangleInteractionMode.Resize => string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleOverlayEditingResizeFormat"), width, height, unit),
+                        RectangleInteractionMode.Rotate => string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleOverlayEditingRotateFormat"), orientation),
+                        _ => string.Empty
+                    };
+                }
 
                 return HasRectangleStatistics
                     ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleOverlaySelectedFormat"), width, height, unit, orientation, RectangleAverageText, RectanglePixelCount)
@@ -466,13 +480,18 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         internal static bool HasSameGeometry(RectangleMeasurementData first, RectangleMeasurementData second) => first.Center.X.Equals(second.Center.X) && first.Center.Y.Equals(second.Center.Y) && first.Width.Equals(second.Width) && first.Height.Equals(second.Height) && first.RotationDegrees.Equals(second.RotationDegrees);
 
-        internal void BeginRectangleEdit()
+        internal void BeginRectangleEdit() => BeginRectangleEdit(RectangleInteractionMode.Move);
+
+        internal void BeginRectangleEdit(RectangleInteractionMode mode)
         {
             if (MeasurementType != MeasurementType.Rectangle || !IsComplete || _rectangleData is null) throw new InvalidOperationException("Only a complete rectangle can be edited.");
+            if (mode == RectangleInteractionMode.None) throw new ArgumentOutOfRangeException(nameof(mode), mode, "A rectangle edit requires an active interaction mode.");
             if (_isRectangleEditing) throw new InvalidOperationException("A rectangle edit is already active.");
             _rectangleEditSnapshot = _rectangleData.CreateValidatedCopy();
+            _rectangleEditMode = mode;
             _isRectangleEditing = true;
             RaisePropertyChanged(nameof(IsRectangleEditing));
+            RaisePropertyChanged(nameof(RectangleEditMode));
             RaisePropertyChanged(nameof(RectangleOverlayLabelText));
         }
 
@@ -482,8 +501,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _rectangleData = _rectangleEditSnapshot;
             RaiseRectangleGeometryChanged();
             _rectangleEditSnapshot = null;
+            _rectangleEditMode = RectangleInteractionMode.None;
             _isRectangleEditing = false;
             RaisePropertyChanged(nameof(IsRectangleEditing));
+            RaisePropertyChanged(nameof(RectangleEditMode));
             RaisePropertyChanged(nameof(RectangleOverlayLabelText));
         }
 
@@ -493,8 +514,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RectangleMeasurementData before = _rectangleEditSnapshot;
             bool changed = _rectangleData is not null && !HasSameGeometry(before, _rectangleData);
             _rectangleEditSnapshot = null;
+            _rectangleEditMode = RectangleInteractionMode.None;
             _isRectangleEditing = false;
             RaisePropertyChanged(nameof(IsRectangleEditing));
+            RaisePropertyChanged(nameof(RectangleEditMode));
             RaisePropertyChanged(nameof(RectangleOverlayLabelText));
             if (changed) { Touch(); RaisePropertyChanged(nameof(RectangleData)); }
             return changed;

@@ -239,8 +239,15 @@
                           Content="{x:Static properties:Resources.CommandBar_Measure}"
                           IsChecked="{Binding IsMeasureActive, Mode=OneWay}" />
 
-            <TextBlock Margin="0,0,5,0" VerticalAlignment="Center" Text="{x:Static properties:Resources.CommandBar_MeasurementType}" />
-            <ComboBox Width="112" Margin="0,0,8,0" VerticalAlignment="Center" ItemsSource="{Binding MeasurementTypes}" SelectedItem="{Binding ActiveMeasurementType, Mode=TwoWay}">
+            <TextBlock Margin="0,0,5,0"
+                       VerticalAlignment="Center"
+                       Text="{x:Static properties:Resources.CommandBar_MeasurementType}" />
+            <ComboBox Width="112"
+                      Margin="0,0,8,0"
+                      VerticalAlignment="Center"
+                      IsEnabled="{Binding IsMeasureActive}"
+                      ItemsSource="{Binding MeasurementTypes}"
+                      SelectedItem="{Binding ActiveMeasurementType, Mode=TwoWay}">
                 <ComboBox.ItemTemplate>
                     <DataTemplate>
                         <TextBlock Text="{Binding Converter={StaticResource EnumDescriptionValueConverter}, ConverterCulture={x:Static globalization:CultureInfo.CurrentUICulture}}" />

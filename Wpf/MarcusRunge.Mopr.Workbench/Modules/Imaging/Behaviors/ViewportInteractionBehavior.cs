@@ -2,6 +2,7 @@ using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports;
+using MarcusRunge.Mopr.Workbench.Services.Dicom.Models;
 using Microsoft.Xaml.Behaviors;
 using System;
 using System.ComponentModel;
@@ -14,6 +15,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
     {
         private const double RectangleSelectionTolerance = 7.0;
         private FrameworkElement? _interactionHost;
+        private Cursor? _rectangleDragCursor;
         private bool _isRectangleDragging, _isPanDragging;
         private bool _isWindowLevelDragging;
         private Point _panDragLastPosition;
@@ -90,8 +92,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
         {
             if (!_isRectangleDragging) return;
             _isRectangleDragging = false;
+            _rectangleDragCursor = null;
             if (cancel) AssociatedObject.Tile?.CancelRectangleEdit(); else AssociatedObject.Tile?.CompleteRectangleEdit();
             if (_interactionHost?.IsMouseCaptured == true) _interactionHost.ReleaseMouseCapture();
+            UpdateInteractionCursor();
         }
 
         private void OnLostMouseCapture(object sender, MouseEventArgs e)
@@ -215,7 +219,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
 
             if (!viewportTile.IsWindowLevelActive && viewportTile.Tile?.CurrentDicomFrame is { } frame && GetInteractionHost() is { } editHost && viewportTile.Tile.SelectedMeasurement?.MeasurementType == MeasurementType.Rectangle && ViewportImageGeometryCalculator.TryCreate(frame, editHost, viewportTile.Tile.ZoomFactor, viewportTile.Tile.PanOffsetX, viewportTile.Tile.PanOffsetY, viewportTile.Tile.Rotation, viewportTile.Tile.IsFlippedHorizontally, viewportTile.Tile.IsFlippedVertically, out var editGeometry) && viewportTile.Tile.TryGetRectangleInteractionTarget(e.GetPosition(editHost), editGeometry, RectangleSelectionTolerance, out var editMode, out var resizeHandle) && viewportTile.Tile.BeginRectangleEdit(editMode, resizeHandle, e.GetPosition(editHost), editGeometry))
             {
+                _rectangleDragCursor = RectangleInteractionCursorResolver.Resolve(editMode, resizeHandle);
                 _isRectangleDragging = true;
+                editHost.Cursor = _rectangleDragCursor;
                 if (!editHost.CaptureMouse()) { CompleteRectangleDrag(cancel: true); return; }
                 e.Handled = true;
                 return;
@@ -286,6 +292,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
         private void OnPreviewMouseMove(object sender, MouseEventArgs e)
         {
             ReportPixelHover(e);
+            if (!_isRectangleDragging && !_isPanDragging && !_isWindowLevelDragging) UpdateInteractionCursor(e.GetPosition(GetInteractionHost() ?? AssociatedObject));
 
             if (_isRectangleDragging)
             {
@@ -390,7 +397,19 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
         private void OnTilePropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (_isRectangleDragging && e.PropertyName is nameof(ViewportTileViewModel.CurrentSlice) or nameof(ViewportTileViewModel.CurrentDicomFrame) or nameof(ViewportTileViewModel.ActiveTool)) CompleteRectangleDrag(cancel: true);
-            if (string.Equals(e.PropertyName, nameof(ViewportTileViewModel.IsZoomActive), StringComparison.Ordinal)) UpdateInteractionCursor();
+
+            if (!_isRectangleDragging
+                && e.PropertyName is (null or ""
+                    or nameof(ViewportTileViewModel.ActiveTool)
+                    or nameof(ViewportTileViewModel.CurrentDicomFrame)
+                    or nameof(ViewportTileViewModel.CurrentSlice)
+                    or nameof(ViewportTileViewModel.SelectedMeasurement)
+                    or nameof(ViewportTileViewModel.ZoomFactor)
+                    or nameof(ViewportTileViewModel.PanOffsetX)
+                    or nameof(ViewportTileViewModel.PanOffsetY)
+                    or nameof(ViewportTileViewModel.Rotation)
+                    or nameof(ViewportTileViewModel.IsFlippedHorizontally)
+                    or nameof(ViewportTileViewModel.IsFlippedVertically))) UpdateInteractionCursor();
         }
 
         private void ReportPixelHover(MouseEventArgs e)
@@ -485,17 +504,36 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
             return new ViewportPixelHoverInfo(AssociatedObject.ViewportId, pixelX, pixelY);
         }
 
-        private void UpdateInteractionCursor()
+        private void UpdateInteractionCursor() => UpdateInteractionCursor(_interactionHost == null ? default : Mouse.GetPosition(_interactionHost));
+
+        private void UpdateInteractionCursor(Point hostPoint)
         {
             if (_interactionHost == null) return;
+            if (_isRectangleDragging && _rectangleDragCursor != null) { _interactionHost.Cursor = _rectangleDragCursor; return; }
+            if (!_interactionHost.IsMouseOver) { _interactionHost.ClearValue(FrameworkElement.CursorProperty); return; }
+            if (TryResolveRectangleCursor(hostPoint, out Cursor rectangleCursor)) { _interactionHost.Cursor = rectangleCursor; return; }
 
-            if (_interactionHost.IsMouseOver && AssociatedObject.Tile?.IsZoomActive == true && IsControlPressed())
-            {
-                _interactionHost.Cursor = Cursors.ScrollNS;
-                return;
-            }
+            ViewportTileViewModel? tile = AssociatedObject.Tile;
+            if (tile?.IsZoomActive == true && IsControlPressed()) { _interactionHost.Cursor = Cursors.ScrollNS; return; }
+            if (tile?.IsPanActive == true) { _interactionHost.Cursor = Cursors.SizeAll; return; }
+            if (AssociatedObject.IsMeasureActive) { _interactionHost.Cursor = Cursors.Cross; return; }
+            if (AssociatedObject.IsWindowLevelActive) { _interactionHost.Cursor = Cursors.ScrollAll; return; }
 
             _interactionHost.ClearValue(FrameworkElement.CursorProperty);
         }
+
+        private bool TryResolveRectangleCursor(Point hostPoint, out Cursor cursor)
+        {
+            cursor = Cursors.Arrow;
+            FrameworkElement? host = _interactionHost;
+            ViewportTileViewModel? tile = AssociatedObject.Tile;
+            DicomImageFrame? frame = tile?.CurrentDicomFrame;
+            if (host == null || tile == null || frame == null || AssociatedObject.IsWindowLevelActive || tile.SelectedMeasurement?.MeasurementType != MeasurementType.Rectangle) return false;
+            if (!ViewportImageGeometryCalculator.TryCreate(frame, host, tile.ZoomFactor, tile.PanOffsetX, tile.PanOffsetY, tile.Rotation, tile.IsFlippedHorizontally, tile.IsFlippedVertically, out ViewportImageGeometry geometry)) return false;
+            if (!tile.TryGetRectangleInteractionTarget(hostPoint, geometry, RectangleSelectionTolerance, out RectangleInteractionMode mode, out RectangleResizeHandle resizeHandle)) return false;
+            cursor = RectangleInteractionCursorResolver.Resolve(mode, resizeHandle);
+            return true;
+        }
+
     }
 }

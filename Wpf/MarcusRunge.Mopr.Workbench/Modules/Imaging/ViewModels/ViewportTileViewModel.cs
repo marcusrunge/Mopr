@@ -560,7 +560,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _activeRectangleResizeHandle = resizeHandle;
             _rectangleEditStartImage = imagePoint;
             _rectangleRotateStartVector = new Point(imagePoint.X - _rectangleEditGeometry.CenterImage.X, imagePoint.Y - _rectangleEditGeometry.CenterImage.Y);
-            measurement.BeginRectangleEdit();
+            measurement.BeginRectangleEdit(mode);
             RaisePropertyChanged(nameof(IsRectangleEditing));
             return true;
         }
