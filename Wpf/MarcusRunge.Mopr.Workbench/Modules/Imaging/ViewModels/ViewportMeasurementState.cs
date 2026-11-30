@@ -8,7 +8,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public ViewportMeasurementState(MeasurementType measurementType = MeasurementType.Length) => SetMeasurementType(measurementType);
 
         public MeasurementType MeasurementType { get; private set; }
-        public int RequiredPointCount => MeasurementType switch { MeasurementType.Length or MeasurementType.Rectangle => 2, MeasurementType.Angle => 3, _ => throw new InvalidOperationException($"Measurement type '{MeasurementType}' is not supported.") };
+
+        public int RequiredPointCount => MeasurementType switch
+        {
+            MeasurementType.Length or MeasurementType.Ellipse or MeasurementType.Rectangle => 2,
+            MeasurementType.Angle => 3,
+            _ => throw new InvalidOperationException($"Measurement type '{MeasurementType}' is not supported.")
+        };
+
         public int PointCount => HasPoint1 ? HasVertex && MeasurementType == MeasurementType.Angle ? HasPoint2 ? 3 : 2 : HasPoint2 ? 2 : 1 : 0;
         public bool HasPoint1 => Point1X.HasValue && Point1Y.HasValue;
         public bool HasVertex => VertexX.HasValue && VertexY.HasValue;
@@ -31,7 +38,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public void SetMeasurementType(MeasurementType measurementType)
         {
-            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Rectangle)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not supported.");
+            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Ellipse or MeasurementType.Rectangle)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not supported.");
             if (MeasurementType == measurementType) return;
             Clear();
             MeasurementType = measurementType;

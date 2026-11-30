@@ -21,6 +21,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private int? _frameIndex;
         private bool _isSelected;
         private DateTime? _modifiedAtUtc;
+        private EllipseMeasurementData? _ellipseData, _ellipseEditSnapshot;
+        private EllipseInteractionMode _ellipseEditMode;
+        private bool _isEllipseEditing;
         private RectangleMeasurementData? _rectangleData, _rectangleEditSnapshot;
         private RectangleInteractionMode _rectangleEditMode;
         private RectangleRoiStatistics _rectangleStatistics;
@@ -35,7 +38,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         {
             if (entityId == Guid.Empty) throw new ArgumentException("The measurement entity ID must not be empty.", nameof(entityId));
             ValidatePoint(point1, nameof(point1));
-            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Rectangle)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not supported by this view model.");
+            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Ellipse or MeasurementType.Rectangle)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not supported by this view model.");
             if (angleMode is not (AngleMeasurementMode.Inner or AngleMeasurementMode.Reflex)) throw new ArgumentOutOfRangeException(nameof(angleMode), angleMode, "The angle mode is not supported.");
             _entityId = entityId;
             MeasurementType = measurementType;
@@ -102,6 +105,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         /// <summary>Gets a value indicating whether the rectangle has statistics available.</summary>
         public bool HasRectangleStatistics => _rectangleStatistics.HasValues;
 
+        /// <summary>Gets a validated snapshot of the ellipse's canonical image-coordinate geometry.</summary>
+        public EllipseMeasurementData? EllipseData => _ellipseData?.CreateValidatedCopy();
+
         /// <summary>Gets the measurement's unique identifier.</summary>
         public Guid Id => _entityId;
 
@@ -113,6 +119,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         {
             MeasurementType.Length => Point2ImageX.HasValue && Point2ImageY.HasValue,
             MeasurementType.Angle => VertexImageX.HasValue && VertexImageY.HasValue && Point2ImageX.HasValue && Point2ImageY.HasValue && TryCalculateAngle(Point1ImageX, Point1ImageY, VertexImageX.Value, VertexImageY.Value, Point2ImageX.Value, Point2ImageY.Value, PixelSpacingX, PixelSpacingY, out _),
+            MeasurementType.Ellipse => _ellipseData is not null,
             MeasurementType.Rectangle => _rectangleData is not null,
             _ => false
         };
@@ -124,9 +131,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public bool IsInnerAngle => MeasurementType == MeasurementType.Angle && AngleMode == AngleMeasurementMode.Inner;
 
         /// <summary>Gets a value indicating whether the rectangle is being edited.</summary>
+        public bool IsEllipseEditing => _isEllipseEditing;
         public bool IsRectangleEditing => _isRectangleEditing;
 
         /// <summary>Gets the active transient rectangle editing mode.</summary>
+        internal EllipseInteractionMode EllipseEditMode => _ellipseEditMode;
         internal RectangleInteractionMode RectangleEditMode => _rectangleEditMode;
 
         /// <summary>Gets a value indicating whether the measurement is a reflex angle.</summary>
@@ -345,6 +354,21 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         }
 
         /// <summary>
+        /// Creates a loaded ellipse while preserving its persisted identity and metadata.
+        /// </summary>
+        public static ViewportMeasurementViewModel CreateLoadedEllipse(Guid entityId, EllipseMeasurementData data, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc)
+        {
+            ArgumentNullException.ThrowIfNull(data);
+            var measurement = new ViewportMeasurementViewModel(entityId, MeasurementType.Ellipse, data.Center, createdAtUtc, modifiedAtUtc)
+            {
+                _ellipseData = data.CreateValidatedCopy(),
+                _title = title,
+                _description = description
+            };
+            return measurement;
+        }
+
+        /// <summary>
         /// Creates a loaded rectangle while preserving its persisted identity and metadata.
         /// </summary>
         public static ViewportMeasurementViewModel CreateLoadedRectangle(Guid entityId, RectangleMeasurementData data, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc)
@@ -370,6 +394,24 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public static ViewportMeasurementViewModel CreateNewLength(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Length, point1, DateTime.UtcNow, null);
 
         /// <summary>
+        /// Creates a complete axis-aligned ellipse from two finite image-coordinate points.
+        /// </summary>
+        public static ViewportMeasurementViewModel CreateNewEllipse(Point2D point1, Point2D point2)
+        {
+            ValidatePoint(point1, nameof(point1));
+            ValidatePoint(point2, nameof(point2));
+            if (!TryCreateEllipseData(point1, point2, out EllipseMeasurementData? data)) throw new ArgumentException("Ellipse points must define positive finite width and height.", nameof(point2));
+            var measurement = new ViewportMeasurementViewModel(Guid.NewGuid(), MeasurementType.Ellipse, data!.Center, DateTime.UtcNow, null) { _ellipseData = data };
+            return measurement;
+        }
+
+        /// <summary>Creates an incomplete ellipse draft whose geometry is not persistable until a second point is confirmed.</summary>
+        public static ViewportMeasurementViewModel CreateNewEllipseDraft(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Ellipse, point1, DateTime.UtcNow, null);
+
+        /// <summary>Returns whether two image-coordinate points define a persistable ellipse.</summary>
+        public static bool CanCreateEllipse(Point2D point1, Point2D point2) => TryCreateEllipseData(point1, point2, out _);
+
+        /// <summary>
         /// Creates a complete axis-aligned rectangle from two finite image-coordinate points.
         /// </summary>
         public static ViewportMeasurementViewModel CreateNewRectangle(Point2D point1, Point2D point2)
@@ -392,6 +434,16 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public void Complete(double imageX, double imageY)
         {
             ValidateCoordinates(imageX, imageY);
+            if (MeasurementType == MeasurementType.Ellipse)
+            {
+                if (!TryCreateEllipseData(new Point2D { X = Point1ImageX, Y = Point1ImageY }, new Point2D { X = imageX, Y = imageY }, out EllipseMeasurementData? ellipseData)) throw new InvalidOperationException("Ellipse points must define positive finite width and height.");
+                PreviewPointImageX = null;
+                PreviewPointImageY = null;
+                _ellipseData = ellipseData;
+                RaiseEllipseGeometryChanged();
+                Touch();
+                return;
+            }
             if (MeasurementType == MeasurementType.Rectangle)
             {
                 if (!TryCreateRectangleData(new Point2D { X = Point1ImageX, Y = Point1ImageY }, new Point2D { X = imageX, Y = imageY }, out RectangleMeasurementData? rectangleData)) throw new InvalidOperationException("Rectangle points must define positive finite width and height.");
@@ -462,7 +514,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             {
                 MeasurementType.Length => new LengthMeasurementData { StartPoint = CreatePoint(Point1ImageX, Point1ImageY), EndPoint = CreatePoint(Point2ImageX!.Value, Point2ImageY!.Value) },
                 MeasurementType.Angle => new AngleMeasurementData { Point1 = CreatePoint(Point1ImageX, Point1ImageY), Vertex = CreatePoint(VertexImageX!.Value, VertexImageY!.Value), Point2 = CreatePoint(Point2ImageX!.Value, Point2ImageY!.Value), AngleMode = AngleMode },
-                MeasurementType.Rectangle => _rectangleData ?? throw new InvalidOperationException($"Rectangle measurement '{Id}' has no geometry."),
+                MeasurementType.Ellipse => _ellipseData?.CreateValidatedCopy() ?? throw new InvalidOperationException($"Ellipse measurement '{Id}' has no geometry."),
+                MeasurementType.Rectangle => _rectangleData?.CreateValidatedCopy() ?? throw new InvalidOperationException($"Rectangle measurement '{Id}' has no geometry."),
                 _ => throw new InvalidOperationException($"Measurement type '{MeasurementType}' is not supported.")
             };
             return new ImagingMeasurementChangeData(MeasurementType, data, Title, Description);
@@ -474,11 +527,63 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         {
             (MeasurementType.Length, LengthMeasurementData length) => CreateLoadedLength(entityId, length.StartPoint, length.EndPoint, null, null, title, description, createdAtUtc, modifiedAtUtc),
             (MeasurementType.Angle, AngleMeasurementData angle) => CreateLoadedAngle(entityId, angle.Point1, angle.Vertex, angle.Point2, title, description, createdAtUtc, modifiedAtUtc, angle.AngleMode),
+            (MeasurementType.Ellipse, EllipseMeasurementData ellipse) => CreateLoadedEllipse(entityId, ellipse, title, description, createdAtUtc, modifiedAtUtc),
             (MeasurementType.Rectangle, RectangleMeasurementData rectangle) => CreateLoadedRectangle(entityId, rectangle, title, description, createdAtUtc, modifiedAtUtc),
             _ => throw new NotSupportedException($"Measurement type '{measurementType}' does not match a supported measurement data type.")
         };
 
+        internal static bool HasSameGeometry(EllipseMeasurementData first, EllipseMeasurementData second) => first.Center.X.Equals(second.Center.X) && first.Center.Y.Equals(second.Center.Y) && first.Width.Equals(second.Width) && first.Height.Equals(second.Height) && first.RotationDegrees.Equals(second.RotationDegrees);
+
         internal static bool HasSameGeometry(RectangleMeasurementData first, RectangleMeasurementData second) => first.Center.X.Equals(second.Center.X) && first.Center.Y.Equals(second.Center.Y) && first.Width.Equals(second.Width) && first.Height.Equals(second.Height) && first.RotationDegrees.Equals(second.RotationDegrees);
+
+        internal void BeginEllipseEdit() => BeginEllipseEdit(EllipseInteractionMode.Move);
+
+        internal void BeginEllipseEdit(EllipseInteractionMode mode)
+        {
+            if (MeasurementType != MeasurementType.Ellipse || _ellipseData is null) throw new InvalidOperationException("Only a complete ellipse can be edited.");
+            if (mode == EllipseInteractionMode.None) throw new ArgumentOutOfRangeException(nameof(mode), mode, "An ellipse edit requires an active interaction mode.");
+            if (_isEllipseEditing) throw new InvalidOperationException("An ellipse edit is already active.");
+            _ellipseEditSnapshot = _ellipseData.CreateValidatedCopy();
+            _ellipseEditMode = mode;
+            _isEllipseEditing = true;
+            RaisePropertyChanged(nameof(IsEllipseEditing));
+            RaisePropertyChanged(nameof(EllipseEditMode));
+        }
+
+        internal void CancelEllipseEdit()
+        {
+            if (!_isEllipseEditing || _ellipseEditSnapshot is null) return;
+            _ellipseData = _ellipseEditSnapshot;
+            _ellipseEditSnapshot = null;
+            _ellipseEditMode = EllipseInteractionMode.None;
+            _isEllipseEditing = false;
+            RaiseEllipseGeometryChanged();
+            RaisePropertyChanged(nameof(IsEllipseEditing));
+            RaisePropertyChanged(nameof(EllipseEditMode));
+        }
+
+        internal bool CompleteEllipseEdit()
+        {
+            if (!_isEllipseEditing || _ellipseEditSnapshot is null) return false;
+            EllipseMeasurementData before = _ellipseEditSnapshot;
+            bool changed = _ellipseData is not null && !HasSameGeometry(before, _ellipseData);
+            _ellipseEditSnapshot = null;
+            _ellipseEditMode = EllipseInteractionMode.None;
+            _isEllipseEditing = false;
+            RaisePropertyChanged(nameof(IsEllipseEditing));
+            RaisePropertyChanged(nameof(EllipseEditMode));
+            if (changed) { Touch(); RaisePropertyChanged(nameof(EllipseData)); }
+            return changed;
+        }
+
+        internal void UpdateEllipseEdit(EllipseMeasurementData geometry)
+        {
+            if (!_isEllipseEditing) throw new InvalidOperationException("An ellipse edit is not active.");
+            EllipseMeasurementData normalized = geometry.CreateValidatedCopy();
+            if (_ellipseData is not null && HasSameGeometry(_ellipseData, normalized)) return;
+            _ellipseData = normalized;
+            RaiseEllipseGeometryChanged();
+        }
 
         internal void BeginRectangleEdit() => BeginRectangleEdit(RectangleInteractionMode.Move);
 
@@ -585,6 +690,21 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             return double.IsFinite(angle) && angle is >= 0.0 and <= 180.0;
         }
 
+        private static bool TryCreateEllipseData(Point2D point1, Point2D point2, out EllipseMeasurementData? data)
+        {
+            data = null;
+            double width = Math.Abs(point2.X - point1.X), height = Math.Abs(point2.Y - point1.Y);
+            if (!double.IsFinite(width) || width <= 0 || !double.IsFinite(height) || height <= 0) return false;
+            data = new EllipseMeasurementData
+            {
+                Center = new Point2D { X = point1.X / 2.0 + point2.X / 2.0, Y = point1.Y / 2.0 + point2.Y / 2.0 },
+                Width = width,
+                Height = height,
+                RotationDegrees = 0
+            }.CreateValidatedCopy();
+            return true;
+        }
+
         private static bool TryCreateRectangleData(Point2D point1, Point2D point2, out RectangleMeasurementData? data)
         {
             data = null;
@@ -662,6 +782,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RaisePropertyChanged(nameof(PreviewPointImageY));
             RaisePropertyChanged(nameof(PreviewEndImageX));
             RaisePropertyChanged(nameof(PreviewEndImageY));
+        }
+
+        private void RaiseEllipseGeometryChanged()
+        {
+            RaisePropertyChanged(nameof(EllipseData));
         }
 
         private void RaiseRectangleDisplayPropertiesChanged()

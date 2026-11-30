@@ -390,6 +390,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public void BeginOrCompleteMeasurement(double imageX, double imageY)
         {
+            if (_activeMeasurementType == MeasurementType.Ellipse && _measurementState.PointCount == 1 && !ViewportMeasurementViewModel.CanCreateEllipse(new Point2D { X = _measurementState.Point1X!.Value, Y = _measurementState.Point1Y!.Value }, new Point2D { X = imageX, Y = imageY })) return;
             if (_activeMeasurementType == MeasurementType.Rectangle && _measurementState.PointCount == 1 && !ViewportMeasurementViewModel.CanCreateRectangle(new Point2D { X = _measurementState.Point1X!.Value, Y = _measurementState.Point1Y!.Value }, new Point2D { X = imageX, Y = imageY })) return;
             if (!_measurementState.TrySetNextPoint(imageX, imageY)) return;
             if (_measurementState.PointCount == 1)
@@ -398,6 +399,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 ActiveMeasurementDraft = _activeMeasurementType switch
                 {
                     MeasurementType.Angle => ViewportMeasurementViewModel.CreateNewAngle(point),
+                    MeasurementType.Ellipse => ViewportMeasurementViewModel.CreateNewEllipseDraft(point),
                     MeasurementType.Rectangle => ViewportMeasurementViewModel.CreateNewRectangleDraft(point),
                     _ => ViewportMeasurementViewModel.CreateNewLength(point)
                 };
@@ -629,7 +631,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public void SetActiveMeasurementType(MeasurementType measurementType)
         {
-            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Rectangle)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not supported.");
+            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Ellipse or MeasurementType.Rectangle)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not supported.");
             CancelRectangleEdit();
             if (_activeMeasurementType == measurementType) return;
             _activeMeasurementType = measurementType;

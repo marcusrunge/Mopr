@@ -11,7 +11,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Serialization
             MeasurementType.Angle => JsonSerializer.Deserialize<AngleMeasurementData>(json),
             MeasurementType.Annotation => JsonSerializer.Deserialize<AnnotationMeasurementData>(json),
             MeasurementType.Area => JsonSerializer.Deserialize<AreaMeasurementData>(json),
-            MeasurementType.Ellipse => JsonSerializer.Deserialize<EllipseMeasurementData>(json),
+            MeasurementType.Ellipse => DeserializeEllipse(json),
             MeasurementType.Freehand => JsonSerializer.Deserialize<FreehandMeasurementData>(json),
             MeasurementType.Length => JsonSerializer.Deserialize<LengthMeasurementData>(json),
             MeasurementType.Point => JsonSerializer.Deserialize<PointMeasurementData>(json),
@@ -23,8 +23,6 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Serialization
             MeasurementType.Unknown => null,
             _ => throw new NotSupportedException($"Unsupported measurement type '{measurementType}'.")
         };
-
-        private static RectangleMeasurementData? DeserializeRectangle(string json) => JsonSerializer.Deserialize<RectangleMeasurementData>(json)?.CreateValidatedCopy();
 
         internal static MeasurementType GetMeasurementType(MeasurementData measurementData) => measurementData switch
         {
@@ -46,8 +44,18 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Serialization
         internal static string Serialize(MeasurementData measurementData)
         {
             ArgumentNullException.ThrowIfNull(measurementData);
-            MeasurementData serializableData = measurementData is RectangleMeasurementData rectangle ? rectangle.CreateValidatedCopy() : measurementData;
+
+            MeasurementData serializableData = measurementData switch
+            {
+                EllipseMeasurementData ellipse => ellipse.CreateValidatedCopy(),
+                RectangleMeasurementData rectangle => rectangle.CreateValidatedCopy(),
+                _ => measurementData
+            };
+
             return JsonSerializer.Serialize(serializableData, serializableData.GetType());
         }
+
+        private static EllipseMeasurementData? DeserializeEllipse(string json) => JsonSerializer.Deserialize<EllipseMeasurementData>(json)?.CreateValidatedCopy();
+        private static RectangleMeasurementData? DeserializeRectangle(string json) => JsonSerializer.Deserialize<RectangleMeasurementData>(json)?.CreateValidatedCopy();
     }
 }

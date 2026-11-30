@@ -67,6 +67,67 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             Assert.Empty(draft.PreviewLabelText);
         }
 
+        [Theory]
+        [InlineData(10, 20, 30, 50, 20, 35, 20, 30)]
+        [InlineData(30, 50, 10, 20, 20, 35, 20, 30)]
+        public void Ellipse_Should_Create_Draft_Preview_And_Complete_Exactly_Once_In_Either_Drag_Direction(double startX, double startY, double endX, double endY, double centerX, double centerY, double width, double height)
+        {
+            var context = new TestContext();
+            context.Tile.SetActiveMeasurementType(MeasurementType.Ellipse);
+
+            context.Tile.BeginOrCompleteMeasurement(startX, startY);
+            ViewportMeasurementViewModel draft = Assert.IsType<ViewportMeasurementViewModel>(context.Tile.ActiveMeasurementDraft);
+            context.Tile.UpdateMeasurementDraft(endX, endY);
+
+            Assert.False(draft.IsComplete);
+            Assert.True(draft.IsDraft);
+            Assert.Null(draft.EllipseData);
+            Assert.Equal(endX, draft.PreviewPointImageX);
+            Assert.Equal(endY, draft.PreviewPointImageY);
+            Assert.Empty(context.Measurements);
+            context.Store.Verify(store => store.Create(It.IsAny<ImagingMeasurementInstanceKey>(), It.IsAny<ViewportMeasurementViewModel>()), Times.Never);
+
+            context.Tile.BeginOrCompleteMeasurement(endX, endY);
+
+            EllipseMeasurementData ellipse = Assert.IsType<EllipseMeasurementData>(draft.EllipseData);
+            Assert.True(draft.IsComplete);
+            Assert.False(draft.IsDraft);
+            Assert.Equal(centerX, ellipse.Center.X);
+            Assert.Equal(centerY, ellipse.Center.Y);
+            Assert.Equal(width, ellipse.Width);
+            Assert.Equal(height, ellipse.Height);
+            Assert.Equal(0, ellipse.RotationDegrees);
+            Assert.Single(context.Measurements);
+            Assert.Null(context.Tile.ActiveMeasurementDraft);
+            context.Store.Verify(store => store.Create(It.IsAny<ImagingMeasurementInstanceKey>(), draft), Times.Once);
+        }
+
+        [Theory]
+        [InlineData(0, 5)]
+        [InlineData(5, 0)]
+        public void Ellipse_With_Zero_Width_Or_Height_Should_Keep_Draft_Without_Created_Change(double deltaX, double deltaY)
+        {
+            var context = new TestContext();
+            context.Tile.SetActiveMeasurementType(MeasurementType.Ellipse);
+            context.Tile.BeginOrCompleteMeasurement(10, 20);
+            ViewportMeasurementViewModel draft = Assert.IsType<ViewportMeasurementViewModel>(context.Tile.ActiveMeasurementDraft);
+            context.Tile.UpdateMeasurementDraft(10 + deltaX, 20 + deltaY);
+
+            context.Tile.BeginOrCompleteMeasurement(10 + deltaX, 20 + deltaY);
+
+            Assert.Same(draft, context.Tile.ActiveMeasurementDraft);
+            Assert.False(draft.IsComplete);
+            Assert.Null(draft.EllipseData);
+            Assert.Empty(context.Measurements);
+            context.Store.Verify(store => store.Create(It.IsAny<ImagingMeasurementInstanceKey>(), It.IsAny<ViewportMeasurementViewModel>()), Times.Never);
+
+            context.Tile.BeginOrCompleteMeasurement(11, 21);
+
+            Assert.True(draft.IsComplete);
+            Assert.Single(context.Measurements);
+            context.Store.Verify(store => store.Create(It.IsAny<ImagingMeasurementInstanceKey>(), It.IsAny<ViewportMeasurementViewModel>()), Times.Once);
+        }
+
         [Fact]
         public void Rectangle_Should_Create_Draft_Preview_And_Complete_Exactly_Once_In_Either_Drag_Direction()
         {

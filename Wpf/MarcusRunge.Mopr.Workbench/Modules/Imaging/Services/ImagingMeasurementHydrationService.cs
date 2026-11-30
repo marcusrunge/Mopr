@@ -65,6 +65,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
         {
             (MeasurementType.Length, LengthMeasurementData) => true,
             (MeasurementType.Angle, AngleMeasurementData) => true,
+            (MeasurementType.Ellipse, EllipseMeasurementData) => true,
             (MeasurementType.Rectangle, RectangleMeasurementData) => true,
             _ => false
         };
