@@ -666,33 +666,115 @@
   <data name="ViewportTile_AddToSynchronizationGroup" xml:space="preserve">
     <value>Zu Synchronisierungsgruppe hinzufügen</value>
   </data>
-  <data name="Measurement_RectangleDefaultTitle" xml:space="preserve"><value>Rechteck-ROI</value></data>
-  <data name="Measurement_RectangleWidth" xml:space="preserve"><value>Breite</value></data>
-  <data name="Measurement_RectangleHeight" xml:space="preserve"><value>Höhe</value></data>
-  <data name="Measurement_RectangleOrientation" xml:space="preserve"><value>Ausrichtung</value></data>
-  <data name="Measurement_RectanglePixelCount" xml:space="preserve"><value>Pixelanzahl</value></data>
-  <data name="Measurement_RectangleMinimum" xml:space="preserve"><value>Minimum</value></data>
-  <data name="Measurement_RectangleMaximum" xml:space="preserve"><value>Maximum</value></data>
-  <data name="Measurement_RectangleAverage" xml:space="preserve"><value>Mittelwert</value></data>
-  <data name="Measurement_RectangleStatisticsUnavailable" xml:space="preserve"><value>Keine Statistik verfügbar</value></data>
-  <data name="Measurement_RectangleDimensionsMmFormat" xml:space="preserve"><value>{0:0.#} × {1:0.#} mm · {2:0.0}°</value></data>
-  <data name="Measurement_RectangleDimensionsPxFormat" xml:space="preserve"><value>{0:0.#} × {1:0.#} px · {2:0.0}°</value></data>
-  <data name="Measurement_RectangleDimensionMmFormat" xml:space="preserve"><value>{0:0.#} mm</value></data>
-  <data name="Measurement_RectangleDimensionPxFormat" xml:space="preserve"><value>{0:0.#} px</value></data>
-  <data name="Measurement_RectangleOrientationFormat" xml:space="preserve"><value>Ausrichtung: {0:0.0}°</value></data>
-  <data name="Measurement_RectangleStatisticValueFormat" xml:space="preserve"><value>{0:0.0} {1}</value></data>
-  <data name="Measurement_RectangleAverageSummaryFormat" xml:space="preserve"><value>Mittelwert: {0}</value></data>
-  <data name="Measurement_RectangleStatisticsDetailsFormat" xml:space="preserve"><value>{0} · Min {1} · Max {2} · Mittelwert {3}</value></data>
-  <data name="Measurement_RectangleOverlayAverageFormat" xml:space="preserve"><value>Ø {0}</value></data>
-  <data name="Measurement_RectangleOverlaySelectedFormat" xml:space="preserve"><value>{0:0.#} × {1:0.#} {2} · {3:0.#}° / Ø {4} · n={5}</value></data>
-  <data name="Measurement_RectangleOverlaySelectedUnavailableFormat" xml:space="preserve"><value>{0:0.#} × {1:0.#} {2} · {3:0.#}° / {4} · n=0</value></data>
-  <data name="Measurement_RectangleOverlayEditingFormat" xml:space="preserve"><value>X {0:0.#} · Y {1:0.#} px</value></data>
-  <data name="Measurement_RectangleOverlayEditingMoveFormat" xml:space="preserve"><value>X {0:0.#} · Y {1:0.#} px</value></data>
-  <data name="Measurement_RectangleOverlayEditingResizeFormat" xml:space="preserve"><value>{0:0.#} × {1:0.#} {2}</value></data>
-  <data name="Measurement_RectangleOverlayEditingRotateFormat" xml:space="preserve"><value>Ausrichtung {0:0.#}°</value></data>
-  <data name="Measurement_RectangleImagePositionX" xml:space="preserve"><value>Bildposition X</value></data>
-  <data name="Measurement_RectangleImagePositionY" xml:space="preserve"><value>Bildposition Y</value></data>
-  <data name="Measurement_FrameIndex" xml:space="preserve"><value>Frame-Index</value></data>
-  <data name="Measurement_RectangleImagePositionFormat" xml:space="preserve"><value>{0:0.##} px</value></data>
-  <data name="Measurement_UnitHu" xml:space="preserve"><value>HU</value></data>
+  <data name="Measurement_RectangleDefaultTitle" xml:space="preserve">
+    <value>Rechteck-ROI</value>
+  </data>
+  <data name="Measurement_RectangleWidth" xml:space="preserve">
+    <value>Breite</value>
+  </data>
+  <data name="Measurement_RectangleHeight" xml:space="preserve">
+    <value>Höhe</value>
+  </data>
+  <data name="Measurement_RectangleOrientation" xml:space="preserve">
+    <value>Ausrichtung</value>
+  </data>
+  <data name="Measurement_RectanglePixelCount" xml:space="preserve">
+    <value>Pixelanzahl</value>
+  </data>
+  <data name="Measurement_RectangleMinimum" xml:space="preserve">
+    <value>Minimum</value>
+  </data>
+  <data name="Measurement_RectangleMaximum" xml:space="preserve">
+    <value>Maximum</value>
+  </data>
+  <data name="Measurement_RectangleAverage" xml:space="preserve">
+    <value>Mittelwert</value>
+  </data>
+  <data name="Measurement_RectangleStatisticsUnavailable" xml:space="preserve">
+    <value>Keine Statistik verfügbar</value>
+  </data>
+  <data name="Measurement_RectangleDimensionsMmFormat" xml:space="preserve">
+    <value>{0:0.#} × {1:0.#} mm · {2:0.0}°</value>
+  </data>
+  <data name="Measurement_RectangleDimensionsPxFormat" xml:space="preserve">
+    <value>{0:0.#} × {1:0.#} px · {2:0.0}°</value>
+  </data>
+  <data name="Measurement_RectangleDimensionMmFormat" xml:space="preserve">
+    <value>{0:0.#} mm</value>
+  </data>
+  <data name="Measurement_RectangleDimensionPxFormat" xml:space="preserve">
+    <value>{0:0.#} px</value>
+  </data>
+  <data name="Measurement_RectangleOrientationFormat" xml:space="preserve">
+    <value>Ausrichtung: {0:0.0}°</value>
+  </data>
+  <data name="Measurement_RectangleStatisticValueFormat" xml:space="preserve">
+    <value>{0:0.0} {1}</value>
+  </data>
+  <data name="Measurement_RectangleAverageSummaryFormat" xml:space="preserve">
+    <value>Mittelwert: {0}</value>
+  </data>
+  <data name="Measurement_RectangleStatisticsDetailsFormat" xml:space="preserve">
+    <value>{0} · Min {1} · Max {2} · Mittelwert {3}</value>
+  </data>
+  <data name="Measurement_RectangleOverlayAverageFormat" xml:space="preserve">
+    <value>Ø {0}</value>
+  </data>
+  <data name="Measurement_RectangleOverlaySelectedFormat" xml:space="preserve">
+    <value>{0:0.#} × {1:0.#} {2} · {3:0.#}° / Ø {4} · n={5}</value>
+  </data>
+  <data name="Measurement_RectangleOverlaySelectedUnavailableFormat" xml:space="preserve">
+    <value>{0:0.#} × {1:0.#} {2} · {3:0.#}° / {4} · n=0</value>
+  </data>
+  <data name="Measurement_RectangleOverlayEditingFormat" xml:space="preserve">
+    <value>X {0:0.#} · Y {1:0.#} px</value>
+  </data>
+  <data name="Measurement_RectangleOverlayEditingMoveFormat" xml:space="preserve">
+    <value>X {0:0.#} · Y {1:0.#} px</value>
+  </data>
+  <data name="Measurement_RectangleOverlayEditingResizeFormat" xml:space="preserve">
+    <value>{0:0.#} × {1:0.#} {2}</value>
+  </data>
+  <data name="Measurement_RectangleOverlayEditingRotateFormat" xml:space="preserve">
+    <value>Ausrichtung {0:0.#}°</value>
+  </data>
+  <data name="Measurement_RectangleImagePositionX" xml:space="preserve">
+    <value>Bildposition X</value>
+  </data>
+  <data name="Measurement_RectangleImagePositionY" xml:space="preserve">
+    <value>Bildposition Y</value>
+  </data>
+  <data name="Measurement_FrameIndex" xml:space="preserve">
+    <value>Frame-Index</value>
+  </data>
+  <data name="Measurement_RectangleImagePositionFormat" xml:space="preserve">
+    <value>{0:0.##} px</value>
+  </data>
+  <data name="Measurement_UnitHu" xml:space="preserve">
+    <value>HU</value>
+  </data>
+  <data name="Measurement_EllipseAxisFormat" xml:space="preserve">
+    <value>{0:0.#} {1}</value>
+  </data>
+  <data name="Measurement_EllipseOrientationFormat" xml:space="preserve">
+    <value>Ausrichtung: {0:0.0}°</value>
+  </data>
+  <data name="Measurement_EllipseStatisticValueFormat" xml:space="preserve">
+    <value>{0:0.0} {1}</value>
+  </data>
+  <data name="Measurement_EllipseStatisticsUnavailable" xml:space="preserve">
+    <value>Nicht verfügbar</value>
+  </data>
+  <data name="Measurement_EllipseStatisticsDetailsFormat" xml:space="preserve">
+    <value>{0} Pixel · Min {1} · Max {2} · Mittelwert {3}</value>
+  </data>
+  <data name="Measurement_EllipseOverlayAverageFormat" xml:space="preserve">
+    <value>Ø {0}</value>
+  </data>
+  <data name="Measurement_EllipseOverlaySelectedFormat" xml:space="preserve">
+    <value>Große Achse {0:0.#} · Kleine Achse {1:0.#} {2} · {3:0.#}° / Ø {4} · n={5}</value>
+  </data>
+  <data name="Measurement_EllipseSummaryFormat" xml:space="preserve">
+    <value>Große Achse {0} · Kleine Achse {1} · {2} · {3}</value>
+  </data>
 </root>

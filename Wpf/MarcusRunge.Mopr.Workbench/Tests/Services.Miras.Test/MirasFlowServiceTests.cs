@@ -306,14 +306,19 @@ namespace MarcusRunge.Mopr.Workbench.Services.Miras.Test
         {
             using var context = new MirasFlowServiceTestContext();
             var completion = new TaskCompletionSource<MirasOperationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var operationStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var changedProperties = new HashSet<string?>();
             var observableFlow = Assert.IsType<INotifyPropertyChanged>(context.Flow, exactMatch: false);
 
             observableFlow.PropertyChanged += (_, eventArgs) => changedProperties.Add(eventArgs.PropertyName);
 
-            context.Operations.Setup(service => service.CheckRepositoryAsync(It.IsAny<CancellationToken>())).Returns(completion.Task);
+            context.Operations
+                .Setup(service => service.CheckRepositoryAsync(It.IsAny<CancellationToken>()))
+                .Callback(() => operationStarted.TrySetResult())
+                .Returns(completion.Task);
 
-            var run = context.Flow.StartAsync(TestContext.Current.CancellationToken);
+            Task<MirasOperationResult> run = context.Flow.StartAsync(TestContext.Current.CancellationToken);
+            await operationStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
 
             Assert.Contains(nameof(context.Flow.CurrentState), changedProperties);
             Assert.Contains(nameof(context.Flow.IsRunning), changedProperties);
@@ -323,12 +328,11 @@ namespace MarcusRunge.Mopr.Workbench.Services.Miras.Test
             Assert.Contains(nameof(context.Flow.HasUnexpectedError), changedProperties);
 
             changedProperties.Clear();
-
-            completion.SetResult(new MirasOperationResult
+            MirasOperationResult result = new()
             {
                 Status = MirasOperationStatus.Completed
-            });
-
+            };
+            completion.SetResult(result);
             await run;
 
             Assert.Contains(nameof(context.Flow.CurrentState), changedProperties);
@@ -337,8 +341,6 @@ namespace MarcusRunge.Mopr.Workbench.Services.Miras.Test
             Assert.Contains(nameof(context.Flow.CanCancel), changedProperties);
             Assert.Contains(nameof(context.Flow.LastResult), changedProperties);
             Assert.Contains(nameof(context.Flow.HasUnexpectedError), changedProperties);
-
-            context.Operations.Verify(service => service.CheckRepositoryAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
     }
 }

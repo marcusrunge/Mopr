@@ -610,6 +610,78 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         }
         
         /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die {0:0.#} {1} ähnelt.
+        /// </summary>
+        public static string Measurement_EllipseAxisFormat {
+            get {
+                return ResourceManager.GetString("Measurement_EllipseAxisFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Orientation: {0:0.0}° ähnelt.
+        /// </summary>
+        public static string Measurement_EllipseOrientationFormat {
+            get {
+                return ResourceManager.GetString("Measurement_EllipseOrientationFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Ø {0} ähnelt.
+        /// </summary>
+        public static string Measurement_EllipseOverlayAverageFormat {
+            get {
+                return ResourceManager.GetString("Measurement_EllipseOverlayAverageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Major {0:0.#} · Minor {1:0.#} {2} · {3:0.#}° / Ø {4} · n={5} ähnelt.
+        /// </summary>
+        public static string Measurement_EllipseOverlaySelectedFormat {
+            get {
+                return ResourceManager.GetString("Measurement_EllipseOverlaySelectedFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die {0} pixels · Min {1} · Max {2} · Average {3} ähnelt.
+        /// </summary>
+        public static string Measurement_EllipseStatisticsDetailsFormat {
+            get {
+                return ResourceManager.GetString("Measurement_EllipseStatisticsDetailsFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Not available ähnelt.
+        /// </summary>
+        public static string Measurement_EllipseStatisticsUnavailable {
+            get {
+                return ResourceManager.GetString("Measurement_EllipseStatisticsUnavailable", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die {0:0.0} {1} ähnelt.
+        /// </summary>
+        public static string Measurement_EllipseStatisticValueFormat {
+            get {
+                return ResourceManager.GetString("Measurement_EllipseStatisticValueFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Major axis {0} · Minor axis {1} · {2} · {3} ähnelt.
+        /// </summary>
+        public static string Measurement_EllipseSummaryFormat {
+            get {
+                return ResourceManager.GetString("Measurement_EllipseSummaryFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Frame index ähnelt.
         /// </summary>
         public static string Measurement_FrameIndex {
@@ -790,12 +862,47 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         }
         
         /// <summary>
-        ///   Sucht eine lokalisierte Zeichenfolge, die {0:0.#} × {1:0.#} {2} · {3:0.#}°
-        ///X {4:0.#} · Y {5:0.#} px ähnelt.
+        ///   Sucht eine lokalisierte Zeichenfolge, die Ø {0} ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleOverlayAverageFormat {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleOverlayAverageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die X {0:0.#} · Y {1:0.#} px ähnelt.
         /// </summary>
         public static string Measurement_RectangleOverlayEditingFormat {
             get {
                 return ResourceManager.GetString("Measurement_RectangleOverlayEditingFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die X {0:0.#} · Y {1:0.#} px ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleOverlayEditingMoveFormat {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleOverlayEditingMoveFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die {0:0.#} × {1:0.#} {2} ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleOverlayEditingResizeFormat {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleOverlayEditingResizeFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Orientation {0:0.#}° ähnelt.
+        /// </summary>
+        public static string Measurement_RectangleOverlayEditingRotateFormat {
+            get {
+                return ResourceManager.GetString("Measurement_RectangleOverlayEditingRotateFormat", resourceCulture);
             }
         }
         

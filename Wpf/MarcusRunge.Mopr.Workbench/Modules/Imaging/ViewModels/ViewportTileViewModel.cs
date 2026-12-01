@@ -121,6 +121,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 foreach (var measurement in Measurements)
                 {
                     measurement.SetDicomFrameContext(value);
+                    measurement.RefreshEllipseStatistics(value);
                     measurement.RefreshRectangleStatistics(value);
                 }
                 ActiveMeasurementDraft?.SetDicomFrameContext(value);
@@ -424,6 +425,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             draft.Complete(imageX, imageY);
             ImagingMeasurementInstanceKey instanceKey = _measurementInstanceKey ?? throw new InvalidOperationException("The displayed DICOM instance is not resolved for measurement creation.");
             _measurementSessionStore.Create(instanceKey, draft);
+            draft.RefreshEllipseStatistics(CurrentDicomFrame);
             draft.RefreshRectangleStatistics(CurrentDicomFrame);
             _measurementState.Clear();
             ActiveMeasurementDraft = null;
@@ -595,13 +597,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             if (measurement is null) return;
             bool changed = measurement.CompleteRectangleEdit();
             ClearRectangleEditState();
-            if (changed) measurement.RefreshRectangleStatistics(CurrentDicomFrame);
+            if (changed) { measurement.RefreshEllipseStatistics(CurrentDicomFrame); measurement.RefreshRectangleStatistics(CurrentDicomFrame); }
         }
 
         internal void CancelRectangleEdit()
         {
             if (_rectangleEditMeasurement is not { } measurement) return;
             measurement.CancelRectangleEdit();
+            measurement.RefreshEllipseStatistics(CurrentDicomFrame);
             measurement.RefreshRectangleStatistics(CurrentDicomFrame);
             ClearRectangleEditState();
         }
@@ -752,6 +755,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             foreach (var measurement in Measurements)
             {
                 measurement.SetDicomFrameContext(CurrentDicomFrame);
+                measurement.RefreshEllipseStatistics(CurrentDicomFrame);
                 measurement.RefreshRectangleStatistics(CurrentDicomFrame);
             }
         }
