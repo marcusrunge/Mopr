@@ -133,10 +133,10 @@
     <value>Fläche</value>
   </data>
   <data name="MeasurementType_Ellipse" xml:space="preserve">
-    <value>Ellipse</value>
+    <value>Ellipse-ROI</value>
   </data>
   <data name="MeasurementType_Freehand" xml:space="preserve">
-    <value>Freihand</value>
+    <value>Freihand-ROI</value>
   </data>
   <data name="MeasurementType_Length" xml:space="preserve">
     <value>Länge</value>
@@ -145,7 +145,7 @@
     <value>Punkt</value>
   </data>
   <data name="MeasurementType_Polygon" xml:space="preserve">
-    <value>Polygon</value>
+    <value>Polygon-ROI</value>
   </data>
   <data name="MeasurementType_Rectangle" xml:space="preserve">
     <value>Rechteck-ROI</value>

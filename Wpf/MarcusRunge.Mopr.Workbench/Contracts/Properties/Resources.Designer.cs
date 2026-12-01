@@ -61,6 +61,24 @@ namespace MarcusRunge.Mopr.Workbench.Contracts.Properties {
         }
         
         /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Inner angle ähnelt.
+        /// </summary>
+        public static string AngleMeasurementMode_Inner {
+            get {
+                return ResourceManager.GetString("AngleMeasurementMode_Inner", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Reflex angle ähnelt.
+        /// </summary>
+        public static string AngleMeasurementMode_Reflex {
+            get {
+                return ResourceManager.GetString("AngleMeasurementMode_Reflex", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Completed ähnelt.
         /// </summary>
         public static string DatabaseConfigurationUpdateStatus_Completed {
@@ -169,7 +187,7 @@ namespace MarcusRunge.Mopr.Workbench.Contracts.Properties {
         }
         
         /// <summary>
-        ///   Sucht eine lokalisierte Zeichenfolge, die Ellipse ähnelt.
+        ///   Sucht eine lokalisierte Zeichenfolge, die Ellipse ROI ähnelt.
         /// </summary>
         public static string MeasurementType_Ellipse {
             get {
@@ -178,7 +196,7 @@ namespace MarcusRunge.Mopr.Workbench.Contracts.Properties {
         }
         
         /// <summary>
-        ///   Sucht eine lokalisierte Zeichenfolge, die Freehand ähnelt.
+        ///   Sucht eine lokalisierte Zeichenfolge, die Freehand ROI ähnelt.
         /// </summary>
         public static string MeasurementType_Freehand {
             get {
@@ -205,7 +223,7 @@ namespace MarcusRunge.Mopr.Workbench.Contracts.Properties {
         }
         
         /// <summary>
-        ///   Sucht eine lokalisierte Zeichenfolge, die Polygon ähnelt.
+        ///   Sucht eine lokalisierte Zeichenfolge, die Polygon ROI ähnelt.
         /// </summary>
         public static string MeasurementType_Polygon {
             get {
@@ -214,7 +232,7 @@ namespace MarcusRunge.Mopr.Workbench.Contracts.Properties {
         }
         
         /// <summary>
-        ///   Sucht eine lokalisierte Zeichenfolge, die Rectangle ähnelt.
+        ///   Sucht eine lokalisierte Zeichenfolge, die Rectangle ROI ähnelt.
         /// </summary>
         public static string MeasurementType_Rectangle {
             get {
