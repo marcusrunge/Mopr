@@ -7,18 +7,20 @@ using Microsoft.Xaml.Behaviors;
 using System;
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
 {
     public sealed class ViewportInteractionBehavior : Behavior<ViewportTile>
     {
+        private const double EllipseSelectionTolerance = 7.0;
         private const double RectangleSelectionTolerance = 7.0;
         private FrameworkElement? _interactionHost;
-        private Cursor? _rectangleDragCursor;
-        private bool _isRectangleDragging, _isPanDragging;
+        private bool _isEllipseDragging, _isRectangleDragging, _isPanDragging, _suppressNextContextMenuOpening;
         private bool _isWindowLevelDragging;
         private Point _panDragLastPosition;
+        private Cursor? _ellipseDragCursor, _rectangleDragCursor;
         private Point _windowLevelDragStartPosition;
 
         protected override void OnAttached()
@@ -76,7 +78,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
             }
 
             _interactionHost.PreviewKeyDown += OnPreviewKeyDown;
+            _interactionHost.ContextMenuOpening += OnContextMenuOpening;
             _interactionHost.PreviewMouseLeftButtonDown += OnPreviewMouseLeftButtonDown;
+            _interactionHost.PreviewMouseRightButtonDown += OnPreviewMouseRightButtonDown;
             _interactionHost.LostMouseCapture += OnLostMouseCapture;
             _interactionHost.PreviewMouseWheel += OnPreviewMouseWheel;
             _interactionHost.PreviewMouseMove += OnPreviewMouseMove;
@@ -88,6 +92,23 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
             UpdateInteractionCursor();
         }
 
+        private void CompletePanDrag()
+        {
+            if (!_isPanDragging) return;
+            _isPanDragging = false;
+            if (_interactionHost?.IsMouseCaptured == true) _interactionHost.ReleaseMouseCapture();
+        }
+
+        private void CompleteEllipseDrag(bool cancel)
+        {
+            if (!_isEllipseDragging) return;
+            _isEllipseDragging = false;
+            _ellipseDragCursor = null;
+            if (cancel) AssociatedObject.Tile?.CancelEllipseEdit(); else AssociatedObject.Tile?.CompleteEllipseEdit();
+            if (_interactionHost?.IsMouseCaptured == true) _interactionHost.ReleaseMouseCapture();
+            UpdateInteractionCursor();
+        }
+
         private void CompleteRectangleDrag(bool cancel)
         {
             if (!_isRectangleDragging) return;
@@ -96,18 +117,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
             if (cancel) AssociatedObject.Tile?.CancelRectangleEdit(); else AssociatedObject.Tile?.CompleteRectangleEdit();
             if (_interactionHost?.IsMouseCaptured == true) _interactionHost.ReleaseMouseCapture();
             UpdateInteractionCursor();
-        }
-
-        private void OnLostMouseCapture(object sender, MouseEventArgs e)
-        {
-            if (_isRectangleDragging) CompleteRectangleDrag(cancel: true);
-        }
-
-        private void CompletePanDrag()
-        {
-            if (!_isPanDragging) return;
-            _isPanDragging = false;
-            if (_interactionHost?.IsMouseCaptured == true) _interactionHost.ReleaseMouseCapture();
         }
 
         private void CompleteWindowLevelDrag()
@@ -122,8 +131,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
 
         private void DetachInteractionHost()
         {
+            CompleteEllipseDrag(cancel: true);
             CompleteRectangleDrag(cancel: true);
             CompletePanDrag();
+            _suppressNextContextMenuOpening = false;
 
             if (_interactionHost == null)
             {
@@ -131,7 +142,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
             }
 
             _interactionHost.PreviewKeyDown -= OnPreviewKeyDown;
+            _interactionHost.ContextMenuOpening -= OnContextMenuOpening;
             _interactionHost.PreviewMouseLeftButtonDown -= OnPreviewMouseLeftButtonDown;
+            _interactionHost.PreviewMouseRightButtonDown -= OnPreviewMouseRightButtonDown;
             _interactionHost.LostMouseCapture -= OnLostMouseCapture;
             _interactionHost.PreviewMouseWheel -= OnPreviewMouseWheel;
             _interactionHost.PreviewMouseMove -= OnPreviewMouseMove;
@@ -160,6 +173,18 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
 
         private void OnAssociatedObjectUnloaded(object sender, RoutedEventArgs e) => DetachInteractionHost();
 
+        private void OnContextMenuOpening(object sender, ContextMenuEventArgs e)
+        {
+            if (!_suppressNextContextMenuOpening) return;
+            _suppressNextContextMenuOpening = false;
+            e.Handled = true;
+        }
+
+        private void OnLostMouseCapture(object sender, MouseEventArgs e)
+        {
+            if (_isRectangleDragging) CompleteRectangleDrag(cancel: true);
+        }
+
         private void OnMouseEnter(object sender, MouseEventArgs e) => UpdateInteractionCursor();
 
         private void OnMouseLeave(object sender, MouseEventArgs e)
@@ -175,17 +200,23 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
 
         private void OnPreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Escape && _isRectangleDragging)
+            ViewportTileViewModel? tile = AssociatedObject.Tile;
+            if (e.Key == Key.Escape)
             {
-                CompleteRectangleDrag(cancel: true);
+                if (_isEllipseDragging) CompleteEllipseDrag(cancel: true);
+                else if (_isRectangleDragging) CompleteRectangleDrag(cancel: true);
+                else if (tile?.CancelMeasurementDraft() == true) { }
+                else if (tile?.SelectedMeasurement is not null) tile.SelectMeasurement(null);
+                else return;
                 e.Handled = true;
                 return;
             }
-            if (!AssociatedObject.IsInteractive || !AssociatedObject.IsActive || !ViewportSliceNavigation.TryNavigate(AssociatedObject.Tile, e.Key))
+            if (e.Key == Key.Delete && tile?.DeleteSelectedMeasurement() == true)
             {
+                e.Handled = true;
                 return;
             }
-
+            if (!AssociatedObject.IsInteractive || !AssociatedObject.IsActive || !ViewportSliceNavigation.TryNavigate(tile, e.Key)) return;
             e.Handled = true;
         }
 
@@ -213,6 +244,16 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
                 _panDragLastPosition = e.GetPosition(host);
                 _isPanDragging = true;
                 host.CaptureMouse();
+                e.Handled = true;
+                return;
+            }
+
+            if (!viewportTile.IsWindowLevelActive && viewportTile.Tile?.CurrentDicomFrame is { } ellipseFrame && GetInteractionHost() is { } ellipseEditHost && viewportTile.Tile.SelectedMeasurement?.MeasurementType == MeasurementType.Ellipse && ViewportImageGeometryCalculator.TryCreate(ellipseFrame, ellipseEditHost, viewportTile.Tile.ZoomFactor, viewportTile.Tile.PanOffsetX, viewportTile.Tile.PanOffsetY, viewportTile.Tile.Rotation, viewportTile.Tile.IsFlippedHorizontally, viewportTile.Tile.IsFlippedVertically, out var ellipseEditGeometry) && viewportTile.Tile.TryGetEllipseInteractionTarget(e.GetPosition(ellipseEditHost), ellipseEditGeometry, EllipseSelectionTolerance, out var ellipseEditMode, out var ellipseResizeHandle) && viewportTile.Tile.BeginEllipseEdit(ellipseEditMode, ellipseResizeHandle, e.GetPosition(ellipseEditHost), ellipseEditGeometry))
+            {
+                _ellipseDragCursor = EllipseInteractionCursorResolver.Resolve(ellipseEditMode, ellipseResizeHandle);
+                _isEllipseDragging = true;
+                ellipseEditHost.Cursor = _ellipseDragCursor;
+                if (!ellipseEditHost.CaptureMouse()) CompleteEllipseDrag(cancel: true);
                 e.Handled = true;
                 return;
             }
@@ -264,12 +305,22 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
 
             var tile = viewportTile.Tile;
             var selectionHost = GetInteractionHost();
-            if (tile?.CurrentDicomFrame != null && selectionHost != null && ViewportImageGeometryCalculator.TryCreate(tile.CurrentDicomFrame, selectionHost, tile.ZoomFactor, tile.PanOffsetX, tile.PanOffsetY, tile.Rotation, tile.IsFlippedHorizontally, tile.IsFlippedVertically, out var geometry)) tile.SelectRectangleAt(e.GetPosition(selectionHost), geometry, RectangleSelectionTolerance);
+            if (tile?.CurrentDicomFrame != null && selectionHost != null && ViewportImageGeometryCalculator.TryCreate(tile.CurrentDicomFrame, selectionHost, tile.ZoomFactor, tile.PanOffsetX, tile.PanOffsetY, tile.Rotation, tile.IsFlippedHorizontally, tile.IsFlippedVertically, out var geometry))
+            {
+                Point selectionPoint = e.GetPosition(selectionHost);
+                if (tile.SelectEllipseAt(selectionPoint, geometry, EllipseSelectionTolerance) is null) tile.SelectRectangleAt(selectionPoint, geometry, RectangleSelectionTolerance);
+            }
             e.Handled = true;
         }
 
         private void OnPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
+            if (_isEllipseDragging)
+            {
+                CompleteEllipseDrag(cancel: false);
+                e.Handled = true;
+                return;
+            }
             if (_isRectangleDragging)
             {
                 CompleteRectangleDrag(cancel: false);
@@ -292,7 +343,17 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
         private void OnPreviewMouseMove(object sender, MouseEventArgs e)
         {
             ReportPixelHover(e);
-            if (!_isRectangleDragging && !_isPanDragging && !_isWindowLevelDragging) UpdateInteractionCursor(e.GetPosition(GetInteractionHost() ?? AssociatedObject));
+            if (!_isEllipseDragging && !_isRectangleDragging && !_isPanDragging && !_isWindowLevelDragging) UpdateInteractionCursor(e.GetPosition(GetInteractionHost() ?? AssociatedObject));
+
+            if (_isEllipseDragging)
+            {
+                FrameworkElement? ellipseEditHost = GetInteractionHost();
+                ViewportTileViewModel? ellipseTile = AssociatedObject.Tile;
+                if (ellipseEditHost == null || ellipseTile?.CurrentDicomFrame == null || e.LeftButton != MouseButtonState.Pressed) { CompleteEllipseDrag(cancel: true); e.Handled = true; return; }
+                if (ViewportImageGeometryCalculator.TryCreate(ellipseTile.CurrentDicomFrame, ellipseEditHost, ellipseTile.ZoomFactor, ellipseTile.PanOffsetX, ellipseTile.PanOffsetY, ellipseTile.Rotation, ellipseTile.IsFlippedHorizontally, ellipseTile.IsFlippedVertically, out var ellipseEditGeometry)) ellipseTile.UpdateEllipseEdit(e.GetPosition(ellipseEditHost), ellipseEditGeometry);
+                e.Handled = true;
+                return;
+            }
 
             if (_isRectangleDragging)
             {
@@ -368,6 +429,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
             e.Handled = true;
         }
 
+        private void OnPreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (AssociatedObject.Tile?.CancelMeasurementDraft() != true) return;
+            _suppressNextContextMenuOpening = true;
+            e.Handled = true;
+        }
+
         private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
         {
             var viewportTile = AssociatedObject;
@@ -396,6 +464,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
 
         private void OnTilePropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
+            if (_isEllipseDragging && e.PropertyName is nameof(ViewportTileViewModel.CurrentSlice) or nameof(ViewportTileViewModel.CurrentDicomFrame) or nameof(ViewportTileViewModel.ActiveTool)) CompleteEllipseDrag(cancel: true);
             if (_isRectangleDragging && e.PropertyName is nameof(ViewportTileViewModel.CurrentSlice) or nameof(ViewportTileViewModel.CurrentDicomFrame) or nameof(ViewportTileViewModel.ActiveTool)) CompleteRectangleDrag(cancel: true);
 
             if (!_isRectangleDragging
@@ -504,11 +573,30 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
             return new ViewportPixelHoverInfo(AssociatedObject.ViewportId, pixelX, pixelY);
         }
 
+        private bool TryResolveRectangleCursor(Point hostPoint, out Cursor cursor)
+        {
+            cursor = Cursors.Arrow;
+            FrameworkElement? host = _interactionHost;
+            ViewportTileViewModel? tile = AssociatedObject.Tile;
+            DicomImageFrame? frame = tile?.CurrentDicomFrame;
+            if (host == null || tile == null || frame == null || AssociatedObject.IsWindowLevelActive) return false;
+            if (!ViewportImageGeometryCalculator.TryCreate(frame, host, tile.ZoomFactor, tile.PanOffsetX, tile.PanOffsetY, tile.Rotation, tile.IsFlippedHorizontally, tile.IsFlippedVertically, out ViewportImageGeometry geometry)) return false;
+            if (tile.TryGetEllipseInteractionTarget(hostPoint, geometry, EllipseSelectionTolerance, out EllipseInteractionMode ellipseMode, out EllipseResizeHandle ellipseResizeHandle))
+            {
+                cursor = EllipseInteractionCursorResolver.Resolve(ellipseMode, ellipseResizeHandle);
+                return true;
+            }
+            if (!tile.TryGetRectangleInteractionTarget(hostPoint, geometry, RectangleSelectionTolerance, out RectangleInteractionMode mode, out RectangleResizeHandle resizeHandle)) return false;
+            cursor = RectangleInteractionCursorResolver.Resolve(mode, resizeHandle);
+            return true;
+        }
+
         private void UpdateInteractionCursor() => UpdateInteractionCursor(_interactionHost == null ? default : Mouse.GetPosition(_interactionHost));
 
         private void UpdateInteractionCursor(Point hostPoint)
         {
             if (_interactionHost == null) return;
+            if (_isEllipseDragging && _ellipseDragCursor != null) { _interactionHost.Cursor = _ellipseDragCursor; return; }
             if (_isRectangleDragging && _rectangleDragCursor != null) { _interactionHost.Cursor = _rectangleDragCursor; return; }
             if (!_interactionHost.IsMouseOver) { _interactionHost.ClearValue(FrameworkElement.CursorProperty); return; }
             if (TryResolveRectangleCursor(hostPoint, out Cursor rectangleCursor)) { _interactionHost.Cursor = rectangleCursor; return; }
@@ -521,19 +609,5 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
 
             _interactionHost.ClearValue(FrameworkElement.CursorProperty);
         }
-
-        private bool TryResolveRectangleCursor(Point hostPoint, out Cursor cursor)
-        {
-            cursor = Cursors.Arrow;
-            FrameworkElement? host = _interactionHost;
-            ViewportTileViewModel? tile = AssociatedObject.Tile;
-            DicomImageFrame? frame = tile?.CurrentDicomFrame;
-            if (host == null || tile == null || frame == null || AssociatedObject.IsWindowLevelActive || tile.SelectedMeasurement?.MeasurementType != MeasurementType.Rectangle) return false;
-            if (!ViewportImageGeometryCalculator.TryCreate(frame, host, tile.ZoomFactor, tile.PanOffsetX, tile.PanOffsetY, tile.Rotation, tile.IsFlippedHorizontally, tile.IsFlippedVertically, out ViewportImageGeometry geometry)) return false;
-            if (!tile.TryGetRectangleInteractionTarget(hostPoint, geometry, RectangleSelectionTolerance, out RectangleInteractionMode mode, out RectangleResizeHandle resizeHandle)) return false;
-            cursor = RectangleInteractionCursorResolver.Resolve(mode, resizeHandle);
-            return true;
-        }
-
     }
 }

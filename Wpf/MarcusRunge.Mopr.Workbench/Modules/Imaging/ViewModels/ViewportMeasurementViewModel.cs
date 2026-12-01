@@ -18,13 +18,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private readonly double _point1ImageX, _point1ImageY;
         private AngleMeasurementMode _angleMode = AngleMeasurementMode.Inner;
         private string? _description, _title;
-        private int? _frameIndex;
-        private bool _isSelected;
-        private DateTime? _modifiedAtUtc;
         private EllipseMeasurementData? _ellipseData, _ellipseEditSnapshot;
         private EllipseInteractionMode _ellipseEditMode;
         private EllipseRoiStatistics _ellipseStatistics;
         private bool _ellipseStatisticsIsCt, _isEllipseEditing;
+        private int? _frameIndex;
+        private bool _isSelected;
+        private DateTime? _modifiedAtUtc;
         private RectangleMeasurementData? _rectangleData, _rectangleEditSnapshot;
         private RectangleInteractionMode _rectangleEditMode;
         private RectangleRoiStatistics _rectangleStatistics;
@@ -74,7 +74,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public DateTime CreatedAtUtc => _createdAtUtc;
 
         /// <summary>Gets or sets the measurement's description.</summary>
-        public string? Description { get => _description; set { if (SetProperty(ref _description, value)) Touch(); } }
+        public string? Description
+        { get => _description; set { if (SetProperty(ref _description, value)) Touch(); } }
 
         /// <summary>Gets the measurement's display title, which is either the user-defined title or a default title based on the measurement type and values.</summary>
         public string DisplayTitle => !string.IsNullOrWhiteSpace(Title) ? Title : MeasurementType switch { MeasurementType.Angle => Resources.Measurement_AngleDefaultTitle, MeasurementType.Rectangle => GetLocalizedResource("Measurement_RectangleDefaultTitle"), _ => DistanceMillimeters.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_DefaultTitleMillimeterFormat, DistanceMillimeters.Value) : DistancePixels.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_DefaultTitlePixelFormat, DistancePixels.Value) : Resources.Measurement_DefaultTitle };
@@ -85,6 +86,49 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         /// <summary>Gets the measurement's distance in pixels, if applicable.</summary>
         public double? DistancePixels => MeasurementType == MeasurementType.Length && IsComplete ? CalculateDistance(Point1ImageX, Point1ImageY, Point2ImageX!.Value, Point2ImageY!.Value, 1, 1) : null;
 
+        /// <summary>Gets the ellipse average pixel value, if available.</summary>
+        public double? EllipseAverage => _ellipseStatistics.HasValues ? _ellipseStatistics.Average : null;
+
+        public string EllipseAverageText => EllipseAverage.HasValue ? FormatEllipseStatistic(EllipseAverage.Value) : GetLocalizedResource("Measurement_EllipseStatisticsUnavailable");
+
+        /// <summary>Gets a validated snapshot of the ellipse's canonical image-coordinate geometry.</summary>
+        public EllipseMeasurementData? EllipseData => _ellipseData?.CreateValidatedCopy();
+
+        /// <summary>Gets the ellipse major-axis length in the reported unit.</summary>
+        public double EllipseMajorAxis => GetEllipseAxisMeasurements().MajorAxis;
+
+        public string EllipseMajorAxisText => string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseAxisFormat"), EllipseMajorAxis, GetEllipseAxisUnitText());
+
+        /// <summary>Gets the ellipse maximum pixel value, if available.</summary>
+        public double? EllipseMaximum => _ellipseStatistics.HasValues ? _ellipseStatistics.Maximum : null;
+
+        public string EllipseMaximumText => EllipseMaximum.HasValue ? FormatEllipseStatistic(EllipseMaximum.Value) : GetLocalizedResource("Measurement_EllipseStatisticsUnavailable");
+
+        /// <summary>Gets the ellipse minimum pixel value, if available.</summary>
+        public double? EllipseMinimum => _ellipseStatistics.HasValues ? _ellipseStatistics.Minimum : null;
+
+        public string EllipseMinimumText => EllipseMinimum.HasValue ? FormatEllipseStatistic(EllipseMinimum.Value) : GetLocalizedResource("Measurement_EllipseStatisticsUnavailable");
+
+        /// <summary>Gets the ellipse minor-axis length in the reported unit.</summary>
+        public double EllipseMinorAxis => GetEllipseAxisMeasurements().MinorAxis;
+
+        /// <summary>Gets the ellipse minor axis length in image coordinates.</summary>
+        public string EllipseMinorAxisText => string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseAxisFormat"), EllipseMinorAxis, GetEllipseAxisUnitText());
+
+        /// <summary>Gets the ellipse orientation in image coordinates.</summary>
+        public double? EllipseOrientationDegrees => MeasurementType == MeasurementType.Ellipse ? _ellipseData?.RotationDegrees : null;
+
+        public string EllipseOrientationText => _ellipseData is null ? string.Empty : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseOrientationFormat"), _ellipseData.RotationDegrees);
+
+        public string EllipseOverlayLabelText => _ellipseData is null ? string.Empty : IsSelected ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseOverlaySelectedFormat"), EllipseMajorAxis, EllipseMinorAxis, GetEllipseAxisUnitText(), EllipseOrientationDegrees ?? 0, EllipseAverageText, EllipsePixelCount) : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseOverlayAverageFormat"), EllipseAverageText);
+
+        /// <summary>Gets the ellipse pixel count.</summary>
+        public int EllipsePixelCount => _ellipseStatistics.PixelCount;
+
+        public string EllipseStatisticsDetailsText => HasEllipseStatistics ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseStatisticsDetailsFormat"), EllipsePixelCount, EllipseMinimumText, EllipseMaximumText, EllipseAverageText) : GetLocalizedResource("Measurement_EllipseStatisticsUnavailable");
+
+        public string EllipseSummaryText => _ellipseData is null ? string.Empty : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseSummaryFormat"), EllipseMajorAxisText, EllipseMinorAxisText, EllipseOrientationText, EllipseStatisticsDetailsText);
+
         /// <summary>Gets the measurement's end point's image X coordinate, if applicable.</summary>
         public double? EndImageX => MeasurementType == MeasurementType.Length ? Point2ImageX : null;
 
@@ -93,6 +137,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         /// <summary>Gets the DICOM frame index associated with this measurement, if any.</summary>
         public int? FrameIndex { get => _frameIndex; private set => SetProperty(ref _frameIndex, value); }
+
+        /// <summary>Gets whether ellipse pixel statistics are available.</summary>
+        public bool HasEllipseStatistics => _ellipseStatistics.HasValues;
 
         /// <summary>Gets a value indicating whether the measurement has valid pixel spacing in both X and Y directions.</summary>
         public bool HasPixelSpacing => PixelSpacingX is > 0 && PixelSpacingY is > 0 && double.IsFinite(PixelSpacingX.Value) && double.IsFinite(PixelSpacingY.Value);
@@ -105,48 +152,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         /// <summary>Gets a value indicating whether the rectangle has statistics available.</summary>
         public bool HasRectangleStatistics => _rectangleStatistics.HasValues;
-
-        /// <summary>Gets a validated snapshot of the ellipse's canonical image-coordinate geometry.</summary>
-        public EllipseMeasurementData? EllipseData => _ellipseData?.CreateValidatedCopy();
-
-        /// <summary>Gets the ellipse pixel count.</summary>
-        public int EllipsePixelCount => _ellipseStatistics.PixelCount;
-
-        /// <summary>Gets whether ellipse pixel statistics are available.</summary>
-        public bool HasEllipseStatistics => _ellipseStatistics.HasValues;
-
-        /// <summary>Gets the ellipse minimum pixel value, if available.</summary>
-        public double? EllipseMinimum => _ellipseStatistics.HasValues ? _ellipseStatistics.Minimum : null;
-
-        /// <summary>Gets the ellipse maximum pixel value, if available.</summary>
-        public double? EllipseMaximum => _ellipseStatistics.HasValues ? _ellipseStatistics.Maximum : null;
-
-        /// <summary>Gets the ellipse average pixel value, if available.</summary>
-        public double? EllipseAverage => _ellipseStatistics.HasValues ? _ellipseStatistics.Average : null;
-
-        /// <summary>Gets the ellipse major-axis length in the reported unit.</summary>
-        public double EllipseMajorAxis => _ellipseStatistics.MajorAxis;
-
-        /// <summary>Gets the ellipse minor-axis length in the reported unit.</summary>
-        public double EllipseMinorAxis => _ellipseStatistics.MinorAxis;
-
-        /// <summary>Gets the ellipse axis unit.</summary>
-        internal EllipseAxisUnit EllipseAxisUnit => _ellipseStatistics.AxisUnit;
-
-        /// <summary>Gets the ellipse orientation in image coordinates.</summary>
-        public double? EllipseOrientationDegrees => MeasurementType == MeasurementType.Ellipse ? _ellipseData?.RotationDegrees : null;
-
-        public string EllipseMinimumText => EllipseMinimum.HasValue ? FormatEllipseStatistic(EllipseMinimum.Value) : GetLocalizedResource("Measurement_EllipseStatisticsUnavailable");
-        public string EllipseMaximumText => EllipseMaximum.HasValue ? FormatEllipseStatistic(EllipseMaximum.Value) : GetLocalizedResource("Measurement_EllipseStatisticsUnavailable");
-        public string EllipseAverageText => EllipseAverage.HasValue ? FormatEllipseStatistic(EllipseAverage.Value) : GetLocalizedResource("Measurement_EllipseStatisticsUnavailable");
-        public string EllipseMajorAxisText => string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseAxisFormat"), EllipseMajorAxis, GetEllipseAxisUnitText());
-        public string EllipseMinorAxisText => string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseAxisFormat"), EllipseMinorAxis, GetEllipseAxisUnitText());
-        public string EllipseOrientationText => _ellipseData is null ? string.Empty : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseOrientationFormat"), _ellipseData.RotationDegrees);
-        public string EllipseStatisticsDetailsText => HasEllipseStatistics ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseStatisticsDetailsFormat"), EllipsePixelCount, EllipseMinimumText, EllipseMaximumText, EllipseAverageText) : GetLocalizedResource("Measurement_EllipseStatisticsUnavailable");
-        public string EllipseOverlayLabelText => _ellipseData is null ? string.Empty : IsSelected
-            ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseOverlaySelectedFormat"), EllipseMajorAxis, EllipseMinorAxis, GetEllipseAxisUnitText(), EllipseOrientationDegrees ?? 0, EllipseAverageText, EllipsePixelCount)
-            : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseOverlayAverageFormat"), EllipseAverageText);
-        public string EllipseSummaryText => _ellipseData is null ? string.Empty : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseSummaryFormat"), EllipseMajorAxisText, EllipseMinorAxisText, EllipseOrientationText, EllipseStatisticsDetailsText);
 
         /// <summary>Gets the measurement's unique identifier.</summary>
         public Guid Id => _entityId;
@@ -167,25 +172,32 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         /// <summary>Gets a value indicating whether the measurement is a draft (incomplete).</summary>
         public bool IsDraft => !IsComplete;
 
+        /// <summary>Gets a value indicating whether the rectangle is being edited.</summary>
+        public bool IsEllipseEditing => _isEllipseEditing;
+
         /// <summary>Gets a value indicating whether the measurement is an inner angle.</summary>
         public bool IsInnerAngle => MeasurementType == MeasurementType.Angle && AngleMode == AngleMeasurementMode.Inner;
 
-        /// <summary>Gets a value indicating whether the rectangle is being edited.</summary>
-        public bool IsEllipseEditing => _isEllipseEditing;
         public bool IsRectangleEditing => _isRectangleEditing;
-
-        /// <summary>Gets the active transient rectangle editing mode.</summary>
-        internal EllipseInteractionMode EllipseEditMode => _ellipseEditMode;
-        internal RectangleInteractionMode RectangleEditMode => _rectangleEditMode;
 
         /// <summary>Gets a value indicating whether the measurement is a reflex angle.</summary>
         public bool IsReflexAngle => MeasurementType == MeasurementType.Angle && AngleMode == AngleMeasurementMode.Reflex;
 
         /// <summary>Gets or sets a value indicating whether the measurement is selected.</summary>
-        public bool IsSelected { get => _isSelected; set { if (SetProperty(ref _isSelected, value)) RaisePropertyChanged(nameof(RectangleOverlayLabelText)); } }
+        public bool IsSelected
+        {
+            get => _isSelected;
+            set
+            {
+                if (!SetProperty(ref _isSelected, value)) return;
+
+                RaisePropertyChanged(nameof(EllipseOverlayLabelText));
+                RaisePropertyChanged(nameof(RectangleOverlayLabelText));
+            }
+        }
 
         /// <summary>Gets the measurement's label text, which displays the angle or distance based on the measurement type.</summary>
-        public string LabelText => MeasurementType == MeasurementType.Rectangle ? RectangleSummaryText : MeasurementType == MeasurementType.Angle ? AngleDegrees.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_LabelAngleFormat, AngleDegrees.Value) : string.Empty : DistanceMillimeters.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_LabelMillimeterFormat, DistanceMillimeters.Value) : DistancePixels.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_LabelPixelFormat, DistancePixels.Value) : string.Empty;
+        public string LabelText => MeasurementType == MeasurementType.Ellipse ? EllipseSummaryText : MeasurementType == MeasurementType.Rectangle ? RectangleSummaryText : MeasurementType == MeasurementType.Angle ? AngleDegrees.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_LabelAngleFormat, AngleDegrees.Value) : string.Empty : DistanceMillimeters.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_LabelMillimeterFormat, DistanceMillimeters.Value) : DistancePixels.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_LabelPixelFormat, DistancePixels.Value) : string.Empty;
 
         /// <summary>Gets the measurement type, which can be Length, Angle, or Rectangle.</summary>
         public MeasurementType MeasurementType { get; }
@@ -197,10 +209,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public DateTime? ModifiedAtUtc => ModifiedAt;
 
         /// <summary>Gets the pixel spacing in the X direction, if available.</summary>
-        public double? PixelSpacingX { get => _pixelSpacingX; private set { if (SetProperty(ref _pixelSpacingX, value)) { RaiseMeasurementAndPreviewPropertiesChanged(); RaiseRectangleDisplayPropertiesChanged(); } } }
+        public double? PixelSpacingX
+        { get => _pixelSpacingX; private set { if (SetProperty(ref _pixelSpacingX, value)) { RaiseMeasurementAndPreviewPropertiesChanged(); RaiseRectangleDisplayPropertiesChanged(); } } }
 
         /// <summary>Gets the pixel spacing in the Y direction, if available.</summary>
-        public double? PixelSpacingY { get => _pixelSpacingY; private set { if (SetProperty(ref _pixelSpacingY, value)) { RaiseMeasurementAndPreviewPropertiesChanged(); RaiseRectangleDisplayPropertiesChanged(); } } }
+        public double? PixelSpacingY
+        { get => _pixelSpacingY; private set { if (SetProperty(ref _pixelSpacingY, value)) { RaiseMeasurementAndPreviewPropertiesChanged(); RaiseRectangleDisplayPropertiesChanged(); } } }
 
         /// <summary>Gets the first point's image X coordinate.</summary>
         public double Point1ImageX => _point1ImageX;
@@ -209,10 +223,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public double Point1ImageY => _point1ImageY;
 
         /// <summary>Gets the second point's image X coordinate, if available.</summary>
-        public double? Point2ImageX { get => _point2ImageX; private set { if (SetProperty(ref _point2ImageX, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
+        public double? Point2ImageX
+        { get => _point2ImageX; private set { if (SetProperty(ref _point2ImageX, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
 
         /// <summary>Gets the second point's image Y coordinate, if available.</summary>
-        public double? Point2ImageY { get => _point2ImageY; private set { if (SetProperty(ref _point2ImageY, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
+        public double? Point2ImageY
+        { get => _point2ImageY; private set { if (SetProperty(ref _point2ImageY, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
 
         /// <summary>Gets the preview angle in degrees, based on the current angle mode.</summary>
         public double? PreviewAngleDegrees => AngleMode == AngleMeasurementMode.Reflex ? PreviewReflexAngleDegrees : PreviewInnerAngleDegrees;
@@ -236,10 +252,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public string PreviewLabelText => MeasurementType == MeasurementType.Angle ? PreviewAngleDegrees.HasValue ? string.Format(Resources.Measurement_LabelAngleFormat, PreviewAngleDegrees.Value) : string.Empty : PreviewDistanceMillimeters.HasValue ? string.Format(Resources.Measurement_LabelMillimeterFormat, PreviewDistanceMillimeters.Value) : PreviewDistancePixels.HasValue ? string.Format(Resources.Measurement_LabelPixelFormat, PreviewDistancePixels.Value) : string.Empty;
 
         /// <summary>Gets the preview point's image X coordinate, if available.</summary>
-        public double? PreviewPointImageX { get => _previewPointImageX; private set { if (SetProperty(ref _previewPointImageX, value)) RaisePreviewPropertiesChanged(); } }
+        public double? PreviewPointImageX
+        { get => _previewPointImageX; private set { if (SetProperty(ref _previewPointImageX, value)) RaisePreviewPropertiesChanged(); } }
 
         /// <summary>Gets the preview point's image Y coordinate, if available.</summary>
-        public double? PreviewPointImageY { get => _previewPointImageY; private set { if (SetProperty(ref _previewPointImageY, value)) RaisePreviewPropertiesChanged(); } }
+        public double? PreviewPointImageY
+        { get => _previewPointImageY; private set { if (SetProperty(ref _previewPointImageY, value)) RaisePreviewPropertiesChanged(); } }
 
         /// <summary>Gets the preview point's image Y coordinate, if available.</summary>
         public double? PreviewReflexAngleDegrees => PreviewInnerAngleDegrees is double innerAngle ? 360.0 - innerAngle : null;
@@ -355,17 +373,31 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         /// <summary>
         /// Gets or sets the measurement's title.
         /// </summary>
-        public string? Title { get => _title; set { if (SetProperty(ref _title, value)) { Touch(); RaisePropertyChanged(nameof(DisplayTitle)); } } }
+        public string? Title
+        { get => _title; set { if (SetProperty(ref _title, value)) { Touch(); RaisePropertyChanged(nameof(DisplayTitle)); } } }
 
         /// <summary>
         /// Gets or sets the vertex point's image X coordinate.
         /// </summary>
-        public double? VertexImageX { get => _vertexImageX; private set { if (SetProperty(ref _vertexImageX, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
+        public double? VertexImageX
+        { get => _vertexImageX; private set { if (SetProperty(ref _vertexImageX, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
 
         /// <summary>
         /// Gets or sets the vertex point's image Y coordinate.
         /// </summary>
-        public double? VertexImageY { get => _vertexImageY; private set { if (SetProperty(ref _vertexImageY, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
+        public double? VertexImageY
+        { get => _vertexImageY; private set { if (SetProperty(ref _vertexImageY, value)) RaiseMeasurementAndPreviewPropertiesChanged(); } }
+
+        /// <summary>Gets the ellipse axis unit.</summary>
+        internal EllipseAxisUnit EllipseAxisUnit => GetEllipseAxisMeasurements().Unit;
+
+        /// <summary>Gets the active transient rectangle editing mode.</summary>
+        internal EllipseInteractionMode EllipseEditMode => _ellipseEditMode;
+
+        internal RectangleInteractionMode RectangleEditMode => _rectangleEditMode;
+
+        /// <summary>Returns whether two image-coordinate points define a persistable ellipse.</summary>
+        public static bool CanCreateEllipse(Point2D point1, Point2D point2) => TryCreateEllipseData(point1, point2, out _);
 
         public static ViewportMeasurementViewModel CreateLoadedAngle(Guid entityId, Point2D point1, Point2D vertex, Point2D point2, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc, AngleMeasurementMode angleMode = AngleMeasurementMode.Inner)
         {
@@ -379,20 +411,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             return measurement;
         }
 
-        public static ViewportMeasurementViewModel CreateLoadedLength(Guid entityId, Point2D point1, Point2D point2, double? pixelSpacingX, double? pixelSpacingY, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc)
-        {
-            var measurement = new ViewportMeasurementViewModel(entityId, MeasurementType.Length, point1, createdAtUtc, modifiedAtUtc)
-            {
-                _point2ImageX = ValidateCoordinate(point2.X, nameof(point2)),
-                _point2ImageY = ValidateCoordinate(point2.Y, nameof(point2)),
-                _pixelSpacingX = pixelSpacingX,
-                _pixelSpacingY = pixelSpacingY,
-                _title = title,
-                _description = description
-            };
-            return measurement;
-        }
-
         /// <summary>
         /// Creates a loaded ellipse while preserving its persisted identity and metadata.
         /// </summary>
@@ -402,6 +420,20 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             var measurement = new ViewportMeasurementViewModel(entityId, MeasurementType.Ellipse, data.Center, createdAtUtc, modifiedAtUtc)
             {
                 _ellipseData = data.CreateValidatedCopy(),
+                _title = title,
+                _description = description
+            };
+            return measurement;
+        }
+
+        public static ViewportMeasurementViewModel CreateLoadedLength(Guid entityId, Point2D point1, Point2D point2, double? pixelSpacingX, double? pixelSpacingY, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc)
+        {
+            var measurement = new ViewportMeasurementViewModel(entityId, MeasurementType.Length, point1, createdAtUtc, modifiedAtUtc)
+            {
+                _point2ImageX = ValidateCoordinate(point2.X, nameof(point2)),
+                _point2ImageY = ValidateCoordinate(point2.Y, nameof(point2)),
+                _pixelSpacingX = pixelSpacingX,
+                _pixelSpacingY = pixelSpacingY,
                 _title = title,
                 _description = description
             };
@@ -429,11 +461,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public static ViewportMeasurementViewModel CreateNewAngle(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Angle, point1, DateTime.UtcNow, null);
 
         /// <summary>
-        /// Creates a new length measurement.
-        /// </summary>
-        public static ViewportMeasurementViewModel CreateNewLength(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Length, point1, DateTime.UtcNow, null);
-
-        /// <summary>
         /// Creates a complete axis-aligned ellipse from two finite image-coordinate points.
         /// </summary>
         public static ViewportMeasurementViewModel CreateNewEllipse(Point2D point1, Point2D point2)
@@ -448,8 +475,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         /// <summary>Creates an incomplete ellipse draft whose geometry is not persistable until a second point is confirmed.</summary>
         public static ViewportMeasurementViewModel CreateNewEllipseDraft(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Ellipse, point1, DateTime.UtcNow, null);
 
-        /// <summary>Returns whether two image-coordinate points define a persistable ellipse.</summary>
-        public static bool CanCreateEllipse(Point2D point1, Point2D point2) => TryCreateEllipseData(point1, point2, out _);
+        /// <summary>
+        /// Creates a new length measurement.
+        /// </summary>
+        public static ViewportMeasurementViewModel CreateNewLength(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Length, point1, DateTime.UtcNow, null);
 
         /// <summary>
         /// Creates a complete axis-aligned rectangle from two finite image-coordinate points.
@@ -590,41 +619,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RaisePropertyChanged(nameof(EllipseEditMode));
         }
 
-        internal void CancelEllipseEdit()
-        {
-            if (!_isEllipseEditing || _ellipseEditSnapshot is null) return;
-            _ellipseData = _ellipseEditSnapshot;
-            _ellipseEditSnapshot = null;
-            _ellipseEditMode = EllipseInteractionMode.None;
-            _isEllipseEditing = false;
-            RaiseEllipseGeometryChanged();
-            RaisePropertyChanged(nameof(IsEllipseEditing));
-            RaisePropertyChanged(nameof(EllipseEditMode));
-        }
-
-        internal bool CompleteEllipseEdit()
-        {
-            if (!_isEllipseEditing || _ellipseEditSnapshot is null) return false;
-            EllipseMeasurementData before = _ellipseEditSnapshot;
-            bool changed = _ellipseData is not null && !HasSameGeometry(before, _ellipseData);
-            _ellipseEditSnapshot = null;
-            _ellipseEditMode = EllipseInteractionMode.None;
-            _isEllipseEditing = false;
-            RaisePropertyChanged(nameof(IsEllipseEditing));
-            RaisePropertyChanged(nameof(EllipseEditMode));
-            if (changed) { Touch(); RaisePropertyChanged(nameof(EllipseData)); }
-            return changed;
-        }
-
-        internal void UpdateEllipseEdit(EllipseMeasurementData geometry)
-        {
-            if (!_isEllipseEditing) throw new InvalidOperationException("An ellipse edit is not active.");
-            EllipseMeasurementData normalized = geometry.CreateValidatedCopy();
-            if (_ellipseData is not null && HasSameGeometry(_ellipseData, normalized)) return;
-            _ellipseData = normalized;
-            RaiseEllipseGeometryChanged();
-        }
-
         internal void BeginRectangleEdit() => BeginRectangleEdit(RectangleInteractionMode.Move);
 
         internal void BeginRectangleEdit(RectangleInteractionMode mode)
@@ -640,6 +634,18 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RaisePropertyChanged(nameof(RectangleOverlayLabelText));
         }
 
+        internal void CancelEllipseEdit()
+        {
+            if (!_isEllipseEditing || _ellipseEditSnapshot is null) return;
+            _ellipseData = _ellipseEditSnapshot;
+            _ellipseEditSnapshot = null;
+            _ellipseEditMode = EllipseInteractionMode.None;
+            _isEllipseEditing = false;
+            RaiseEllipseGeometryChanged();
+            RaisePropertyChanged(nameof(IsEllipseEditing));
+            RaisePropertyChanged(nameof(EllipseEditMode));
+        }
+
         internal void CancelRectangleEdit()
         {
             if (!_isRectangleEditing || _rectangleEditSnapshot is null) return;
@@ -651,6 +657,20 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RaisePropertyChanged(nameof(IsRectangleEditing));
             RaisePropertyChanged(nameof(RectangleEditMode));
             RaisePropertyChanged(nameof(RectangleOverlayLabelText));
+        }
+
+        internal bool CompleteEllipseEdit()
+        {
+            if (!_isEllipseEditing || _ellipseEditSnapshot is null) return false;
+            EllipseMeasurementData before = _ellipseEditSnapshot;
+            bool changed = _ellipseData is not null && !HasSameGeometry(before, _ellipseData);
+            _ellipseEditSnapshot = null;
+            _ellipseEditMode = EllipseInteractionMode.None;
+            _isEllipseEditing = false;
+            RaisePropertyChanged(nameof(IsEllipseEditing));
+            RaisePropertyChanged(nameof(EllipseEditMode));
+            if (changed) { Touch(); RaisePropertyChanged(nameof(EllipseData)); }
+            return changed;
         }
 
         internal bool CompleteRectangleEdit()
@@ -690,6 +710,17 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             return TryCreateRectangleData(new Point2D { X = Point1ImageX, Y = Point1ImageY }, new Point2D { X = PreviewPointImageX!.Value, Y = PreviewPointImageY!.Value }, out data);
         }
 
+        internal void UpdateEllipseEdit(EllipseMeasurementData geometry)
+        {
+            if (!_isEllipseEditing) throw new InvalidOperationException("An ellipse edit is not active.");
+
+            EllipseMeasurementData normalized = geometry.CreateValidatedCopy();
+            if (_ellipseData is not null && HasSameGeometry(_ellipseData, normalized)) return;
+
+            _ellipseData = normalized;
+            RaiseEllipseGeometryChanged();
+        }
+
         internal void UpdateRectangleEdit(RectangleMeasurementData geometry)
         {
             if (!_isRectangleEditing) throw new InvalidOperationException("A rectangle edit is not active.");
@@ -714,6 +745,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private static string GetLocalizedResource(string key) => Resources.ResourceManager.GetString(key, CultureInfo.CurrentUICulture) ?? throw new InvalidOperationException($"The imaging resource '{key}' is missing.");
 
         private static DateTime NormalizeUtc(DateTime value) => value.Kind == DateTimeKind.Utc ? value : value.ToUniversalTime();
+
+        private static double Square(double value) => value * value;
 
         private static bool TryCalculateAngle(double point1X, double point1Y, double vertexX, double vertexY, double point2X, double point2Y, double? spacingX, double? spacingY, out double angle)
         {
@@ -770,14 +803,36 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         private static double ValidateCoordinate(double value, string parameterName) => double.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(parameterName, value, "Measurement coordinates must be finite.");
 
-        private static void ValidateCoordinates(double x, double y) { ValidateCoordinate(x, nameof(x)); ValidateCoordinate(y, nameof(y)); }
+        private static void ValidateCoordinates(double x, double y)
+        { ValidateCoordinate(x, nameof(x)); ValidateCoordinate(y, nameof(y)); }
 
-        private static void ValidatePoint(Point2D point, string parameterName) { ArgumentNullException.ThrowIfNull(point, parameterName); ValidateCoordinates(point.X, point.Y); }
+        private static void ValidatePoint(Point2D point, string parameterName)
+        { ArgumentNullException.ThrowIfNull(point, parameterName); ValidateCoordinates(point.X, point.Y); }
 
         private string FormatEllipseStatistic(double value) => string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseStatisticValueFormat"), value, _ellipseStatisticsIsCt ? GetLocalizedResource("Measurement_UnitHu") : string.Empty).TrimEnd();
-        private string GetEllipseAxisUnitText() => _ellipseStatistics.AxisUnit == EllipseAxisUnit.Millimeters ? "mm" : "px";
 
         private string FormatStatistic(double value) => string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleStatisticValueFormat"), value, _rectangleStatisticsIsCt ? GetLocalizedResource("Measurement_UnitHu") : string.Empty).TrimEnd();
+
+        private EllipseAxisMeasurements GetEllipseAxisMeasurements()
+        {
+            if (_ellipseData is null) return default;
+
+            if (!HasPixelSpacing)
+            {
+                return new EllipseAxisMeasurements(Math.Max(_ellipseData.Width, _ellipseData.Height), Math.Min(_ellipseData.Width, _ellipseData.Height), EllipseAxisUnit.Pixels);
+            }
+
+            double angle = _ellipseData.RotationDegrees * Math.PI / 180.0;
+            double cosine = Math.Cos(angle), sine = Math.Sin(angle);
+            double widthMillimeters = _ellipseData.Width * Math.Sqrt(Square(cosine * PixelSpacingX!.Value) + Square(sine * PixelSpacingY!.Value));
+            double heightMillimeters = _ellipseData.Height * Math.Sqrt(Square(sine * PixelSpacingX.Value) + Square(cosine * PixelSpacingY.Value));
+
+            return new EllipseAxisMeasurements(Math.Max(widthMillimeters, heightMillimeters), Math.Min(widthMillimeters, heightMillimeters), EllipseAxisUnit.Millimeters);
+        }
+
+        private readonly record struct EllipseAxisMeasurements(double MajorAxis, double MinorAxis, EllipseAxisUnit Unit);
+
+        private string GetEllipseAxisUnitText() => _ellipseStatistics.AxisUnit == EllipseAxisUnit.Millimeters ? "mm" : "px";
 
         private void RaiseAngleModePropertiesChanged()
         {
@@ -791,6 +846,27 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RaisePropertyChanged(nameof(PreviewReflexAngleDegrees));
             RaisePropertyChanged(nameof(PreviewAngleDegrees));
             RaisePropertyChanged(nameof(PreviewLabelText));
+        }
+
+        private void RaiseEllipseGeometryChanged()
+        {
+            RaisePropertyChanged(nameof(EllipseData));
+            RaisePropertyChanged(nameof(EllipseMajorAxis));
+            RaisePropertyChanged(nameof(EllipseMinorAxis));
+            RaisePropertyChanged(nameof(EllipseAxisUnit));
+            RaisePropertyChanged(nameof(EllipseMajorAxisText));
+            RaisePropertyChanged(nameof(EllipseMinorAxisText));
+            RaisePropertyChanged(nameof(EllipseOrientationDegrees));
+            RaisePropertyChanged(nameof(EllipseOrientationText));
+            RaisePropertyChanged(nameof(EllipseOverlayLabelText));
+            RaisePropertyChanged(nameof(EllipseSummaryText));
+            RaisePropertyChanged(nameof(LabelText));
+            RaisePropertyChanged(nameof(DisplayTitle));
+        }
+
+        private void RaiseEllipseStatisticsChanged()
+        {
+            RaisePropertyChanged(nameof(EllipsePixelCount)); RaisePropertyChanged(nameof(EllipseMinimum)); RaisePropertyChanged(nameof(EllipseMaximum)); RaisePropertyChanged(nameof(EllipseAverage)); RaisePropertyChanged(nameof(HasEllipseStatistics)); RaisePropertyChanged(nameof(EllipseMajorAxis)); RaisePropertyChanged(nameof(EllipseMinorAxis)); RaisePropertyChanged(nameof(EllipseAxisUnit)); RaisePropertyChanged(nameof(EllipseMinimumText)); RaisePropertyChanged(nameof(EllipseMaximumText)); RaisePropertyChanged(nameof(EllipseAverageText)); RaisePropertyChanged(nameof(EllipseMajorAxisText)); RaisePropertyChanged(nameof(EllipseMinorAxisText)); RaisePropertyChanged(nameof(EllipseStatisticsDetailsText)); RaisePropertyChanged(nameof(EllipseOverlayLabelText)); RaisePropertyChanged(nameof(EllipseSummaryText)); RaisePropertyChanged(nameof(LabelText));
         }
 
         private void RaiseMeasurementAndPreviewPropertiesChanged()
@@ -832,16 +908,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RaisePropertyChanged(nameof(PreviewPointImageY));
             RaisePropertyChanged(nameof(PreviewEndImageX));
             RaisePropertyChanged(nameof(PreviewEndImageY));
-        }
-
-        private void RaiseEllipseGeometryChanged()
-        {
-            RaisePropertyChanged(nameof(EllipseData)); RaisePropertyChanged(nameof(EllipseOrientationDegrees)); RaisePropertyChanged(nameof(EllipseOrientationText)); RaisePropertyChanged(nameof(EllipseOverlayLabelText)); RaisePropertyChanged(nameof(EllipseSummaryText)); RaisePropertyChanged(nameof(LabelText)); RaisePropertyChanged(nameof(DisplayTitle));
-        }
-
-        private void RaiseEllipseStatisticsChanged()
-        {
-            RaisePropertyChanged(nameof(EllipsePixelCount)); RaisePropertyChanged(nameof(EllipseMinimum)); RaisePropertyChanged(nameof(EllipseMaximum)); RaisePropertyChanged(nameof(EllipseAverage)); RaisePropertyChanged(nameof(HasEllipseStatistics)); RaisePropertyChanged(nameof(EllipseMajorAxis)); RaisePropertyChanged(nameof(EllipseMinorAxis)); RaisePropertyChanged(nameof(EllipseAxisUnit)); RaisePropertyChanged(nameof(EllipseMinimumText)); RaisePropertyChanged(nameof(EllipseMaximumText)); RaisePropertyChanged(nameof(EllipseAverageText)); RaisePropertyChanged(nameof(EllipseMajorAxisText)); RaisePropertyChanged(nameof(EllipseMinorAxisText)); RaisePropertyChanged(nameof(EllipseStatisticsDetailsText)); RaisePropertyChanged(nameof(EllipseOverlayLabelText)); RaisePropertyChanged(nameof(EllipseSummaryText)); RaisePropertyChanged(nameof(LabelText));
         }
 
         private void RaiseRectangleDisplayPropertiesChanged()

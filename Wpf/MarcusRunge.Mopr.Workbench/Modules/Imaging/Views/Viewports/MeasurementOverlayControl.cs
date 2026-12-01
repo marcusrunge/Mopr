@@ -1,4 +1,5 @@
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
@@ -6,8 +7,8 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
-using System.Linq;
 using System.ComponentModel;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -17,12 +18,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
 {
     public sealed class MeasurementOverlayControl : Canvas
     {
-        private ViewportMeasurementViewModel? _attachedActiveDraft;
-        private ObservableCollection<ViewportMeasurementViewModel>? _attachedMeasurements;
+        public static readonly DependencyProperty TileProperty = DependencyProperty.Register(nameof(Tile), typeof(ViewportTileViewModel), typeof(MeasurementOverlayControl), new PropertyMetadata(null, OnTileChanged));
         private readonly HashSet<ViewportMeasurementViewModel> _attachedMeasurementItems = [];
         private readonly HashSet<ViewportMeasurementViewModel> _subscribedMeasurements = [];
-
-        public static readonly DependencyProperty TileProperty = DependencyProperty.Register(nameof(Tile), typeof(ViewportTileViewModel), typeof(MeasurementOverlayControl), new PropertyMetadata(null, OnTileChanged));
+        private ViewportMeasurementViewModel? _attachedActiveDraft;
+        private ObservableCollection<ViewportMeasurementViewModel>? _attachedMeasurements;
 
         public MeasurementOverlayControl()
         {
@@ -32,6 +32,32 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
             SizeChanged += OnSizeChanged;
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
+        }
+
+        public ViewportTileViewModel? Tile
+        {
+            get => (ViewportTileViewModel?)GetValue(TileProperty);
+            set => SetValue(TileProperty, value);
+        }
+
+        private static Point GetEllipseHostPoint(EllipseOverlayGeometry ellipse, ViewportImageGeometry viewportGeometry, double angle)
+        {
+            Point localPoint = new(ellipse.Width / 2.0 * Math.Cos(angle), ellipse.Height / 2.0 * Math.Sin(angle));
+
+            Point imagePoint = ellipse.LocalToImage(localPoint);
+            return viewportGeometry.ImagePointToHostPoint(imagePoint.X, imagePoint.Y);
+        }
+
+        private static void OnTileChanged(DependencyObject dependencyObject, DependencyPropertyChangedEventArgs e)
+        {
+            if (dependencyObject is not MeasurementOverlayControl overlay)
+            {
+                return;
+            }
+
+            overlay.DetachTile(e.OldValue as ViewportTileViewModel);
+            overlay.AttachTile(e.NewValue as ViewportTileViewModel);
+            overlay.UpdateOverlay();
         }
 
         private void AttachActiveDraft(ViewportMeasurementViewModel? draft)
@@ -47,29 +73,19 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
             if (_attachedActiveDraft != null) SubscribeMeasurement(_attachedActiveDraft);
         }
 
-        private void DetachActiveDraft()
+        private void AttachMeasurements(ObservableCollection<ViewportMeasurementViewModel>? measurements)
         {
-            if (_attachedActiveDraft is not ViewportMeasurementViewModel draft) return;
-            _attachedActiveDraft = null;
-            UnsubscribeIfDetached(draft);
-        }
-
-        public ViewportTileViewModel? Tile
-        {
-            get => (ViewportTileViewModel?)GetValue(TileProperty);
-            set => SetValue(TileProperty, value);
-        }
-
-        private static void OnTileChanged(DependencyObject dependencyObject, DependencyPropertyChangedEventArgs e)
-        {
-            if (dependencyObject is not MeasurementOverlayControl overlay)
+            if (!ReferenceEquals(_attachedMeasurements, measurements))
             {
-                return;
+                _attachedMeasurements?.CollectionChanged -= OnMeasurementsCollectionChanged;
+                var previousMeasurements = new List<ViewportMeasurementViewModel>(_attachedMeasurementItems);
+                _attachedMeasurementItems.Clear();
+                foreach (var measurement in previousMeasurements) UnsubscribeIfDetached(measurement);
+                _attachedMeasurements = measurements;
+                _attachedMeasurements?.CollectionChanged += OnMeasurementsCollectionChanged;
             }
 
-            overlay.DetachTile(e.OldValue as ViewportTileViewModel);
-            overlay.AttachTile(e.NewValue as ViewportTileViewModel);
-            overlay.UpdateOverlay();
+            SynchronizeMeasurementSubscriptions();
         }
 
         private void AttachTile(ViewportTileViewModel? tile)
@@ -86,19 +102,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
             AttachActiveDraft(tile.ActiveMeasurementDraft);
         }
 
-        private void AttachMeasurements(ObservableCollection<ViewportMeasurementViewModel>? measurements)
+        private void DetachActiveDraft()
         {
-            if (!ReferenceEquals(_attachedMeasurements, measurements))
-            {
-                _attachedMeasurements?.CollectionChanged -= OnMeasurementsCollectionChanged;
-                var previousMeasurements = new List<ViewportMeasurementViewModel>(_attachedMeasurementItems);
-                _attachedMeasurementItems.Clear();
-                foreach (var measurement in previousMeasurements) UnsubscribeIfDetached(measurement);
-                _attachedMeasurements = measurements;
-                _attachedMeasurements?.CollectionChanged += OnMeasurementsCollectionChanged;
-            }
-
-            SynchronizeMeasurementSubscriptions();
+            if (_attachedActiveDraft is not ViewportMeasurementViewModel draft) return;
+            _attachedActiveDraft = null;
+            UnsubscribeIfDetached(draft);
         }
 
         private void DetachMeasurements()
@@ -118,36 +126,89 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
             DetachActiveDraft();
         }
 
-        private void SynchronizeMeasurementSubscriptions()
+        private AngleOverlayArc? DrawAngleArc(Point point1, Point vertex, Point point2, AngleMeasurementMode mode, bool isSelected)
         {
-            var currentMeasurements = _attachedMeasurements is null ? [] : new HashSet<ViewportMeasurementViewModel>(_attachedMeasurements);
-            var removedMeasurements = new List<ViewportMeasurementViewModel>();
-            foreach (var measurement in _attachedMeasurementItems)
+            if (!AngleOverlayGeometry.TryCreate(point1, vertex, point2, mode, out var arc)) return null;
+            Children.Add(new Path
             {
-                if (!currentMeasurements.Contains(measurement)) removedMeasurements.Add(measurement);
-            }
-
-            foreach (var measurement in removedMeasurements)
-            {
-                _attachedMeasurementItems.Remove(measurement);
-                UnsubscribeIfDetached(measurement);
-            }
-
-            foreach (var measurement in currentMeasurements)
-            {
-                if (_attachedMeasurementItems.Add(measurement)) SubscribeMeasurement(measurement);
-            }
+                Data = arc.Geometry,
+                Stroke = GetAngleBrush(mode),
+                StrokeThickness = isSelected ? 2.5 : 1.5,
+                SnapsToDevicePixels = true
+            });
+            return arc;
         }
 
-        private void SubscribeMeasurement(ViewportMeasurementViewModel measurement)
+        private void DrawEditHandle(Point point, double size, Brush brush, bool isRotation)
         {
-            if (_subscribedMeasurements.Add(measurement)) measurement.PropertyChanged += OnMeasurementPropertyChanged;
+            Shape handle = isRotation ? new Ellipse { Width = size, Height = size } : new Rectangle { Width = size, Height = size };
+            handle.Stroke = Brushes.White;
+            handle.StrokeThickness = 1.0;
+            handle.Fill = brush;
+            SetLeft(handle, point.X - size / 2.0);
+            SetTop(handle, point.Y - size / 2.0);
+            Children.Add(handle);
         }
 
-        private void UnsubscribeIfDetached(ViewportMeasurementViewModel measurement)
+        private void DrawEllipse(EllipseOverlayGeometry ellipse, ViewportImageGeometry viewportGeometry, bool isDraft, bool isSelected, string? labelText = null)
         {
-            if (_attachedMeasurementItems.Contains(measurement) || ReferenceEquals(_attachedActiveDraft, measurement)) return;
-            if (_subscribedMeasurements.Remove(measurement)) measurement.PropertyChanged -= OnMeasurementPropertyChanged;
+            const int segmentCount = 128;
+
+            StreamGeometry geometry = new();
+
+            using (StreamGeometryContext context = geometry.Open())
+            {
+                context.BeginFigure(GetEllipseHostPoint(ellipse, viewportGeometry, 0), isFilled: false, isClosed: true);
+
+                for (int index = 1; index < segmentCount; index++)
+                {
+                    double angle = 2.0 * Math.PI * index / segmentCount;
+                    context.LineTo(GetEllipseHostPoint(ellipse, viewportGeometry, angle), isStroked: true, isSmoothJoin: true);
+                }
+            }
+
+            geometry.Freeze();
+
+            Brush brush = GetAngleBrush(AngleMeasurementMode.Inner);
+            Path contour = new()
+            {
+                Data = geometry,
+                Stroke = brush,
+                StrokeThickness = isSelected ? 2.5 : 1.5,
+                SnapsToDevicePixels = true,
+                IsHitTestVisible = false
+            };
+
+            if (isDraft) contour.StrokeDashArray = [4, 3];
+
+            Children.Add(contour);
+
+            if (isDraft) return;
+
+            if (!string.IsNullOrWhiteSpace(labelText))
+            {
+                Point labelImage = ellipse.LocalToImage(new Point(ellipse.Width / 2.0, -ellipse.Height / 2.0));
+                DrawLabel(labelText, viewportGeometry.ImagePointToHostPoint(labelImage.X, labelImage.Y), brush);
+            }
+
+            if (!isSelected) return;
+
+            EllipseHandleLayout handles = EllipseHandleLayout.Create(ellipse, viewportGeometry);
+            Point center = viewportGeometry.ImagePointToHostPoint(ellipse.CenterImage.X, ellipse.CenterImage.Y);
+
+            DrawEllipseCenterAnchor(center, brush);
+            DrawLine(handles.NorthHandle, handles.RotationHandle, isDraft: false, isSelected: true, AngleMeasurementMode.Inner);
+
+            foreach (Point handle in handles.ResizeHandles.Values) DrawEditHandle(handle, 8.0, brush, isRotation: false);
+
+            DrawEditHandle(handles.RotationHandle, 10.0, brush, isRotation: true);
+        }
+
+        private void DrawEllipseCenterAnchor(Point center, Brush brush)
+        {
+            const double size = 6.0;
+            var marker = new Ellipse { Width = size, Height = size, Stroke = brush, StrokeThickness = 1.5, Fill = Brushes.Transparent, IsHitTestVisible = false };
+            SetLeft(marker, center.X - size / 2.0); SetTop(marker, center.Y - size / 2.0); Children.Add(marker);
         }
 
         private void DrawLabel(string text, Point startPoint, Point endPoint, Brush accentBrush) => DrawLabel(text, new Point((startPoint.X + endPoint.X) / 2.0 + 8.0, (startPoint.Y + endPoint.Y) / 2.0 - 22.0), accentBrush);
@@ -162,7 +223,51 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
             Children.Add(border);
         }
 
-        private Brush GetAngleBrush(AngleMeasurementMode mode) => (Brush)FindResource(mode == AngleMeasurementMode.Reflex ? "MeasurementReflexAngleBrush" : "MeasurementInnerAngleBrush");
+        private void DrawLabelAt(Border border, Point position)
+        {
+            border.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            SetLeft(border, Math.Clamp(position.X, 0.0, Math.Max(0.0, ActualWidth - border.DesiredSize.Width)));
+            SetTop(border, Math.Clamp(position.Y, 0.0, Math.Max(0.0, ActualHeight - border.DesiredSize.Height)));
+        }
+
+        private void DrawLine(Point startPoint, Point endPoint, bool isDraft, bool isSelected, AngleMeasurementMode mode)
+        {
+            var line = new Line
+            {
+                X1 = startPoint.X,
+                Y1 = startPoint.Y,
+                X2 = endPoint.X,
+                Y2 = endPoint.Y,
+                Stroke = GetAngleBrush(mode),
+                StrokeThickness = isSelected ? 2.5 : 1.5,
+                SnapsToDevicePixels = true
+            };
+
+            if (isDraft) line.StrokeDashArray = [4, 3];
+            Children.Add(line);
+        }
+
+        private void DrawMarker(Point point, bool isSelected, AngleMeasurementMode mode)
+        {
+            var size = isSelected ? 10.0 : 8.0;
+            var halfSize = size / 2.0;
+            var angleBrush = (SolidColorBrush)GetAngleBrush(mode);
+            var marker = new Ellipse
+            {
+                Width = size,
+                Height = size,
+                Stroke = angleBrush,
+                StrokeThickness = isSelected ? 2.0 : 1.5,
+                Fill = new SolidColorBrush(Color.FromArgb(0x26, angleBrush.Color.R, angleBrush.Color.G, angleBrush.Color.B)),
+                RenderTransformOrigin = new Point(0.5, 0.5),
+                RenderTransform = new TranslateTransform(-halfSize, -halfSize)
+            };
+
+            SetLeft(marker, point.X);
+            SetTop(marker, point.Y);
+
+            Children.Add(marker);
+        }
 
         private void DrawRectangle(RectangleOverlayGeometry rectangle, ViewportImageGeometry viewportGeometry, bool isDraft, bool isSelected, string? labelText = null)
         {
@@ -181,6 +286,25 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
                 DrawRectangleCenterAnchor(center, GetAngleBrush(AngleMeasurementMode.Inner));
                 DrawRectangleHandles(rectangle, viewportGeometry);
             }
+        }
+
+        private void DrawRectangleCenterAnchor(Point center, Brush brush)
+        {
+            var anchor = new Ellipse { Width = 9, Height = 9, Stroke = Brushes.White, StrokeThickness = 1.5, Fill = brush, SnapsToDevicePixels = true };
+            SetLeft(anchor, center.X - anchor.Width / 2.0);
+            SetTop(anchor, center.Y - anchor.Height / 2.0);
+            Children.Add(anchor);
+        }
+
+        private void DrawRectangleHandles(RectangleOverlayGeometry rectangle, ViewportImageGeometry viewportGeometry)
+        {
+            RectangleHandleLayout layout = RectangleHandleLayout.Create(rectangle, viewportGeometry);
+            Point north = layout.NorthHandle;
+            Point rotation = layout.RotationHandle;
+            var brush = GetAngleBrush(AngleMeasurementMode.Inner);
+            Children.Add(new Line { X1 = north.X, Y1 = north.Y, X2 = rotation.X, Y2 = rotation.Y, Stroke = brush, StrokeThickness = 1.5, SnapsToDevicePixels = true });
+            foreach (Point point in layout.ResizeHandles.Values) DrawEditHandle(point, 7.0, brush, isRotation: false);
+            DrawEditHandle(rotation, 8.0, brush, isRotation: true);
         }
 
         private void DrawRectangleLabel(RectangleOverlayGeometry rectangle, ViewportImageGeometry viewportGeometry, string text)
@@ -237,100 +361,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
             Children.Add(border);
         }
 
-        private void DrawRectangleCenterAnchor(Point center, Brush brush)
-        {
-            var anchor = new Ellipse { Width = 9, Height = 9, Stroke = Brushes.White, StrokeThickness = 1.5, Fill = brush, SnapsToDevicePixels = true };
-            SetLeft(anchor, center.X - anchor.Width / 2.0);
-            SetTop(anchor, center.Y - anchor.Height / 2.0);
-            Children.Add(anchor);
-        }
-
-        private void DrawRectangleHandles(RectangleOverlayGeometry rectangle, ViewportImageGeometry viewportGeometry)
-        {
-            RectangleHandleLayout layout = RectangleHandleLayout.Create(rectangle, viewportGeometry);
-            Point north = layout.NorthHandle;
-            Point rotation = layout.RotationHandle;
-            var brush = GetAngleBrush(AngleMeasurementMode.Inner);
-            Children.Add(new Line { X1 = north.X, Y1 = north.Y, X2 = rotation.X, Y2 = rotation.Y, Stroke = brush, StrokeThickness = 1.5, SnapsToDevicePixels = true });
-            foreach (Point point in layout.ResizeHandles.Values) DrawEditHandle(point, 7.0, brush, isRotation: false);
-            DrawEditHandle(rotation, 8.0, brush, isRotation: true);
-        }
-
-        private void DrawEditHandle(Point point, double size, Brush brush, bool isRotation)
-        {
-            Shape handle = isRotation ? new Ellipse { Width = size, Height = size } : new Rectangle { Width = size, Height = size };
-            handle.Stroke = Brushes.White;
-            handle.StrokeThickness = 1.0;
-            handle.Fill = brush;
-            SetLeft(handle, point.X - size / 2.0);
-            SetTop(handle, point.Y - size / 2.0);
-            Children.Add(handle);
-        }
-
-        private bool TryCreateViewportGeometry(out ViewportImageGeometry geometry)
-        {
-            geometry = default;
-            return ViewportImageGeometryCalculator.TryCreate(Tile?.CurrentDicomFrame, this, Tile?.ZoomFactor ?? ViewportImageGeometryCalculator.DefaultZoomFactor, Tile?.PanOffsetX ?? 0.0, Tile?.PanOffsetY ?? 0.0, Tile?.Rotation ?? ViewportRotation.None, Tile?.IsFlippedHorizontally ?? false, Tile?.IsFlippedVertically ?? false, out geometry) && geometry.Placement.IsValid;
-        }
-
-        private void DrawLabelAt(Border border, Point position)
-        {
-            border.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            SetLeft(border, Math.Clamp(position.X, 0.0, Math.Max(0.0, ActualWidth - border.DesiredSize.Width)));
-            SetTop(border, Math.Clamp(position.Y, 0.0, Math.Max(0.0, ActualHeight - border.DesiredSize.Height)));
-        }
-
-        private AngleOverlayArc? DrawAngleArc(Point point1, Point vertex, Point point2, AngleMeasurementMode mode, bool isSelected)
-        {
-            if (!AngleOverlayGeometry.TryCreate(point1, vertex, point2, mode, out var arc)) return null;
-            Children.Add(new Path
-            {
-                Data = arc.Geometry,
-                Stroke = GetAngleBrush(mode),
-                StrokeThickness = isSelected ? 2.5 : 1.5,
-                SnapsToDevicePixels = true
-            });
-            return arc;
-        }
-
-        private void DrawLine(Point startPoint, Point endPoint, bool isDraft, bool isSelected, AngleMeasurementMode mode)
-        {
-            var line = new Line
-            {
-                X1 = startPoint.X,
-                Y1 = startPoint.Y,
-                X2 = endPoint.X,
-                Y2 = endPoint.Y,
-                Stroke = GetAngleBrush(mode),
-                StrokeThickness = isSelected ? 2.5 : 1.5,
-                SnapsToDevicePixels = true
-            };
-
-            if (isDraft) line.StrokeDashArray = [4, 3];
-            Children.Add(line);
-        }
-
-        private void DrawMarker(Point point, bool isSelected, AngleMeasurementMode mode)
-        {
-            var size = isSelected ? 10.0 : 8.0;
-            var halfSize = size / 2.0;
-            var angleBrush = (SolidColorBrush)GetAngleBrush(mode);
-            var marker = new Ellipse
-            {
-                Width = size,
-                Height = size,
-                Stroke = angleBrush,
-                StrokeThickness = isSelected ? 2.0 : 1.5,
-                Fill = new SolidColorBrush(Color.FromArgb(0x26, angleBrush.Color.R, angleBrush.Color.G, angleBrush.Color.B)),
-                RenderTransformOrigin = new Point(0.5, 0.5),
-                RenderTransform = new TranslateTransform(-halfSize, -halfSize)
-            };
-
-            SetLeft(marker, point.X);
-            SetTop(marker, point.Y);
-
-            Children.Add(marker);
-        }
+        private Brush GetAngleBrush(AngleMeasurementMode mode) => (Brush)FindResource(mode == AngleMeasurementMode.Reflex ? "MeasurementReflexAngleBrush" : "MeasurementInnerAngleBrush");
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
@@ -340,8 +371,16 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
 
         private void OnMeasurementPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName is null or "" or nameof(ViewportMeasurementViewModel.AngleMode) or nameof(ViewportMeasurementViewModel.IsSelected) or nameof(ViewportMeasurementViewModel.PixelSpacingX) or nameof(ViewportMeasurementViewModel.PixelSpacingY) or nameof(ViewportMeasurementViewModel.Point2ImageX) or nameof(ViewportMeasurementViewModel.Point2ImageY) or nameof(ViewportMeasurementViewModel.PreviewPointImageX) or nameof(ViewportMeasurementViewModel.PreviewPointImageY) or nameof(ViewportMeasurementViewModel.RectangleData) or nameof(ViewportMeasurementViewModel.RectangleOverlayLabelText) or nameof(ViewportMeasurementViewModel.VertexImageX) or nameof(ViewportMeasurementViewModel.VertexImageY)) UpdateOverlay();
+            if (string.IsNullOrWhiteSpace(e.PropertyName))
+            {
+                UpdateOverlay();
+                return;
+            }
 
+            if (e.PropertyName is nameof(ViewportMeasurementViewModel.Point1ImageX) or nameof(ViewportMeasurementViewModel.Point1ImageY) or nameof(ViewportMeasurementViewModel.VertexImageX) or nameof(ViewportMeasurementViewModel.VertexImageY) or nameof(ViewportMeasurementViewModel.Point2ImageX) or nameof(ViewportMeasurementViewModel.Point2ImageY) or nameof(ViewportMeasurementViewModel.PreviewPointImageX) or nameof(ViewportMeasurementViewModel.PreviewPointImageY) or nameof(ViewportMeasurementViewModel.IsComplete) or nameof(ViewportMeasurementViewModel.IsSelected) or nameof(ViewportMeasurementViewModel.EllipseData) or nameof(ViewportMeasurementViewModel.EllipseOverlayLabelText) or nameof(ViewportMeasurementViewModel.RectangleData) or nameof(ViewportMeasurementViewModel.RectangleOverlayLabelText) or nameof(ViewportMeasurementViewModel.LabelText))
+            {
+                UpdateOverlay();
+            }
         }
 
         private void OnMeasurementsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -373,6 +412,32 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
 
         private void OnUnloaded(object sender, RoutedEventArgs e) => DetachTile(Tile);
 
+        private void SubscribeMeasurement(ViewportMeasurementViewModel measurement)
+        {
+            if (_subscribedMeasurements.Add(measurement)) measurement.PropertyChanged += OnMeasurementPropertyChanged;
+        }
+
+        private void SynchronizeMeasurementSubscriptions()
+        {
+            var currentMeasurements = _attachedMeasurements is null ? [] : new HashSet<ViewportMeasurementViewModel>(_attachedMeasurements);
+            var removedMeasurements = new List<ViewportMeasurementViewModel>();
+            foreach (var measurement in _attachedMeasurementItems)
+            {
+                if (!currentMeasurements.Contains(measurement)) removedMeasurements.Add(measurement);
+            }
+
+            foreach (var measurement in removedMeasurements)
+            {
+                _attachedMeasurementItems.Remove(measurement);
+                UnsubscribeIfDetached(measurement);
+            }
+
+            foreach (var measurement in currentMeasurements)
+            {
+                if (_attachedMeasurementItems.Add(measurement)) SubscribeMeasurement(measurement);
+            }
+        }
+
         private bool TryConvertImagePointToHostPosition(double imageX, double imageY, out Point position)
         {
             position = default;
@@ -392,9 +457,21 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
             return true;
         }
 
+        private bool TryCreateViewportGeometry(out ViewportImageGeometry geometry)
+        {
+            geometry = default;
+            return ViewportImageGeometryCalculator.TryCreate(Tile?.CurrentDicomFrame, this, Tile?.ZoomFactor ?? ViewportImageGeometryCalculator.DefaultZoomFactor, Tile?.PanOffsetX ?? 0.0, Tile?.PanOffsetY ?? 0.0, Tile?.Rotation ?? ViewportRotation.None, Tile?.IsFlippedHorizontally ?? false, Tile?.IsFlippedVertically ?? false, out geometry) && geometry.Placement.IsValid;
+        }
+
         private bool TryDrawCompletedMeasurement(ViewportMeasurementViewModel measurement)
         {
             if (!measurement.IsComplete) return false;
+            if (measurement.MeasurementType == MeasurementType.Ellipse)
+            {
+                if (measurement.EllipseData is not { } ellipseData || !TryCreateViewportGeometry(out var ellipseViewportGeometry)) return false;
+                DrawEllipse(EllipseOverlayGeometry.Create(ellipseData), ellipseViewportGeometry, isDraft: false, measurement.IsSelected, measurement.EllipseOverlayLabelText);
+                return true;
+            }
             if (measurement.MeasurementType == MeasurementType.Rectangle)
             {
                 if (measurement.RectangleData is not { } rectangleData || !TryCreateViewportGeometry(out var viewportGeometry)) return false;
@@ -431,6 +508,24 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
             if (measurement.IsComplete || !TryConvertImagePointToHostPosition(measurement.Point1ImageX, measurement.Point1ImageY, out var point1)) return false;
             DrawMarker(point1, isSelected: false, measurement.AngleMode);
 
+            if (measurement.MeasurementType == MeasurementType.Ellipse)
+            {
+                if (!measurement.PreviewPointImageX.HasValue || !measurement.PreviewPointImageY.HasValue || !TryConvertImagePointToHostPosition(measurement.PreviewPointImageX.Value, measurement.PreviewPointImageY.Value, out var previewPoint)) return true;
+                double width = Math.Abs(measurement.PreviewPointImageX.Value - measurement.Point1ImageX), height = Math.Abs(measurement.PreviewPointImageY.Value - measurement.Point1ImageY);
+                if (width > 0 && height > 0 && TryCreateViewportGeometry(out var viewportGeometry))
+                {
+                    EllipseMeasurementData previewData = new()
+                    {
+                        Center = new Point2D { X = measurement.Point1ImageX / 2.0 + measurement.PreviewPointImageX.Value / 2.0, Y = measurement.Point1ImageY / 2.0 + measurement.PreviewPointImageY.Value / 2.0 },
+                        Width = width,
+                        Height = height,
+                        RotationDegrees = 0
+                    };
+                    DrawEllipse(EllipseOverlayGeometry.Create(previewData), viewportGeometry, isDraft: true, isSelected: false);
+                }
+                DrawMarker(previewPoint, isSelected: false, measurement.AngleMode);
+                return true;
+            }
             if (measurement.MeasurementType == MeasurementType.Rectangle)
             {
                 if (!measurement.PreviewPointImageX.HasValue || !measurement.PreviewPointImageY.HasValue || !TryConvertImagePointToHostPosition(measurement.PreviewPointImageX.Value, measurement.PreviewPointImageY.Value, out var previewPoint)) return true;
@@ -462,6 +557,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
             DrawMarker(firstPreviewPoint, isSelected: false, measurement.AngleMode);
             if (measurement.MeasurementType == MeasurementType.Length && !string.IsNullOrWhiteSpace(measurement.PreviewLabelText)) DrawLabel(measurement.PreviewLabelText, point1, firstPreviewPoint, GetAngleBrush(AngleMeasurementMode.Inner));
             return true;
+        }
+
+        private void UnsubscribeIfDetached(ViewportMeasurementViewModel measurement)
+        {
+            if (_attachedMeasurementItems.Contains(measurement) || ReferenceEquals(_attachedActiveDraft, measurement)) return;
+            if (_subscribedMeasurements.Remove(measurement)) measurement.PropertyChanged -= OnMeasurementPropertyChanged;
         }
 
         private void UpdateOverlay()

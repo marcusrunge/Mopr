@@ -6,9 +6,11 @@ using System.Windows;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports
 {
-    internal enum EllipseInteractionMode { None, Move, Resize, Rotate }
+    internal enum EllipseInteractionMode
+    { None, Move, Resize, Rotate }
 
-    internal enum EllipseResizeHandle { North, South, East, West, NorthEast, NorthWest, SouthEast, SouthWest }
+    internal enum EllipseResizeHandle
+    { North, South, East, West, NorthEast, NorthWest, SouthEast, SouthWest }
 
     internal sealed class EllipseHandleLayout
     {
@@ -22,7 +24,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports
         }
 
         public Point NorthHandle { get; }
+
         public IReadOnlyDictionary<EllipseResizeHandle, Point> ResizeHandles => _resizeHandles;
+
         public Point RotationHandle { get; }
 
         public static EllipseHandleLayout Create(EllipseOverlayGeometry ellipse, ViewportImageGeometry viewportGeometry, double rotationHandleGapDip = 22.0)
@@ -58,6 +62,30 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports
 
             Point rotationHandle = northHandle + outward * rotationHandleGapDip;
             return new EllipseHandleLayout(handles, northHandle, rotationHandle);
+        }
+
+        public bool TryHit(Point hostPoint, double tolerance, out EllipseInteractionMode mode, out EllipseResizeHandle resizeHandle)
+        {
+            mode = EllipseInteractionMode.None;
+            resizeHandle = default;
+
+            if (!double.IsFinite(hostPoint.X) || !double.IsFinite(hostPoint.Y) || !double.IsFinite(tolerance) || tolerance < 0) return false;
+
+            if ((hostPoint - RotationHandle).Length <= tolerance)
+            {
+                mode = EllipseInteractionMode.Rotate;
+                return true;
+            }
+
+            foreach (KeyValuePair<EllipseResizeHandle, Point> handle in _resizeHandles)
+            {
+                if ((hostPoint - handle.Value).Length > tolerance) continue;
+                mode = EllipseInteractionMode.Resize;
+                resizeHandle = handle.Key;
+                return true;
+            }
+
+            return false;
         }
     }
 

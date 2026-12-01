@@ -20,6 +20,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
     {
         private readonly ICore _core;
         private readonly IImagingMeasurementContext _measurementContext;
+        private int _currentSlice = 1;
+        private DelegateCommand<IList?>? _deleteSelectedMeasurementsCommand;
+        private PropertyItemViewModel? _ellipseAverageProperty, _ellipseMajorAxisProperty, _ellipseMaximumProperty, _ellipseMinimumProperty, _ellipseMinorAxisProperty, _ellipseOrientationProperty, _ellipsePixelCountProperty;
         private ViewportMeasurementViewModel? _observedSelectedMeasurement;
         private PropertyItemViewModel? _rectangleAverageProperty;
         private PropertyItemViewModel? _rectangleHeightProperty;
@@ -30,11 +33,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private PropertyItemViewModel? _rectangleOrientationProperty;
         private PropertyItemViewModel? _rectanglePixelCountProperty;
         private PropertyItemViewModel? _rectangleWidthProperty;
-        private int _currentSlice = 1;
-        private DelegateCommand<IList?>? _deleteSelectedMeasurementsCommand;
         private SeriesInfo? _selectedSeries;
         private StudyInfo? _selectedStudy;
-
+        private int _selectedTabIndex;
         public PropertiesPanelViewModel(ICore core, IImagingMeasurementContext measurementContext)
         {
             _core = core;
@@ -47,7 +48,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _core.ImagingService!.ImagingViewportService!.StateChanged += OnViewportStateChanged;
             _measurementContext.PropertyChanged += OnMeasurementContextPropertyChanged;
 
-            _currentSlice = _core.ImagingService!.ImagingViewportService!.State.CurrentSlice;
+            _core.ImagingService!.ImagingToolService!.ActiveToolChanged += OnActiveToolChanged;
+
+            if (_core.ImagingService.ImagingToolService.ActiveTool == ImagingTool.Measure) ShowMeasurements();
+
+            _currentSlice = _core.ImagingService.ImagingViewportService!.State.CurrentSlice;
 
             ApplySelection(_core.ImagingService!.ImagingSelectionService!.SelectedStudy, _core.ImagingService!.ImagingSelectionService!.SelectedSeries);
         }
@@ -57,11 +62,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public DelegateCommand<IList?> DeleteSelectedMeasurementsCommand => _deleteSelectedMeasurementsCommand ??= new DelegateCommand<IList?>(DeleteSelectedMeasurements);
 
-        public bool HasSelectedMeasurement => _measurementContext.HasSelectedMeasurement;
         public bool HasSelectedAngleMeasurement => SelectedMeasurement?.MeasurementType == MeasurementType.Angle;
-
+        public bool HasSelectedMeasurement => _measurementContext.HasSelectedMeasurement;
         public ObservableCollection<PropertyItemViewModel> Properties { get; }
-        public ObservableCollection<PropertyItemViewModel> SelectedMeasurementProperties { get; }
 
         public ViewportMeasurementViewModel? SelectedMeasurement
         {
@@ -76,6 +79,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 RaisePropertyChanged(nameof(HasSelectedAngleMeasurement));
             }
         }
+
+        public ObservableCollection<PropertyItemViewModel> SelectedMeasurementProperties { get; }
 
         public SeriesInfo? SelectedSeries
         {
@@ -103,6 +108,16 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             }
         }
 
+        public int SelectedTabIndex
+        {
+            get => _selectedTabIndex;
+            set
+            {
+                if (value is < 0 or > 1) return;
+                SetProperty(ref _selectedTabIndex, value);
+            }
+        }
+
         public string Subtitle => SelectedSeries == null ? Resources.PropertiesPanel_Series_None : $"{SelectedSeries.Modality} · {SelectedSeries.ImageCount} {Resources.PropertiesPanel_Images}";
 
         public string Title => SelectedSeries == null ? Resources.PropertiesPanel_Propterties : SelectedSeries.Name;
@@ -111,11 +126,19 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         {
             _core.ImagingService!.ImagingSelectionService!.SelectedSeriesChanged -= OnSelectedSeriesChanged;
             _core.ImagingService!.ImagingViewportService!.StateChanged -= OnViewportStateChanged;
+            _core.ImagingService!.ImagingToolService!.ActiveToolChanged -= OnActiveToolChanged;
             _measurementContext.PropertyChanged -= OnMeasurementContextPropertyChanged;
             DetachSelectedMeasurement();
 
             base.Destroy();
         }
+
+        public void ShowMeasurements()
+        {
+            if (SelectedTabIndex != 1) SelectedTabIndex = 1;
+        }
+
+        private static string GetLocalizedResource(string key) => Resources.ResourceManager.GetString(key, System.Globalization.CultureInfo.CurrentUICulture) ?? throw new InvalidOperationException($"The imaging resource '{key}' is missing.");
 
         private void AddDicomMetadata(DicomFileMetadata metadata)
         {
@@ -162,12 +185,28 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         private void AddSection(string title) => Properties.Add(new PropertyItemViewModel(name: title, value: string.Empty, isSection: true));
 
+        private PropertyItemViewModel AddSelectedMeasurementProperty(string name, string value)
+        {
+            var property = new PropertyItemViewModel(name, value);
+            SelectedMeasurementProperties.Add(property);
+            return property;
+        }
+
         private void ApplySelection(StudyInfo? study, SeriesInfo? series)
         {
             SelectedStudy = study;
             SelectedSeries = series;
 
             RebuildProperties();
+        }
+
+        private void AttachSelectedMeasurement()
+        {
+            ViewportMeasurementViewModel? selectedMeasurement = SelectedMeasurement;
+            if (ReferenceEquals(_observedSelectedMeasurement, selectedMeasurement)) return;
+            DetachSelectedMeasurement();
+            _observedSelectedMeasurement = selectedMeasurement;
+            _observedSelectedMeasurement?.PropertyChanged += OnSelectedMeasurementPropertyChanged;
         }
 
         private void DeleteSelectedMeasurements(IList? selectedItems)
@@ -197,6 +236,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RaiseMeasurementPropertiesChanged();
         }
 
+        private void DetachSelectedMeasurement()
+        {
+            _observedSelectedMeasurement?.PropertyChanged -= OnSelectedMeasurementPropertyChanged;
+            _observedSelectedMeasurement = null;
+        }
+
         private DicomFileMetadata? GetCurrentDicomMetadata()
         {
             if (SelectedSeries == null)
@@ -221,6 +266,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             return metadata[index];
         }
 
+        private void OnActiveToolChanged(object? sender, ImagingToolChangedEventArgs e)
+        {
+            if (e.NewTool == ImagingTool.Measure) ShowMeasurements();
+        }
+
         private void OnMeasurementContextPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (!string.Equals(e.PropertyName, nameof(IImagingMeasurementContext.ActiveMeasurements), StringComparison.Ordinal)
@@ -229,6 +279,69 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
             if (!ReferenceEquals(_observedSelectedMeasurement, SelectedMeasurement)) RebuildSelectedMeasurementProperties();
             RaiseMeasurementPropertiesChanged();
+        }
+
+        private void OnSelectedMeasurementPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (sender is not ViewportMeasurementViewModel measurement || !ReferenceEquals(measurement, SelectedMeasurement)) return;
+
+            if (measurement.MeasurementType == MeasurementType.Ellipse)
+            {
+                if (e.PropertyName is null or "" or
+                    nameof(ViewportMeasurementViewModel.EllipseData) or
+                    nameof(ViewportMeasurementViewModel.EllipseMajorAxis) or
+                    nameof(ViewportMeasurementViewModel.EllipseMinorAxis) or
+                    nameof(ViewportMeasurementViewModel.EllipseMajorAxisText) or
+                    nameof(ViewportMeasurementViewModel.EllipseMinorAxisText) or
+                    nameof(ViewportMeasurementViewModel.EllipseOrientationDegrees) or
+                    nameof(ViewportMeasurementViewModel.EllipseOrientationText))
+                {
+                    UpdateLiveEllipseProperties(measurement);
+                }
+
+                if (e.PropertyName is null or "" or
+                    nameof(ViewportMeasurementViewModel.EllipsePixelCount) or
+                    nameof(ViewportMeasurementViewModel.EllipseMinimum) or
+                    nameof(ViewportMeasurementViewModel.EllipseMaximum) or
+                    nameof(ViewportMeasurementViewModel.EllipseAverage) or
+                    nameof(ViewportMeasurementViewModel.EllipseMinimumText) or
+                    nameof(ViewportMeasurementViewModel.EllipseMaximumText) or
+                    nameof(ViewportMeasurementViewModel.EllipseAverageText))
+                {
+                    UpdateEllipseStatisticsProperties(measurement);
+                }
+
+                return;
+            }
+
+            if (measurement.MeasurementType != MeasurementType.Rectangle) return;
+
+            if (e.PropertyName is null or "" or
+                nameof(ViewportMeasurementViewModel.RectangleCenterImageX) or
+                nameof(ViewportMeasurementViewModel.RectangleCenterImageY) or
+                nameof(ViewportMeasurementViewModel.RectangleImagePositionXText) or
+                nameof(ViewportMeasurementViewModel.RectangleImagePositionYText) or
+                nameof(ViewportMeasurementViewModel.RectangleWidth) or
+                nameof(ViewportMeasurementViewModel.RectangleHeight) or
+                nameof(ViewportMeasurementViewModel.RectangleWidthText) or
+                nameof(ViewportMeasurementViewModel.RectangleHeightText) or
+                nameof(ViewportMeasurementViewModel.RectangleOrientationDegrees) or
+                nameof(ViewportMeasurementViewModel.RectangleOrientationText))
+            {
+                UpdateLiveRectangleProperties(measurement);
+            }
+
+            if (e.PropertyName is null or "" or
+                nameof(ViewportMeasurementViewModel.RectanglePixelCount) or
+                nameof(ViewportMeasurementViewModel.RectangleMinimum) or
+                nameof(ViewportMeasurementViewModel.RectangleMaximum) or
+                nameof(ViewportMeasurementViewModel.RectangleAverage) or
+                nameof(ViewportMeasurementViewModel.RectangleMinimumText) or
+                nameof(ViewportMeasurementViewModel.RectangleMaximumText) or
+                nameof(ViewportMeasurementViewModel.RectangleAverageText))
+            {
+                UpdateRectangleStatisticsProperties(measurement);
+            }
         }
 
         private void OnSelectedSeriesChanged(object? sender, SeriesSelectionChangedEventArgs e) => ApplySelection(e.SelectedStudy, e.SelectedSeries);
@@ -244,84 +357,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
             RebuildProperties();
         }
-
-        private void RebuildSelectedMeasurementProperties()
-        {
-            ResetSelectedMeasurementPropertyReferences();
-            SelectedMeasurementProperties.Clear();
-            AttachSelectedMeasurement();
-            if (SelectedMeasurement is not { MeasurementType: MeasurementType.Rectangle } rectangle) return;
-            _rectangleWidthProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleWidth"), rectangle.RectangleWidthText);
-            _rectangleHeightProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleHeight"), rectangle.RectangleHeightText);
-            _rectangleOrientationProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleOrientation"), rectangle.RectangleOrientationText);
-            _rectangleImagePositionXProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleImagePositionX"), rectangle.RectangleImagePositionXText);
-            _rectangleImagePositionYProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleImagePositionY"), rectangle.RectangleImagePositionYText);
-            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_FrameIndex"), rectangle.FrameIndex?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "-");
-            _rectanglePixelCountProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectanglePixelCount"), rectangle.RectanglePixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture));
-            _rectangleMinimumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleMinimum"), rectangle.RectangleMinimumText);
-            _rectangleMaximumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleMaximum"), rectangle.RectangleMaximumText);
-            _rectangleAverageProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleAverage"), rectangle.RectangleAverageText);
-        }
-
-        private PropertyItemViewModel AddSelectedMeasurementProperty(string name, string value)
-        {
-            var property = new PropertyItemViewModel(name, value);
-            SelectedMeasurementProperties.Add(property);
-            return property;
-        }
-
-        private void AttachSelectedMeasurement()
-        {
-            ViewportMeasurementViewModel? selectedMeasurement = SelectedMeasurement;
-            if (ReferenceEquals(_observedSelectedMeasurement, selectedMeasurement)) return;
-            DetachSelectedMeasurement();
-            _observedSelectedMeasurement = selectedMeasurement;
-            if (_observedSelectedMeasurement != null) _observedSelectedMeasurement.PropertyChanged += OnSelectedMeasurementPropertyChanged;
-        }
-
-        private void DetachSelectedMeasurement()
-        {
-            if (_observedSelectedMeasurement != null) _observedSelectedMeasurement.PropertyChanged -= OnSelectedMeasurementPropertyChanged;
-            _observedSelectedMeasurement = null;
-        }
-
-        private void OnSelectedMeasurementPropertyChanged(object? sender, PropertyChangedEventArgs e)
-        {
-            if (sender is not ViewportMeasurementViewModel { MeasurementType: MeasurementType.Rectangle } rectangle || !ReferenceEquals(rectangle, SelectedMeasurement)) return;
-            if (e.PropertyName is null or "" or nameof(ViewportMeasurementViewModel.RectangleCenterImageX) or nameof(ViewportMeasurementViewModel.RectangleCenterImageY) or nameof(ViewportMeasurementViewModel.RectangleImagePositionXText) or nameof(ViewportMeasurementViewModel.RectangleImagePositionYText) or nameof(ViewportMeasurementViewModel.RectangleWidth) or nameof(ViewportMeasurementViewModel.RectangleHeight) or nameof(ViewportMeasurementViewModel.RectangleWidthText) or nameof(ViewportMeasurementViewModel.RectangleHeightText) or nameof(ViewportMeasurementViewModel.RectangleOrientationDegrees) or nameof(ViewportMeasurementViewModel.RectangleOrientationText)) UpdateLiveRectangleProperties(rectangle);
-            if (e.PropertyName is null or "" or nameof(ViewportMeasurementViewModel.RectanglePixelCount) or nameof(ViewportMeasurementViewModel.RectangleMinimum) or nameof(ViewportMeasurementViewModel.RectangleMaximum) or nameof(ViewportMeasurementViewModel.RectangleAverage) or nameof(ViewportMeasurementViewModel.RectangleMinimumText) or nameof(ViewportMeasurementViewModel.RectangleMaximumText) or nameof(ViewportMeasurementViewModel.RectangleAverageText)) UpdateRectangleStatisticsProperties(rectangle);
-        }
-
-        private void UpdateLiveRectangleProperties(ViewportMeasurementViewModel rectangle)
-        {
-            if (_rectangleWidthProperty != null) _rectangleWidthProperty.Value = rectangle.RectangleWidthText;
-            if (_rectangleHeightProperty != null) _rectangleHeightProperty.Value = rectangle.RectangleHeightText;
-            if (_rectangleOrientationProperty != null) _rectangleOrientationProperty.Value = rectangle.RectangleOrientationText;
-            if (_rectangleImagePositionXProperty != null) _rectangleImagePositionXProperty.Value = rectangle.RectangleImagePositionXText;
-            if (_rectangleImagePositionYProperty != null) _rectangleImagePositionYProperty.Value = rectangle.RectangleImagePositionYText;
-        }
-
-        private void UpdateRectangleStatisticsProperties(ViewportMeasurementViewModel rectangle)
-        {
-            if (_rectanglePixelCountProperty != null) _rectanglePixelCountProperty.Value = rectangle.RectanglePixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture);
-            if (_rectangleMinimumProperty != null) _rectangleMinimumProperty.Value = rectangle.RectangleMinimumText;
-            if (_rectangleMaximumProperty != null) _rectangleMaximumProperty.Value = rectangle.RectangleMaximumText;
-            if (_rectangleAverageProperty != null) _rectangleAverageProperty.Value = rectangle.RectangleAverageText;
-        }
-
-        private void ResetSelectedMeasurementPropertyReferences()
-        {
-            _rectangleWidthProperty = null;
-            _rectangleHeightProperty = null;
-            _rectangleOrientationProperty = null;
-            _rectangleImagePositionXProperty = null;
-            _rectangleImagePositionYProperty = null;
-            _rectanglePixelCountProperty = null;
-            _rectangleMinimumProperty = null;
-            _rectangleMaximumProperty = null;
-            _rectangleAverageProperty = null;
-        }
-        private static string GetLocalizedResource(string key) => Resources.ResourceManager.GetString(key, System.Globalization.CultureInfo.CurrentUICulture) ?? throw new InvalidOperationException($"The imaging resource '{key}' is missing.");
 
         private void RaiseMeasurementPropertiesChanged()
         {
@@ -370,6 +405,89 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             {
                 AddDicomMetadata(currentMetadata);
             }
+        }
+
+        private void RebuildSelectedMeasurementProperties()
+        {
+            ResetSelectedMeasurementPropertyReferences();
+            SelectedMeasurementProperties.Clear();
+            AttachSelectedMeasurement();
+            if (SelectedMeasurement is { MeasurementType: MeasurementType.Ellipse } ellipse)
+            {
+                _ellipseMajorAxisProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_EllipseMajorAxis"), ellipse.EllipseMajorAxisText);
+                _ellipseMinorAxisProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_EllipseMinorAxis"), ellipse.EllipseMinorAxisText);
+                _ellipseOrientationProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_EllipseOrientation"), ellipse.EllipseOrientationText);
+                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_FrameIndex"), ellipse.FrameIndex?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "-");
+                _ellipsePixelCountProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_EllipsePixelCount"), ellipse.EllipsePixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture));
+                _ellipseMinimumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_EllipseMinimum"), ellipse.EllipseMinimumText);
+                _ellipseMaximumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_EllipseMaximum"), ellipse.EllipseMaximumText);
+                _ellipseAverageProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_EllipseAverage"), ellipse.EllipseAverageText);
+                return;
+            }
+
+            if (SelectedMeasurement is not { MeasurementType: MeasurementType.Rectangle } rectangle) return;
+            _rectangleWidthProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleWidth"), rectangle.RectangleWidthText);
+            _rectangleHeightProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleHeight"), rectangle.RectangleHeightText);
+            _rectangleOrientationProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleOrientation"), rectangle.RectangleOrientationText);
+            _rectangleImagePositionXProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleImagePositionX"), rectangle.RectangleImagePositionXText);
+            _rectangleImagePositionYProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleImagePositionY"), rectangle.RectangleImagePositionYText);
+            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_FrameIndex"), rectangle.FrameIndex?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "-");
+            _rectanglePixelCountProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectanglePixelCount"), rectangle.RectanglePixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture));
+            _rectangleMinimumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleMinimum"), rectangle.RectangleMinimumText);
+            _rectangleMaximumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleMaximum"), rectangle.RectangleMaximumText);
+            _rectangleAverageProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleAverage"), rectangle.RectangleAverageText);
+        }
+
+        private void ResetSelectedMeasurementPropertyReferences()
+        {
+            _ellipseMajorAxisProperty = null;
+            _ellipseMinorAxisProperty = null;
+            _ellipseOrientationProperty = null;
+            _ellipsePixelCountProperty = null;
+            _ellipseMinimumProperty = null;
+            _ellipseMaximumProperty = null;
+            _ellipseAverageProperty = null;
+            _rectangleWidthProperty = null;
+            _rectangleHeightProperty = null;
+            _rectangleOrientationProperty = null;
+            _rectangleImagePositionXProperty = null;
+            _rectangleImagePositionYProperty = null;
+            _rectanglePixelCountProperty = null;
+            _rectangleMinimumProperty = null;
+            _rectangleMaximumProperty = null;
+            _rectangleAverageProperty = null;
+        }
+
+        private void UpdateEllipseStatisticsProperties(ViewportMeasurementViewModel ellipse)
+        {
+            _ellipsePixelCountProperty?.Value = ellipse.EllipsePixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture);
+            _ellipseMinimumProperty?.Value = ellipse.EllipseMinimumText;
+            _ellipseMaximumProperty?.Value = ellipse.EllipseMaximumText;
+            _ellipseAverageProperty?.Value = ellipse.EllipseAverageText;
+        }
+
+        private void UpdateLiveEllipseProperties(ViewportMeasurementViewModel ellipse)
+        {
+            _ellipseMajorAxisProperty?.Value = ellipse.EllipseMajorAxisText;
+            _ellipseMinorAxisProperty?.Value = ellipse.EllipseMinorAxisText;
+            _ellipseOrientationProperty?.Value = ellipse.EllipseOrientationText;
+        }
+
+        private void UpdateLiveRectangleProperties(ViewportMeasurementViewModel rectangle)
+        {
+            _rectangleWidthProperty?.Value = rectangle.RectangleWidthText;
+            _rectangleHeightProperty?.Value = rectangle.RectangleHeightText;
+            _rectangleOrientationProperty?.Value = rectangle.RectangleOrientationText;
+            _rectangleImagePositionXProperty?.Value = rectangle.RectangleImagePositionXText;
+            _rectangleImagePositionYProperty?.Value = rectangle.RectangleImagePositionYText;
+        }
+
+        private void UpdateRectangleStatisticsProperties(ViewportMeasurementViewModel rectangle)
+        {
+            _rectanglePixelCountProperty?.Value = rectangle.RectanglePixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture);
+            _rectangleMinimumProperty?.Value = rectangle.RectangleMinimumText;
+            _rectangleMaximumProperty?.Value = rectangle.RectangleMaximumText;
+            _rectangleAverageProperty?.Value = rectangle.RectangleAverageText;
         }
     }
 }

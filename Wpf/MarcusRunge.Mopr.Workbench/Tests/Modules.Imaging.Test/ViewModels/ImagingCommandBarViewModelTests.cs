@@ -139,14 +139,18 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
         }
 
         [Fact]
-        public void Measurement_Type_Selection_Should_Be_Shared_With_Rectangle_And_Existing_Types()
+        public void Measurement_Type_Selection_Should_Be_Shared_With_Ellipse_Rectangle_And_Existing_Types()
         {
             var context = new ImagingCommandBarViewModelTestContext();
 
-            context.ViewModel.ActiveMeasurementType = Contracts.Enums.MeasurementType.Rectangle;
+            context.ViewModel.ActiveMeasurementType = Contracts.Enums.MeasurementType.Ellipse;
 
-            Assert.Equal(Contracts.Enums.MeasurementType.Rectangle, context.MeasurementTypeSelectionService.ActiveMeasurementType);
-            Assert.Equal([Contracts.Enums.MeasurementType.Length, Contracts.Enums.MeasurementType.Angle, Contracts.Enums.MeasurementType.Rectangle], context.ViewModel.MeasurementTypes);
+            Assert.Equal(Contracts.Enums.MeasurementType.Ellipse, context.MeasurementTypeSelectionService.ActiveMeasurementType);
+            Assert.Equal([Contracts.Enums.MeasurementType.Length, Contracts.Enums.MeasurementType.Angle, Contracts.Enums.MeasurementType.Ellipse, Contracts.Enums.MeasurementType.Rectangle], context.ViewModel.MeasurementTypes);
+
+            context.MeasurementTypeSelectionService.SetActiveMeasurementType(Contracts.Enums.MeasurementType.Rectangle);
+
+            Assert.Equal(Contracts.Enums.MeasurementType.Rectangle, context.ViewModel.ActiveMeasurementType);
         }
 
         [Fact]

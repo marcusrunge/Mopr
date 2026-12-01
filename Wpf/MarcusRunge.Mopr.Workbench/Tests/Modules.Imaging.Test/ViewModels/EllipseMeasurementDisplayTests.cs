@@ -13,7 +13,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
         public void EllipseOverlayLabel_Should_Use_Average_When_Unselected_And_Details_When_Selected()
         {
             ViewportMeasurementViewModel measurement = CreateMeasurement();
-            measurement.RefreshEllipseStatistics(CreateFrame());
+            DicomImageFrame frame = CreateFrame();
+            measurement.SetDicomFrameContext(frame);
+            measurement.RefreshEllipseStatistics(frame);
 
             string unselected = measurement.EllipseOverlayLabelText;
             measurement.IsSelected = true;
@@ -29,12 +31,18 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
         {
             ViewportMeasurementViewModel measurement = CreateMeasurement();
 
+            measurement.SetDicomFrameContext(null);
             measurement.RefreshEllipseStatistics(null);
 
             Assert.False(measurement.HasEllipseStatistics);
             Assert.Equal(0, measurement.EllipsePixelCount);
-            Assert.Equal(0, measurement.EllipseMajorAxis);
-            Assert.Contains("Nicht", measurement.EllipseStatisticsDetailsText, StringComparison.OrdinalIgnoreCase);
+            Assert.Null(measurement.EllipseMinimum);
+            Assert.Null(measurement.EllipseMaximum);
+            Assert.Null(measurement.EllipseAverage);
+            Assert.Equal(6, measurement.EllipseMajorAxis, 10);
+            Assert.Equal(4, measurement.EllipseMinorAxis, 10);
+            Assert.Equal(EllipseAxisUnit.Pixels, measurement.EllipseAxisUnit);
+            Assert.False(string.IsNullOrWhiteSpace(measurement.EllipseStatisticsDetailsText));
         }
 
         [Fact]
@@ -43,6 +51,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             ViewportMeasurementViewModel measurement = CreateMeasurement();
             DicomImageFrame frame = CreateFrame();
 
+            measurement.SetDicomFrameContext(frame);
             measurement.RefreshEllipseStatistics(frame);
 
             Assert.True(measurement.HasEllipseStatistics);
@@ -63,19 +72,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             double[] values = new double[81];
             for (int index = 0; index < values.Length; index++) values[index] = index;
 
-            return new DicomImageFrame("test.dcm", "1.2.3", 0, 1, 9, 9, values, null, null, "MONOCHROME2", "CT")
-            {
-                PixelSpacingX = 0.5,
-                PixelSpacingY = 0.5
-            };
+            return new DicomImageFrame("test.dcm", "1.2.3", 0, 1, 9, 9, values, null, null, "MONOCHROME2", "CT") { PixelSpacingX = 0.5, PixelSpacingY = 0.5 };
         }
 
-        private static ViewportMeasurementViewModel CreateMeasurement() => ViewportMeasurementViewModel.CreateLoadedEllipse(Guid.NewGuid(), new EllipseMeasurementData
-        {
-            Center = new Point2D { X = 4.5, Y = 4.5 },
-            Width = 6,
-            Height = 4,
-            RotationDegrees = 30
-        }, null, null, DateTime.UtcNow, null);
+        private static ViewportMeasurementViewModel CreateMeasurement() => ViewportMeasurementViewModel.CreateLoadedEllipse(Guid.NewGuid(), new EllipseMeasurementData { Center = new Point2D { X = 4.5, Y = 4.5 }, Width = 6, Height = 4, RotationDegrees = 30 }, null, null, DateTime.UtcNow, null);
     }
 }

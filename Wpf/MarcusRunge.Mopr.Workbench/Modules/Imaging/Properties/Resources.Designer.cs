@@ -610,11 +610,65 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         }
         
         /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Average ähnelt.
+        /// </summary>
+        public static string Measurement_EllipseAverage {
+            get {
+                return ResourceManager.GetString("Measurement_EllipseAverage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die {0:0.#} {1} ähnelt.
         /// </summary>
         public static string Measurement_EllipseAxisFormat {
             get {
                 return ResourceManager.GetString("Measurement_EllipseAxisFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Major axis ähnelt.
+        /// </summary>
+        public static string Measurement_EllipseMajorAxis {
+            get {
+                return ResourceManager.GetString("Measurement_EllipseMajorAxis", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Maximum ähnelt.
+        /// </summary>
+        public static string Measurement_EllipseMaximum {
+            get {
+                return ResourceManager.GetString("Measurement_EllipseMaximum", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Minimum ähnelt.
+        /// </summary>
+        public static string Measurement_EllipseMinimum {
+            get {
+                return ResourceManager.GetString("Measurement_EllipseMinimum", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Minor axis ähnelt.
+        /// </summary>
+        public static string Measurement_EllipseMinorAxis {
+            get {
+                return ResourceManager.GetString("Measurement_EllipseMinorAxis", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Orientation ähnelt.
+        /// </summary>
+        public static string Measurement_EllipseOrientation {
+            get {
+                return ResourceManager.GetString("Measurement_EllipseOrientation", resourceCulture);
             }
         }
         
@@ -642,6 +696,15 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         public static string Measurement_EllipseOverlaySelectedFormat {
             get {
                 return ResourceManager.GetString("Measurement_EllipseOverlaySelectedFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Pixel count ähnelt.
+        /// </summary>
+        public static string Measurement_EllipsePixelCount {
+            get {
+                return ResourceManager.GetString("Measurement_EllipsePixelCount", resourceCulture);
             }
         }
         

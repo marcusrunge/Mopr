@@ -777,4 +777,25 @@
   <data name="Measurement_EllipseSummaryFormat" xml:space="preserve">
     <value>Major axis {0} · Minor axis {1} · {2} · {3}</value>
   </data>
+  <data name="Measurement_EllipseMajorAxis" xml:space="preserve">
+    <value>Major axis</value>
+  </data>
+  <data name="Measurement_EllipseMinorAxis" xml:space="preserve">
+    <value>Minor axis</value>
+  </data>
+  <data name="Measurement_EllipseOrientation" xml:space="preserve">
+    <value>Orientation</value>
+  </data>
+  <data name="Measurement_EllipsePixelCount" xml:space="preserve">
+    <value>Pixel count</value>
+  </data>
+  <data name="Measurement_EllipseMinimum" xml:space="preserve">
+    <value>Minimum</value>
+  </data>
+  <data name="Measurement_EllipseMaximum" xml:space="preserve">
+    <value>Maximum</value>
+  </data>
+  <data name="Measurement_EllipseAverage" xml:space="preserve">
+    <value>Average</value>
+  </data>
 </root>

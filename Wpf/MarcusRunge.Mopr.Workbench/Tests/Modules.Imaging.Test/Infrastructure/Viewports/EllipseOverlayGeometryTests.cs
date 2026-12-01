@@ -1,7 +1,6 @@
 ﻿using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
-using System;
 using System.Windows;
 using Xunit;
 
@@ -85,6 +84,24 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Infrastructure.Viewpor
             Assert.Equal(expectedHeight, result.Height, 10);
             Assert.Equal(expectedCenterX, result.Center.X, 10);
             Assert.Equal(expectedCenterY, result.Center.Y, 10);
+        }
+
+        [Fact]
+        public void HandleLayout_Should_Detect_All_Resize_Handles_And_Rotation_Handle()
+        {
+            EllipseOverlayGeometry geometry = EllipseOverlayGeometry.Create(CreateData(30));
+            ViewportImageGeometry viewportGeometry = CreateViewportGeometry();
+            EllipseHandleLayout handles = EllipseHandleLayout.Create(geometry, viewportGeometry);
+
+            foreach (KeyValuePair<EllipseResizeHandle, Point> handle in handles.ResizeHandles)
+            {
+                Assert.True(handles.TryHit(handle.Value, 1, out EllipseInteractionMode mode, out EllipseResizeHandle resizeHandle));
+                Assert.Equal(EllipseInteractionMode.Resize, mode);
+                Assert.Equal(handle.Key, resizeHandle);
+            }
+
+            Assert.True(handles.TryHit(handles.RotationHandle, 1, out EllipseInteractionMode rotationMode, out _));
+            Assert.Equal(EllipseInteractionMode.Rotate, rotationMode);
         }
 
         [Theory]
@@ -238,5 +255,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Infrastructure.Viewpor
             Height = 8,
             RotationDegrees = rotation
         };
+
+        private static ViewportImageGeometry CreateViewportGeometry() => new(fitScale: 1.0, zoomFactor: 1.0, offsetX: 0.0, offsetY: 0.0, frameWidth: 100, frameHeight: 100, rotation: ViewportRotation.None, isFlippedHorizontally: false, isFlippedVertically: false);
     }
 }
