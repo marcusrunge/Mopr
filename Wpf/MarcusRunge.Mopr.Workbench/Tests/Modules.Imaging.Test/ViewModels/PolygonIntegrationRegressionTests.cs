@@ -2,8 +2,6 @@ using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using MarcusRunge.Mopr.Workbench.Services.Dicom.Models;
-using System;
-using System.Collections.Generic;
 using Xunit;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
@@ -17,12 +15,20 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             DicomImageFrame frame = new("test.dcm", "1.2.3", 3, 5, 2, 2, [1, 2, 3, 4], null, null, "MONOCHROME2", "CT") { PixelSpacingX = 2, PixelSpacingY = 3 };
             measurement.SetDicomFrameContext(frame);
             Assert.Equal(3, measurement.FrameIndex);
-            Assert.Equal(4, measurement.PolygonPixelCount);
-            Assert.Equal(24, measurement.PolygonArea, 10);
-            Assert.Equal(20, measurement.PolygonPerimeter, 10);
+
+            // Three pixel centers are inside the triangle or exactly on its contour.
+            Assert.Equal(3, measurement.PolygonPixelCount);
+
+            // The triangle has an area of 2 px². Pixel spacing scales the physical
+            // area by 2 mm × 3 mm, resulting in 12 mm².
+            Assert.Equal(12, measurement.PolygonArea, 10);
+
+            // The physical edge lengths are 4 mm, 6 mm, and sqrt(52) mm.
+            Assert.Equal(10 + Math.Sqrt(52), measurement.PolygonPerimeter, 10);
+
             Assert.Equal(1, measurement.PolygonMinimum);
-            Assert.Equal(4, measurement.PolygonMaximum);
-            Assert.Equal(2.5, measurement.PolygonAverage);
+            Assert.Equal(3, measurement.PolygonMaximum);
+            Assert.Equal(2, measurement.PolygonAverage);
         }
 
         [Fact]

@@ -16,11 +16,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
     {
         private const double EllipseSelectionTolerance = 7.0;
         private const double RectangleSelectionTolerance = 7.0;
+        private Cursor? _ellipseDragCursor, _rectangleDragCursor, _polygonDragCursor;
         private FrameworkElement? _interactionHost;
         private bool _isEllipseDragging, _isRectangleDragging, _isPolygonDragging, _isPanDragging, _suppressNextContextMenuOpening;
         private bool _isWindowLevelDragging;
         private Point _panDragLastPosition;
-        private Cursor? _ellipseDragCursor, _rectangleDragCursor, _polygonDragCursor;
         private Point _windowLevelDragStartPosition;
 
         protected override void OnAttached()
@@ -92,13 +92,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
             UpdateInteractionCursor();
         }
 
-        private void CompletePanDrag()
-        {
-            if (!_isPanDragging) return;
-            _isPanDragging = false;
-            if (_interactionHost?.IsMouseCaptured == true) _interactionHost.ReleaseMouseCapture();
-        }
-
         private void CompleteEllipseDrag(bool cancel)
         {
             if (!_isEllipseDragging) return;
@@ -107,6 +100,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
             if (cancel) AssociatedObject.Tile?.CancelEllipseEdit(); else AssociatedObject.Tile?.CompleteEllipseEdit();
             if (_interactionHost?.IsMouseCaptured == true) _interactionHost.ReleaseMouseCapture();
             UpdateInteractionCursor();
+        }
+
+        private void CompletePanDrag()
+        {
+            if (!_isPanDragging) return;
+            _isPanDragging = false;
+            if (_interactionHost?.IsMouseCaptured == true) _interactionHost.ReleaseMouseCapture();
         }
 
         private void CompleteRectangleDrag(bool cancel)
@@ -596,21 +596,32 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
             return new ViewportPixelHoverInfo(AssociatedObject.ViewportId, pixelX, pixelY);
         }
 
-        private bool TryResolveRectangleCursor(Point hostPoint, out Cursor cursor)
+        private bool TryResolveRoiCursor(Point hostPoint, out Cursor cursor)
         {
             cursor = Cursors.Arrow;
+
             FrameworkElement? host = _interactionHost;
             ViewportTileViewModel? tile = AssociatedObject.Tile;
             DicomImageFrame? frame = tile?.CurrentDicomFrame;
-            if (host == null || tile == null || frame == null || AssociatedObject.IsWindowLevelActive) return false;
+
+            if (host is null || tile is null || frame is null || AssociatedObject.IsWindowLevelActive) return false;
             if (!ViewportImageGeometryCalculator.TryCreate(frame, host, tile.ZoomFactor, tile.PanOffsetX, tile.PanOffsetY, tile.Rotation, tile.IsFlippedHorizontally, tile.IsFlippedVertically, out ViewportImageGeometry geometry)) return false;
+
+            if (tile.TryGetPolygonInteractionTarget(hostPoint, geometry, RectangleSelectionTolerance, out PolygonInteractionMode polygonMode, out _))
+            {
+                cursor = PolygonInteractionCursorResolver.Resolve(polygonMode);
+                return true;
+            }
+
             if (tile.TryGetEllipseInteractionTarget(hostPoint, geometry, EllipseSelectionTolerance, out EllipseInteractionMode ellipseMode, out EllipseResizeHandle ellipseResizeHandle))
             {
                 cursor = EllipseInteractionCursorResolver.Resolve(ellipseMode, ellipseResizeHandle);
                 return true;
             }
-            if (!tile.TryGetRectangleInteractionTarget(hostPoint, geometry, RectangleSelectionTolerance, out RectangleInteractionMode mode, out RectangleResizeHandle resizeHandle)) return false;
-            cursor = RectangleInteractionCursorResolver.Resolve(mode, resizeHandle);
+
+            if (!tile.TryGetRectangleInteractionTarget(hostPoint, geometry, RectangleSelectionTolerance, out RectangleInteractionMode rectangleMode, out RectangleResizeHandle rectangleResizeHandle)) return false;
+
+            cursor = RectangleInteractionCursorResolver.Resolve(rectangleMode, rectangleResizeHandle);
             return true;
         }
 
@@ -618,14 +629,15 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
 
         private void UpdateInteractionCursor(Point hostPoint)
         {
-            if (_interactionHost == null) return;
-            if (_isPolygonDragging && _polygonDragCursor != null) { _interactionHost.Cursor = _polygonDragCursor; return; }
-            if (_isEllipseDragging && _ellipseDragCursor != null) { _interactionHost.Cursor = _ellipseDragCursor; return; }
-            if (_isRectangleDragging && _rectangleDragCursor != null) { _interactionHost.Cursor = _rectangleDragCursor; return; }
+            if (_interactionHost is null) return;
+            if (_isPolygonDragging && _polygonDragCursor is not null) { _interactionHost.Cursor = _polygonDragCursor; return; }
+            if (_isEllipseDragging && _ellipseDragCursor is not null) { _interactionHost.Cursor = _ellipseDragCursor; return; }
+            if (_isRectangleDragging && _rectangleDragCursor is not null) { _interactionHost.Cursor = _rectangleDragCursor; return; }
             if (!_interactionHost.IsMouseOver) { _interactionHost.ClearValue(FrameworkElement.CursorProperty); return; }
-            if (TryResolveRectangleCursor(hostPoint, out Cursor rectangleCursor)) { _interactionHost.Cursor = rectangleCursor; return; }
+            if (TryResolveRoiCursor(hostPoint, out Cursor roiCursor)) { _interactionHost.Cursor = roiCursor; return; }
 
             ViewportTileViewModel? tile = AssociatedObject.Tile;
+
             if (tile?.IsZoomActive == true && IsControlPressed()) { _interactionHost.Cursor = Cursors.ScrollNS; return; }
             if (tile?.IsPanActive == true) { _interactionHost.Cursor = Cursors.SizeAll; return; }
             if (AssociatedObject.IsMeasureActive) { _interactionHost.Cursor = Cursors.Cross; return; }

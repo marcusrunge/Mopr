@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <!-- 
     Microsoft ResX Schema 
@@ -796,6 +796,24 @@
     <value>Maximum</value>
   </data>
   <data name="Measurement_EllipseAverage" xml:space="preserve">
+    <value>Average</value>
+  </data>
+  <data name="Measurement_PolygonArea" xml:space="preserve">
+    <value>Area</value>
+  </data>
+  <data name="Measurement_PolygonPerimeter" xml:space="preserve">
+    <value>Perimeter</value>
+  </data>
+  <data name="Measurement_PolygonPixelCount" xml:space="preserve">
+    <value>Pixel count</value>
+  </data>
+  <data name="Measurement_PolygonMinimum" xml:space="preserve">
+    <value>Minimum</value>
+  </data>
+  <data name="Measurement_PolygonMaximum" xml:space="preserve">
+    <value>Maximum</value>
+  </data>
+  <data name="Measurement_PolygonAverage" xml:space="preserve">
     <value>Average</value>
   </data>
 </root>

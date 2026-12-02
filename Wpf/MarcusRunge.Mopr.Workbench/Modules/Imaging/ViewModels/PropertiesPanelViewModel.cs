@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models;
 using MarcusRunge.Mopr.Workbench.Core.Mvvm;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties;
@@ -24,6 +24,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private DelegateCommand<IList?>? _deleteSelectedMeasurementsCommand;
         private PropertyItemViewModel? _ellipseAverageProperty, _ellipseMajorAxisProperty, _ellipseMaximumProperty, _ellipseMinimumProperty, _ellipseMinorAxisProperty, _ellipseOrientationProperty, _ellipsePixelCountProperty;
         private ViewportMeasurementViewModel? _observedSelectedMeasurement;
+        private PropertyItemViewModel? _polygonAreaProperty, _polygonAverageProperty, _polygonMaximumProperty, _polygonMinimumProperty, _polygonPerimeterProperty, _polygonPixelCountProperty;
         private PropertyItemViewModel? _rectangleAverageProperty;
         private PropertyItemViewModel? _rectangleHeightProperty;
         private PropertyItemViewModel? _rectangleImagePositionXProperty;
@@ -314,6 +315,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 return;
             }
 
+            if (measurement.MeasurementType == MeasurementType.Polygon)
+            {
+                if (e.PropertyName is null or "" or nameof(ViewportMeasurementViewModel.PolygonData) or nameof(ViewportMeasurementViewModel.PolygonArea) or nameof(ViewportMeasurementViewModel.PolygonPerimeter)) UpdateLivePolygonProperties(measurement);
+                if (e.PropertyName is null or "" or nameof(ViewportMeasurementViewModel.PolygonData) or nameof(ViewportMeasurementViewModel.PolygonPixelCount) or nameof(ViewportMeasurementViewModel.PolygonMinimum) or nameof(ViewportMeasurementViewModel.PolygonMaximum) or nameof(ViewportMeasurementViewModel.PolygonAverage)) UpdatePolygonStatisticsProperties(measurement);
+                return;
+            }
+
             if (measurement.MeasurementType != MeasurementType.Rectangle) return;
 
             if (e.PropertyName is null or "" or
@@ -425,6 +433,18 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 return;
             }
 
+            if (SelectedMeasurement is { MeasurementType: MeasurementType.Polygon } polygon)
+            {
+                _polygonAreaProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonArea"), polygon.PolygonAreaText);
+                _polygonPerimeterProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonPerimeter"), polygon.PolygonPerimeterText);
+                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_FrameIndex"), polygon.FrameIndex?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "-");
+                _polygonPixelCountProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonPixelCount"), polygon.PolygonPixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture));
+                _polygonMinimumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonMinimum"), polygon.PolygonMinimumText);
+                _polygonMaximumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonMaximum"), polygon.PolygonMaximumText);
+                _polygonAverageProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonAverage"), polygon.PolygonAverageText);
+                return;
+            }
+
             if (SelectedMeasurement is not { MeasurementType: MeasurementType.Rectangle } rectangle) return;
             _rectangleWidthProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleWidth"), rectangle.RectangleWidthText);
             _rectangleHeightProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleHeight"), rectangle.RectangleHeightText);
@@ -447,6 +467,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _ellipseMinimumProperty = null;
             _ellipseMaximumProperty = null;
             _ellipseAverageProperty = null;
+            _polygonAreaProperty = null;
+            _polygonPerimeterProperty = null;
+            _polygonPixelCountProperty = null;
+            _polygonMinimumProperty = null;
+            _polygonMaximumProperty = null;
+            _polygonAverageProperty = null;
             _rectangleWidthProperty = null;
             _rectangleHeightProperty = null;
             _rectangleOrientationProperty = null;
@@ -471,6 +497,20 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _ellipseMajorAxisProperty?.Value = ellipse.EllipseMajorAxisText;
             _ellipseMinorAxisProperty?.Value = ellipse.EllipseMinorAxisText;
             _ellipseOrientationProperty?.Value = ellipse.EllipseOrientationText;
+        }
+
+        private void UpdateLivePolygonProperties(ViewportMeasurementViewModel polygon)
+        {
+            _polygonAreaProperty?.Value = polygon.PolygonAreaText;
+            _polygonPerimeterProperty?.Value = polygon.PolygonPerimeterText;
+        }
+
+        private void UpdatePolygonStatisticsProperties(ViewportMeasurementViewModel polygon)
+        {
+            _polygonPixelCountProperty?.Value = polygon.PolygonPixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture);
+            _polygonMinimumProperty?.Value = polygon.PolygonMinimumText;
+            _polygonMaximumProperty?.Value = polygon.PolygonMaximumText;
+            _polygonAverageProperty?.Value = polygon.PolygonAverageText;
         }
 
         private void UpdateLiveRectangleProperties(ViewportMeasurementViewModel rectangle)

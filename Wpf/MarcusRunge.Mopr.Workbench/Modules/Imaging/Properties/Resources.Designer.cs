@@ -790,6 +790,60 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         }
         
         /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Area ähnelt.
+        /// </summary>
+        public static string Measurement_PolygonArea {
+            get {
+                return ResourceManager.GetString("Measurement_PolygonArea", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Average ähnelt.
+        /// </summary>
+        public static string Measurement_PolygonAverage {
+            get {
+                return ResourceManager.GetString("Measurement_PolygonAverage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Maximum ähnelt.
+        /// </summary>
+        public static string Measurement_PolygonMaximum {
+            get {
+                return ResourceManager.GetString("Measurement_PolygonMaximum", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Minimum ähnelt.
+        /// </summary>
+        public static string Measurement_PolygonMinimum {
+            get {
+                return ResourceManager.GetString("Measurement_PolygonMinimum", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Perimeter ähnelt.
+        /// </summary>
+        public static string Measurement_PolygonPerimeter {
+            get {
+                return ResourceManager.GetString("Measurement_PolygonPerimeter", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Pixel count ähnelt.
+        /// </summary>
+        public static string Measurement_PolygonPixelCount {
+            get {
+                return ResourceManager.GetString("Measurement_PolygonPixelCount", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Average ähnelt.
         /// </summary>
         public static string Measurement_RectangleAverage {

@@ -285,7 +285,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         /// Gets a validated snapshot of the rectangle's canonical image-coordinate geometry.
         /// </summary>
         public PolygonMeasurementData? PolygonData => _polygonData?.CreateValidatedCopy();
-        public IReadOnlyList<Point2D> PolygonDraftPoints => _polygonDraftPoints.Select(point => new Point2D { X = point.X, Y = point.Y }).ToArray();
+        public IReadOnlyList<Point2D> PolygonDraftPoints => [.. _polygonDraftPoints.Select(point => new Point2D { X = point.X, Y = point.Y })];
         public bool CanCompletePolygon => MeasurementType == MeasurementType.Polygon && _polygonDraftPoints.Count >= 3;
         public bool IsPolygonEditing => _isPolygonEditing;
 
@@ -556,7 +556,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public bool CompletePolygon()
         {
             if (!CanCompletePolygon) return false;
-            try { _polygonData = new PolygonMeasurementData { Points = _polygonDraftPoints.Select(point => new Point2D { X = point.X, Y = point.Y }).ToList() }.CreateValidatedCopy(); }
+            try { _polygonData = new PolygonMeasurementData { Points = [.. _polygonDraftPoints.Select(point => new Point2D { X = point.X, Y = point.Y })] }.CreateValidatedCopy(); }
             catch (ArgumentException) { return false; }
             PreviewPointImageX = null;
             PreviewPointImageY = null;

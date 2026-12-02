@@ -12,6 +12,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
         private readonly ObservableCollection<ViewportMeasurementViewModel> _emptyMeasurements = [];
 
         private ViewportTileViewModel? _activeViewport;
+        private ObservableCollection<ViewportMeasurementViewModel>? _observedMeasurements;
 
         public ObservableCollection<ViewportMeasurementViewModel> ActiveMeasurements => _activeViewport?.Measurements ?? _emptyMeasurements;
 
@@ -71,14 +72,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
             _activeViewport.PropertyChanged -= OnActiveViewportPropertyChanged;
             _activeViewport.PropertyChanged += OnActiveViewportPropertyChanged;
 
-            _activeViewport.Measurements.CollectionChanged -= OnMeasurementsCollectionChanged;
-            _activeViewport.Measurements.CollectionChanged += OnMeasurementsCollectionChanged;
-
-            foreach (var measurement in _activeViewport.Measurements)
-            {
-                measurement.PropertyChanged -= OnMeasurementPropertyChanged;
-                measurement.PropertyChanged += OnMeasurementPropertyChanged;
-            }
+            AttachMeasurements(_activeViewport.Measurements);
         }
 
         private void DetachActiveViewport()
@@ -89,20 +83,30 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
             }
 
             _activeViewport.PropertyChanged -= OnActiveViewportPropertyChanged;
-            _activeViewport.Measurements.CollectionChanged -= OnMeasurementsCollectionChanged;
+            DetachMeasurements();
+        }
 
-            foreach (var measurement in _activeViewport.Measurements)
-            {
-                measurement.PropertyChanged -= OnMeasurementPropertyChanged;
-            }
+        private void AttachMeasurements(ObservableCollection<ViewportMeasurementViewModel> measurements)
+        {
+            if (ReferenceEquals(_observedMeasurements, measurements)) return;
+            DetachMeasurements();
+            _observedMeasurements = measurements;
+            _observedMeasurements.CollectionChanged += OnMeasurementsCollectionChanged;
+            foreach (ViewportMeasurementViewModel measurement in _observedMeasurements) { measurement.PropertyChanged -= OnMeasurementPropertyChanged; measurement.PropertyChanged += OnMeasurementPropertyChanged; }
+        }
+
+        private void DetachMeasurements()
+        {
+            if (_observedMeasurements is null) return;
+            _observedMeasurements.CollectionChanged -= OnMeasurementsCollectionChanged;
+            foreach (ViewportMeasurementViewModel measurement in _observedMeasurements) measurement.PropertyChanged -= OnMeasurementPropertyChanged;
+            _observedMeasurements = null;
         }
 
         private void OnActiveViewportPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(ViewportTileViewModel.SelectedMeasurement) || e.PropertyName == nameof(ViewportTileViewModel.Measurements) || e.PropertyName == nameof(ViewportTileViewModel.ActiveMeasurementDraft) || e.PropertyName == nameof(ViewportTileViewModel.MeasurementDisplayText))
-            {
-                RaiseMeasurementContextChanged();
-            }
+            if (e.PropertyName == nameof(ViewportTileViewModel.Measurements) && _activeViewport is not null) AttachMeasurements(_activeViewport.Measurements);
+            if (e.PropertyName == nameof(ViewportTileViewModel.SelectedMeasurement) || e.PropertyName == nameof(ViewportTileViewModel.Measurements) || e.PropertyName == nameof(ViewportTileViewModel.ActiveMeasurementDraft) || e.PropertyName == nameof(ViewportTileViewModel.MeasurementDisplayText)) RaiseMeasurementContextChanged();
         }
 
         private void OnMeasurementPropertyChanged(object? sender, PropertyChangedEventArgs e)

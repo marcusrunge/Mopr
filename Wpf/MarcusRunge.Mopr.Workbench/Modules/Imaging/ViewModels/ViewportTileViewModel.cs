@@ -26,47 +26,35 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         private readonly IImagingMeasurementSessionStore _measurementSessionStore;
 
+        private readonly ViewportMeasurementState _measurementState = new();
         private readonly string _title;
 
         private readonly ViewportTransformState _transformState = new();
 
         private readonly string _viewportId;
 
-        private ViewportMeasurementViewModel? _activeMeasurementDraft, _selectedMeasurement, _ellipseEditMeasurement, _rectangleEditMeasurement, _polygonEditMeasurement;
-        private EllipseOverlayGeometry? _ellipseEditGeometry;
-        private EllipseInteractionMode _ellipseInteractionMode;
         private EllipseResizeHandle _activeEllipseResizeHandle;
-        private Point _ellipseEditStartImage, _ellipseRotateStartVector;
-        private RectangleOverlayGeometry? _rectangleEditGeometry;
-        private RectangleInteractionMode _rectangleInteractionMode;
+        private ViewportMeasurementViewModel? _activeMeasurementDraft, _selectedMeasurement, _ellipseEditMeasurement, _rectangleEditMeasurement, _polygonEditMeasurement;
+        private MeasurementType _activeMeasurementType = MeasurementType.Length;
+        private int _activePolygonVertexIndex = -1;
         private RectangleResizeHandle _activeRectangleResizeHandle;
-        private Point _rectangleEditStartImage, _rectangleRotateStartVector, _polygonEditStartImage;
+        private ImagingTool _activeTool;
+        private DicomImageFrame? _currentDicomFrame;
+        private string? _currentFileName, _currentFilePath;
+        private ImageSource? _currentImage;
+        private int? _currentPixelX, _currentPixelY;
+        private int _currentSlice = 1, _sliceCount = 1;
+        private EllipseOverlayGeometry? _ellipseEditGeometry;
+        private Point _ellipseEditStartImage, _ellipseRotateStartVector;
+        private EllipseInteractionMode _ellipseInteractionMode;
+        private IReadOnlyList<DicomImagePosition> _imagePositions = [];
+        private ImagingMeasurementInstanceKey? _measurementInstanceKey;
+        private ObservableCollection<ViewportMeasurementViewModel> _measurements = [];
         private PolygonOverlayGeometry? _polygonEditGeometry;
         private PolygonInteractionMode _polygonInteractionMode;
-        private int _activePolygonVertexIndex = -1;
-
-        private readonly ViewportMeasurementState _measurementState = new();
-
-        private MeasurementType _activeMeasurementType = MeasurementType.Length;
-
-        private ImagingTool _activeTool;
-
-        private DicomImageFrame? _currentDicomFrame;
-
-        private string? _currentFileName, _currentFilePath;
-
-        private ImageSource? _currentImage;
-
-        private int? _currentPixelX, _currentPixelY;
-
-        private int _currentSlice = 1, _sliceCount = 1;
-
-        private IReadOnlyList<DicomImagePosition> _imagePositions = [];
-
-        private ImagingMeasurementInstanceKey? _measurementInstanceKey;
-
-        private ObservableCollection<ViewportMeasurementViewModel> _measurements = [];
-
+        private RectangleOverlayGeometry? _rectangleEditGeometry;
+        private Point _rectangleEditStartImage, _rectangleRotateStartVector, _polygonEditStartImage;
+        private RectangleInteractionMode _rectangleInteractionMode;
         private SeriesInfo? _series;
 
         private IReadOnlyList<string> _seriesFiles = [];
@@ -99,6 +87,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             }
         }
 
+        public MeasurementType ActiveMeasurementType => _activeMeasurementType;
+
         public ImagingTool ActiveTool
         {
             get => _activeTool;
@@ -115,7 +105,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public bool CanZoomIn => _transformState.CanZoomIn;
         public bool CanZoomOut => _transformState.CanZoomOut;
-        public MeasurementType ActiveMeasurementType => _activeMeasurementType;
 
         public DicomImageFrame? CurrentDicomFrame
         {
@@ -250,13 +239,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public string DisplaySubtitle => Series == null ? Resources.ViewportTile_Series_None : $"{Series.Modality} · {SliceCount} {Resources.ViewportTile_Images}";
         public string DisplayTitle => Series == null ? Title : Series.Name;
         public IReadOnlyList<DicomImagePosition> ImagePositions { get => _imagePositions; private set => SetProperty(ref _imagePositions, value); }
+        public bool IsEllipseEditing => _ellipseEditMeasurement is not null;
         public bool IsEmptyViewerVisible => CurrentImage == null;
         public bool IsFlippedHorizontally => _transformState.IsFlippedHorizontally;
         public bool IsFlippedVertically => _transformState.IsFlippedVertically;
         public bool IsPanActive => ActiveTool == ImagingTool.Pan;
-        public bool IsZoomActive => ActiveTool == ImagingTool.Zoom;
-        public bool IsEllipseEditing => _ellipseEditMeasurement is not null;
         public bool IsRectangleEditing => _rectangleEditMeasurement is not null;
+        public bool IsZoomActive => ActiveTool == ImagingTool.Zoom;
 
         public string MeasurementDisplayText
         {
@@ -450,30 +439,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RaiseMeasurementPropertiesChanged();
         }
 
-        public bool CompletePolygonMeasurement()
-        {
-            if (_activeMeasurementType != MeasurementType.Polygon || ActiveMeasurementDraft is not { } draft || !_measurementState.CanCompletePolygon || !draft.CompletePolygon()) return false;
-            ImagingMeasurementInstanceKey instanceKey = _measurementInstanceKey ?? throw new InvalidOperationException("The displayed DICOM instance is not resolved for measurement creation.");
-            _measurementSessionStore.Create(instanceKey, draft);
-            _measurementState.Clear();
-            ActiveMeasurementDraft = null;
-            SelectedMeasurement = draft;
-            RaiseMeasurementPropertiesChanged();
-            return true;
-        }
-
         public bool CancelMeasurementDraft()
         {
             if (ActiveMeasurementDraft is null) return false;
             ResetMeasurementDraft();
             RaiseMeasurementPropertiesChanged();
-            return true;
-        }
-
-        public bool DeleteSelectedMeasurement()
-        {
-            if (SelectedMeasurement is not { } measurement) return false;
-            DeleteMeasurements([measurement]);
             return true;
         }
 
@@ -493,6 +463,34 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _measurementInstanceKey = null;
             Measurements = [];
             RaiseMeasurementPropertiesChanged();
+        }
+
+        public bool CompletePolygonMeasurement()
+        {
+            if (_activeMeasurementType != MeasurementType.Polygon || ActiveMeasurementDraft is not { } draft || !_measurementState.CanCompletePolygon || !draft.CompletePolygon())
+            {
+                return false;
+            }
+
+            // Polygon statistics can only be calculated after CompletePolygon has
+            // created and validated the canonical PolygonMeasurementData.
+            draft.SetDicomFrameContext(CurrentDicomFrame);
+
+            ImagingMeasurementInstanceKey instanceKey = _measurementInstanceKey ?? throw new InvalidOperationException("The displayed DICOM instance is not resolved for measurement creation.");
+
+            _measurementSessionStore.Create(instanceKey, draft);
+
+            ObservableCollection<ViewportMeasurementViewModel> registeredMeasurements = _measurementSessionStore.GetMeasurements(instanceKey);
+            if (!ReferenceEquals(Measurements, registeredMeasurements)) Measurements = registeredMeasurements;
+            if (!Measurements.Contains(draft)) throw new InvalidOperationException($"Completed polygon measurement '{draft.Id}' was not registered in the active instance collection.");
+
+            _measurementState.Clear();
+            ActiveMeasurementDraft = null;
+            SelectedMeasurement = draft;
+
+            RaiseMeasurementPropertiesChanged();
+
+            return true;
         }
 
         public void DeleteMeasurements(IEnumerable<ViewportMeasurementViewModel> measurements)
@@ -526,6 +524,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             foreach (var measurement in measurementsToRemove) _measurementSessionStore.Delete(instanceKey, measurement);
 
             RaiseMeasurementPropertiesChanged();
+        }
+
+        public bool DeleteSelectedMeasurement()
+        {
+            if (SelectedMeasurement is not { } measurement) return false;
+            DeleteMeasurements([measurement]);
+            return true;
         }
 
         public void FitToView() => ResetViewTransform();
@@ -583,269 +588,33 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             if (measurement != null && !Measurements.Contains(measurement)) return;
             SelectedMeasurement = measurement;
         }
-        internal bool TryGetEllipseInteractionTarget(Point hostPoint, ViewportImageGeometry geometry, double hitTolerance, out EllipseInteractionMode mode, out EllipseResizeHandle resizeHandle)
+
+        public void SetActiveMeasurementType(MeasurementType measurementType)
         {
-            mode = EllipseInteractionMode.None;
-            resizeHandle = default;
-
-            if (SelectedMeasurement is not { MeasurementType: MeasurementType.Ellipse, IsComplete: true, EllipseData: { } data }) return false;
-
-            EllipseOverlayGeometry ellipse = EllipseOverlayGeometry.Create(data);
-            EllipseHandleLayout handles = EllipseHandleLayout.Create(ellipse, geometry);
-
-            if (handles.TryHit(hostPoint, hitTolerance, out mode, out resizeHandle)) return true;
-            if (!geometry.ContainsHostPoint(hostPoint)) return false;
-            if (!ellipse.ContainsImagePoint(geometry.HostPointToImagePoint(hostPoint))) return false;
-
-            mode = EllipseInteractionMode.Move;
-            return true;
-        }
-
-        internal ViewportMeasurementViewModel? SelectPolygonAt(Point hostPoint, ViewportImageGeometry geometry, double hitTolerance)
-        {
-            ViewportMeasurementViewModel? hit = null;
-            Point imagePoint = geometry.HostPointToImagePoint(hostPoint);
-            double imageTolerance = hitTolerance / geometry.Scale;
-            for (int index = Measurements.Count - 1; index >= 0; index--)
+            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Ellipse or MeasurementType.Rectangle or MeasurementType.Polygon))
             {
-                ViewportMeasurementViewModel measurement = Measurements[index];
-                if (measurement.MeasurementType != MeasurementType.Polygon || measurement.PolygonData is not { } data) continue;
-                PolygonOverlayGeometry polygon = PolygonOverlayGeometry.FromData(data);
-                if (polygon.FindVertex(imagePoint, imageTolerance) >= 0 || polygon.IsNearContour(imagePoint, imageTolerance) || polygon.ContainsImagePoint(imagePoint)) { hit = measurement; break; }
-            }
-            SelectMeasurement(hit);
-            return hit;
-        }
-
-        internal bool TryGetPolygonInteractionTarget(Point hostPoint, ViewportImageGeometry geometry, double hitTolerance, out PolygonInteractionMode mode, out int vertexIndex)
-        {
-            mode = PolygonInteractionMode.None; vertexIndex = -1;
-            if (SelectedMeasurement?.PolygonData is not { } data) return false;
-            PolygonOverlayGeometry polygon = PolygonOverlayGeometry.FromData(data);
-            Point imagePoint = geometry.HostPointToImagePoint(hostPoint);
-            double imageTolerance = hitTolerance / geometry.Scale;
-            vertexIndex = polygon.FindVertex(imagePoint, imageTolerance);
-            if (vertexIndex >= 0) { mode = PolygonInteractionMode.Vertex; return true; }
-            if (polygon.IsNearContour(imagePoint, imageTolerance) || polygon.ContainsImagePoint(imagePoint)) { mode = PolygonInteractionMode.Move; return true; }
-            return false;
-        }
-
-        internal bool BeginPolygonEdit(PolygonInteractionMode mode, int vertexIndex, Point hostPoint, ViewportImageGeometry geometry)
-        {
-            if (mode == PolygonInteractionMode.None || SelectedMeasurement?.PolygonData is not { } data) return false;
-            _polygonEditMeasurement = SelectedMeasurement;
-            _polygonEditGeometry = PolygonOverlayGeometry.FromData(data);
-            _polygonInteractionMode = mode; _activePolygonVertexIndex = vertexIndex;
-            _polygonEditStartImage = geometry.HostPointToImagePoint(hostPoint);
-            _polygonEditMeasurement.BeginPolygonEdit();
-            return true;
-        }
-
-        internal void UpdatePolygonEdit(Point hostPoint, ViewportImageGeometry geometry)
-        {
-            if (_polygonEditMeasurement is null || _polygonEditGeometry is null) return;
-            Point imagePoint = geometry.HostPointToImagePoint(hostPoint);
-            PolygonOverlayGeometry updated = _polygonInteractionMode == PolygonInteractionMode.Vertex ? _polygonEditGeometry.MoveVertex(_activePolygonVertexIndex, imagePoint) : _polygonEditGeometry.Move(imagePoint.X - _polygonEditStartImage.X, imagePoint.Y - _polygonEditStartImage.Y);
-            _polygonEditMeasurement.UpdatePolygonEdit(updated.ToData());
-        }
-
-        internal void CompletePolygonEdit(bool cancel)
-        {
-            if (_polygonEditMeasurement is null) return;
-            if (cancel) _polygonEditMeasurement.CancelPolygonEdit(); else _polygonEditMeasurement.CompletePolygonEdit();
-            _polygonEditMeasurement = null; _polygonEditGeometry = null; _polygonInteractionMode = PolygonInteractionMode.None; _activePolygonVertexIndex = -1;
-        }
-
-        internal ViewportMeasurementViewModel? SelectEllipseAt(Point hostPoint, ViewportImageGeometry geometry, double hitTolerance)
-        {
-            ViewportMeasurementViewModel? hitMeasurement = null;
-
-            // Reverse iteration preserves the visible stacking order and makes overlapping ROI selection deterministic.
-            for (int index = Measurements.Count - 1; index >= 0; index--)
-            {
-                ViewportMeasurementViewModel measurement = Measurements[index];
-
-                if (measurement.MeasurementType != MeasurementType.Ellipse || !measurement.IsComplete || measurement.EllipseData is not { } data) continue;
-                if (!EllipseOverlayGeometry.Create(data).IsNearContour(hostPoint, geometry, hitTolerance)) continue;
-
-                hitMeasurement = measurement;
-                break;
+                throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not supported.");
             }
 
-            SelectMeasurement(hitMeasurement);
-            return hitMeasurement;
-        }
-        internal bool BeginEllipseEdit(EllipseInteractionMode mode, EllipseResizeHandle resizeHandle, Point hostPoint, ViewportImageGeometry geometry)
-        {
-            if (mode == EllipseInteractionMode.None || SelectedMeasurement is not { MeasurementType: MeasurementType.Ellipse, IsComplete: true } measurement || measurement.EllipseData is not { } data) return false;
-            Point imagePoint = geometry.HostPointToImagePoint(hostPoint);
-            if (!double.IsFinite(imagePoint.X) || !double.IsFinite(imagePoint.Y)) return false;
-            _ellipseEditGeometry = EllipseOverlayGeometry.Create(data);
-            _ellipseEditMeasurement = measurement;
-            _ellipseInteractionMode = mode;
-            _activeEllipseResizeHandle = resizeHandle;
-            _ellipseEditStartImage = imagePoint;
-            _ellipseRotateStartVector = new Point(imagePoint.X - _ellipseEditGeometry.CenterImage.X, imagePoint.Y - _ellipseEditGeometry.CenterImage.Y);
-            measurement.BeginEllipseEdit(mode);
-            RaisePropertyChanged(nameof(IsEllipseEditing));
-            return true;
-        }
+            CancelEllipseEdit();
+            CancelRectangleEdit();
+            CompletePolygonEdit(cancel: true);
 
-        internal void UpdateEllipseEdit(Point hostPoint, ViewportImageGeometry geometry)
-        {
-            if (_ellipseEditMeasurement is null || _ellipseEditGeometry is null) return;
-
-            Point imagePoint = geometry.HostPointToImagePoint(hostPoint);
-            if (!double.IsFinite(imagePoint.X) || !double.IsFinite(imagePoint.Y)) return;
-
-            try
-            {
-                EllipseMeasurementData updated = _ellipseInteractionMode switch
-                {
-                    EllipseInteractionMode.Move => _ellipseEditGeometry.Move(new Vector(imagePoint.X - _ellipseEditStartImage.X, imagePoint.Y - _ellipseEditStartImage.Y)),
-
-                    EllipseInteractionMode.Resize => _ellipseEditGeometry.Resize(_activeEllipseResizeHandle, imagePoint),
-
-                    EllipseInteractionMode.Rotate => _ellipseEditGeometry.Rotate(_ellipseRotateStartVector, new Point(imagePoint.X - _ellipseEditGeometry.CenterImage.X, imagePoint.Y - _ellipseEditGeometry.CenterImage.Y)),
-
-                    _ => _ellipseEditMeasurement.EllipseData ?? throw new InvalidOperationException("The ellipse edit geometry is unavailable.")
-                };
-
-                _ellipseEditMeasurement.UpdateEllipseEdit(updated);
-
-                // Keep overlay, measurement list and selected-measurement details synchronized during the drag.
-                _ellipseEditMeasurement.RefreshEllipseStatistics(CurrentDicomFrame);
-                RaiseMeasurementPropertiesChanged();
-            }
-            catch (ArgumentException)
+            if (_activeMeasurementType == measurementType)
             {
                 return;
             }
-        }
 
-        internal void CompleteEllipseEdit()
-        {
-            ViewportMeasurementViewModel? measurement = _ellipseEditMeasurement;
-            if (measurement is null) return;
-            bool changed = measurement.CompleteEllipseEdit();
-            ClearEllipseEditState();
-            if (!changed) return;
-            measurement.RefreshEllipseStatistics(CurrentDicomFrame);
-            RaiseMeasurementPropertiesChanged();
-        }
-
-        internal void CancelEllipseEdit()
-        {
-            if (_ellipseEditMeasurement is not { } measurement) return;
-            measurement.CancelEllipseEdit();
-            measurement.RefreshEllipseStatistics(CurrentDicomFrame);
-            ClearEllipseEditState();
-            RaiseMeasurementPropertiesChanged();
-        }
-
-        internal bool TryGetRectangleInteractionTarget(Point hostPoint, ViewportImageGeometry geometry, double hitTolerance, out RectangleInteractionMode mode, out RectangleResizeHandle resizeHandle)
-        {
-            mode = RectangleInteractionMode.None;
-            resizeHandle = default;
-            if (SelectedMeasurement is not { MeasurementType: MeasurementType.Rectangle, IsComplete: true, RectangleData: { } data }) return false;
-            RectangleOverlayGeometry rectangle = RectangleOverlayGeometry.Create(data);
-            RectangleHandleLayout handles = RectangleHandleLayout.Create(rectangle, geometry);
-            if (handles.TryHit(hostPoint, hitTolerance, out mode, out resizeHandle)) return true;
-            if (!geometry.ContainsHostPoint(hostPoint)) return false;
-            if (!rectangle.ContainsImagePoint(geometry.HostPointToImagePoint(hostPoint))) return false;
-            mode = RectangleInteractionMode.Move;
-            return true;
-        }
-
-        internal bool BeginRectangleEdit(RectangleInteractionMode mode, RectangleResizeHandle resizeHandle, Point hostPoint, ViewportImageGeometry geometry)
-        {
-            if (mode == RectangleInteractionMode.None || SelectedMeasurement is not { MeasurementType: MeasurementType.Rectangle, IsComplete: true } measurement || measurement.RectangleData is not { } data) return false;
-            Point imagePoint = geometry.HostPointToImagePoint(hostPoint);
-            if (!double.IsFinite(imagePoint.X) || !double.IsFinite(imagePoint.Y)) return false;
-            _rectangleEditGeometry = RectangleOverlayGeometry.Create(data);
-            _rectangleEditMeasurement = measurement;
-            _rectangleInteractionMode = mode;
-            _activeRectangleResizeHandle = resizeHandle;
-            _rectangleEditStartImage = imagePoint;
-            _rectangleRotateStartVector = new Point(imagePoint.X - _rectangleEditGeometry.CenterImage.X, imagePoint.Y - _rectangleEditGeometry.CenterImage.Y);
-            measurement.BeginRectangleEdit(mode);
-            RaisePropertyChanged(nameof(IsRectangleEditing));
-            return true;
-        }
-
-        internal void UpdateRectangleEdit(Point hostPoint, ViewportImageGeometry geometry)
-        {
-            if (_rectangleEditMeasurement is null || _rectangleEditGeometry is null) return;
-            Point imagePoint = geometry.HostPointToImagePoint(hostPoint);
-            if (!double.IsFinite(imagePoint.X) || !double.IsFinite(imagePoint.Y)) return;
-            try
-            {
-                RectangleMeasurementData updated = _rectangleInteractionMode switch
-                {
-                    RectangleInteractionMode.Move => _rectangleEditGeometry.Move(new Vector(imagePoint.X - _rectangleEditStartImage.X, imagePoint.Y - _rectangleEditStartImage.Y)),
-                    RectangleInteractionMode.Resize => _rectangleEditGeometry.Resize(_activeRectangleResizeHandle, imagePoint),
-                    RectangleInteractionMode.Rotate => _rectangleEditGeometry.Rotate(_rectangleRotateStartVector, new Point(imagePoint.X - _rectangleEditGeometry.CenterImage.X, imagePoint.Y - _rectangleEditGeometry.CenterImage.Y)),
-                    _ => _rectangleEditGeometry.ToData()
-                };
-                _rectangleEditMeasurement.UpdateRectangleEdit(updated);
-            }
-            catch (ArgumentException)
-            {
-                return;
-            }
-        }
-
-        internal void CompleteRectangleEdit()
-        {
-            ViewportMeasurementViewModel? measurement = _rectangleEditMeasurement;
-            if (measurement is null) return;
-            bool changed = measurement.CompleteRectangleEdit();
-            ClearRectangleEditState();
-            if (changed) { measurement.RefreshEllipseStatistics(CurrentDicomFrame); measurement.RefreshRectangleStatistics(CurrentDicomFrame); }
-        }
-
-        internal void CancelRectangleEdit()
-        {
-            if (_rectangleEditMeasurement is not { } measurement) return;
-            measurement.CancelRectangleEdit();
-            measurement.RefreshEllipseStatistics(CurrentDicomFrame);
-            measurement.RefreshRectangleStatistics(CurrentDicomFrame);
-            ClearRectangleEditState();
-        }
-
-        internal ViewportMeasurementViewModel? SelectRectangleAt(Point hostPoint, ViewportImageGeometry geometry, double hitTolerance)
-        {
-            ViewportMeasurementViewModel? hitMeasurement = null;
-            for (int index = Measurements.Count - 1; index >= 0; index--)
-            {
-                ViewportMeasurementViewModel measurement = Measurements[index];
-                if (measurement.MeasurementType != MeasurementType.Rectangle || !measurement.IsComplete || measurement.RectangleData is not { } data) continue;
-                if (RectangleOverlayGeometry.Create(data).IsNearContour(hostPoint, geometry, hitTolerance))
-                {
-                    hitMeasurement = measurement;
-                    break;
-                }
-            }
-            SelectMeasurement(hitMeasurement);
-            return hitMeasurement;
+            _activeMeasurementType = measurementType;
+            _measurementState.SetMeasurementType(measurementType);
+            ResetMeasurementDraft();
+            RaisePropertyChanged(nameof(ActiveMeasurementType));
         }
 
         public void SetActiveTool(ImagingTool activeTool)
         {
             if (ActiveTool != activeTool) { CancelEllipseEdit(); CancelRectangleEdit(); }
             ActiveTool = activeTool;
-        }
-
-        public void SetActiveMeasurementType(MeasurementType measurementType)
-        {
-            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Ellipse or MeasurementType.Rectangle)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not supported.");
-            CancelEllipseEdit();
-            CancelRectangleEdit();
-            if (_activeMeasurementType == measurementType) return;
-            _activeMeasurementType = measurementType;
-            _measurementState.SetMeasurementType(measurementType);
-            ResetMeasurementDraft();
-            RaisePropertyChanged(nameof(ActiveMeasurementType));
         }
 
         public void SetCurrentPixel(int pixelX, int pixelY, double value)
@@ -922,6 +691,285 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             if (_transformState.ZoomOut()) PublishLocal(new ViewportZoomChange(ViewportId, ZoomFactor, ViewportStateChangeOrigin.Local));
         }
 
+        internal bool BeginEllipseEdit(EllipseInteractionMode mode, EllipseResizeHandle resizeHandle, Point hostPoint, ViewportImageGeometry geometry)
+        {
+            if (mode == EllipseInteractionMode.None || SelectedMeasurement is not { MeasurementType: MeasurementType.Ellipse, IsComplete: true } measurement || measurement.EllipseData is not { } data) return false;
+            Point imagePoint = geometry.HostPointToImagePoint(hostPoint);
+            if (!double.IsFinite(imagePoint.X) || !double.IsFinite(imagePoint.Y)) return false;
+            _ellipseEditGeometry = EllipseOverlayGeometry.Create(data);
+            _ellipseEditMeasurement = measurement;
+            _ellipseInteractionMode = mode;
+            _activeEllipseResizeHandle = resizeHandle;
+            _ellipseEditStartImage = imagePoint;
+            _ellipseRotateStartVector = new Point(imagePoint.X - _ellipseEditGeometry.CenterImage.X, imagePoint.Y - _ellipseEditGeometry.CenterImage.Y);
+            measurement.BeginEllipseEdit(mode);
+            RaisePropertyChanged(nameof(IsEllipseEditing));
+            return true;
+        }
+
+        internal bool BeginPolygonEdit(PolygonInteractionMode mode, int vertexIndex, Point hostPoint, ViewportImageGeometry geometry)
+        {
+            if (mode == PolygonInteractionMode.None || SelectedMeasurement?.PolygonData is not { } data) return false;
+            _polygonEditMeasurement = SelectedMeasurement;
+            _polygonEditGeometry = PolygonOverlayGeometry.FromData(data);
+            _polygonInteractionMode = mode; _activePolygonVertexIndex = vertexIndex;
+            _polygonEditStartImage = geometry.HostPointToImagePoint(hostPoint);
+            _polygonEditMeasurement.BeginPolygonEdit();
+            return true;
+        }
+
+        internal bool BeginRectangleEdit(RectangleInteractionMode mode, RectangleResizeHandle resizeHandle, Point hostPoint, ViewportImageGeometry geometry)
+        {
+            if (mode == RectangleInteractionMode.None || SelectedMeasurement is not { MeasurementType: MeasurementType.Rectangle, IsComplete: true } measurement || measurement.RectangleData is not { } data) return false;
+            Point imagePoint = geometry.HostPointToImagePoint(hostPoint);
+            if (!double.IsFinite(imagePoint.X) || !double.IsFinite(imagePoint.Y)) return false;
+            _rectangleEditGeometry = RectangleOverlayGeometry.Create(data);
+            _rectangleEditMeasurement = measurement;
+            _rectangleInteractionMode = mode;
+            _activeRectangleResizeHandle = resizeHandle;
+            _rectangleEditStartImage = imagePoint;
+            _rectangleRotateStartVector = new Point(imagePoint.X - _rectangleEditGeometry.CenterImage.X, imagePoint.Y - _rectangleEditGeometry.CenterImage.Y);
+            measurement.BeginRectangleEdit(mode);
+            RaisePropertyChanged(nameof(IsRectangleEditing));
+            return true;
+        }
+
+        internal void CancelEllipseEdit()
+        {
+            if (_ellipseEditMeasurement is not { } measurement) return;
+            measurement.CancelEllipseEdit();
+            measurement.RefreshEllipseStatistics(CurrentDicomFrame);
+            ClearEllipseEditState();
+            RaiseMeasurementPropertiesChanged();
+        }
+
+        internal void CancelRectangleEdit()
+        {
+            if (_rectangleEditMeasurement is not { } measurement) return;
+            measurement.CancelRectangleEdit();
+            measurement.RefreshEllipseStatistics(CurrentDicomFrame);
+            measurement.RefreshRectangleStatistics(CurrentDicomFrame);
+            ClearRectangleEditState();
+        }
+
+        internal void CompleteEllipseEdit()
+        {
+            ViewportMeasurementViewModel? measurement = _ellipseEditMeasurement;
+            if (measurement is null) return;
+            bool changed = measurement.CompleteEllipseEdit();
+            ClearEllipseEditState();
+            if (!changed) return;
+            measurement.RefreshEllipseStatistics(CurrentDicomFrame);
+            RaiseMeasurementPropertiesChanged();
+        }
+
+        internal void CompletePolygonEdit(bool cancel)
+        {
+            if (_polygonEditMeasurement is null) return;
+
+            if (cancel)
+            {
+                _polygonEditMeasurement.CancelPolygonEdit();
+                _polygonEditMeasurement.SetDicomFrameContext(CurrentDicomFrame);
+            }
+            else if (_polygonEditMeasurement.CompletePolygonEdit())
+            {
+                // Recalculate once from the committed canonical geometry to guarantee consistent persisted and displayed values.
+                _polygonEditMeasurement.SetDicomFrameContext(CurrentDicomFrame);
+            }
+
+            _polygonEditMeasurement = null;
+            _polygonEditGeometry = null;
+            _polygonInteractionMode = PolygonInteractionMode.None;
+            _activePolygonVertexIndex = -1;
+
+            RaiseMeasurementPropertiesChanged();
+        }
+
+        internal void CompleteRectangleEdit()
+        {
+            ViewportMeasurementViewModel? measurement = _rectangleEditMeasurement;
+            if (measurement is null) return;
+            bool changed = measurement.CompleteRectangleEdit();
+            ClearRectangleEditState();
+            if (changed) { measurement.RefreshEllipseStatistics(CurrentDicomFrame); measurement.RefreshRectangleStatistics(CurrentDicomFrame); }
+        }
+
+        internal ViewportMeasurementViewModel? SelectEllipseAt(Point hostPoint, ViewportImageGeometry geometry, double hitTolerance)
+        {
+            ViewportMeasurementViewModel? hitMeasurement = null;
+
+            // Reverse iteration preserves the visible stacking order and makes overlapping ROI selection deterministic.
+            for (int index = Measurements.Count - 1; index >= 0; index--)
+            {
+                ViewportMeasurementViewModel measurement = Measurements[index];
+
+                if (measurement.MeasurementType != MeasurementType.Ellipse || !measurement.IsComplete || measurement.EllipseData is not { } data) continue;
+                if (!EllipseOverlayGeometry.Create(data).IsNearContour(hostPoint, geometry, hitTolerance)) continue;
+
+                hitMeasurement = measurement;
+                break;
+            }
+
+            SelectMeasurement(hitMeasurement);
+            return hitMeasurement;
+        }
+
+        internal ViewportMeasurementViewModel? SelectPolygonAt(Point hostPoint, ViewportImageGeometry geometry, double hitTolerance)
+        {
+            ViewportMeasurementViewModel? hit = null;
+            Point imagePoint = geometry.HostPointToImagePoint(hostPoint);
+            double imageTolerance = hitTolerance / geometry.Scale;
+            for (int index = Measurements.Count - 1; index >= 0; index--)
+            {
+                ViewportMeasurementViewModel measurement = Measurements[index];
+                if (measurement.MeasurementType != MeasurementType.Polygon || measurement.PolygonData is not { } data) continue;
+                PolygonOverlayGeometry polygon = PolygonOverlayGeometry.FromData(data);
+                if (polygon.FindVertex(imagePoint, imageTolerance) >= 0 || polygon.IsNearContour(imagePoint, imageTolerance) || polygon.ContainsImagePoint(imagePoint)) { hit = measurement; break; }
+            }
+            SelectMeasurement(hit);
+            return hit;
+        }
+
+        internal ViewportMeasurementViewModel? SelectRectangleAt(Point hostPoint, ViewportImageGeometry geometry, double hitTolerance)
+        {
+            ViewportMeasurementViewModel? hitMeasurement = null;
+            for (int index = Measurements.Count - 1; index >= 0; index--)
+            {
+                ViewportMeasurementViewModel measurement = Measurements[index];
+                if (measurement.MeasurementType != MeasurementType.Rectangle || !measurement.IsComplete || measurement.RectangleData is not { } data) continue;
+                if (RectangleOverlayGeometry.Create(data).IsNearContour(hostPoint, geometry, hitTolerance))
+                {
+                    hitMeasurement = measurement;
+                    break;
+                }
+            }
+            SelectMeasurement(hitMeasurement);
+            return hitMeasurement;
+        }
+
+        internal bool TryGetEllipseInteractionTarget(Point hostPoint, ViewportImageGeometry geometry, double hitTolerance, out EllipseInteractionMode mode, out EllipseResizeHandle resizeHandle)
+        {
+            mode = EllipseInteractionMode.None;
+            resizeHandle = default;
+
+            if (SelectedMeasurement is not { MeasurementType: MeasurementType.Ellipse, IsComplete: true, EllipseData: { } data }) return false;
+
+            EllipseOverlayGeometry ellipse = EllipseOverlayGeometry.Create(data);
+            EllipseHandleLayout handles = EllipseHandleLayout.Create(ellipse, geometry);
+
+            if (handles.TryHit(hostPoint, hitTolerance, out mode, out resizeHandle)) return true;
+            if (!geometry.ContainsHostPoint(hostPoint)) return false;
+            if (!ellipse.ContainsImagePoint(geometry.HostPointToImagePoint(hostPoint))) return false;
+
+            mode = EllipseInteractionMode.Move;
+            return true;
+        }
+
+        internal bool TryGetPolygonInteractionTarget(Point hostPoint, ViewportImageGeometry geometry, double hitTolerance, out PolygonInteractionMode mode, out int vertexIndex)
+        {
+            mode = PolygonInteractionMode.None; vertexIndex = -1;
+            if (SelectedMeasurement?.PolygonData is not { } data) return false;
+            PolygonOverlayGeometry polygon = PolygonOverlayGeometry.FromData(data);
+            Point imagePoint = geometry.HostPointToImagePoint(hostPoint);
+            double imageTolerance = hitTolerance / geometry.Scale;
+            vertexIndex = polygon.FindVertex(imagePoint, imageTolerance);
+            if (vertexIndex >= 0) { mode = PolygonInteractionMode.Vertex; return true; }
+            if (polygon.IsNearContour(imagePoint, imageTolerance) || polygon.ContainsImagePoint(imagePoint)) { mode = PolygonInteractionMode.Move; return true; }
+            return false;
+        }
+
+        internal bool TryGetRectangleInteractionTarget(Point hostPoint, ViewportImageGeometry geometry, double hitTolerance, out RectangleInteractionMode mode, out RectangleResizeHandle resizeHandle)
+        {
+            mode = RectangleInteractionMode.None;
+            resizeHandle = default;
+            if (SelectedMeasurement is not { MeasurementType: MeasurementType.Rectangle, IsComplete: true, RectangleData: { } data }) return false;
+            RectangleOverlayGeometry rectangle = RectangleOverlayGeometry.Create(data);
+            RectangleHandleLayout handles = RectangleHandleLayout.Create(rectangle, geometry);
+            if (handles.TryHit(hostPoint, hitTolerance, out mode, out resizeHandle)) return true;
+            if (!geometry.ContainsHostPoint(hostPoint)) return false;
+            if (!rectangle.ContainsImagePoint(geometry.HostPointToImagePoint(hostPoint))) return false;
+            mode = RectangleInteractionMode.Move;
+            return true;
+        }
+
+        internal void UpdateEllipseEdit(Point hostPoint, ViewportImageGeometry geometry)
+        {
+            if (_ellipseEditMeasurement is null || _ellipseEditGeometry is null) return;
+
+            Point imagePoint = geometry.HostPointToImagePoint(hostPoint);
+            if (!double.IsFinite(imagePoint.X) || !double.IsFinite(imagePoint.Y)) return;
+
+            try
+            {
+                EllipseMeasurementData updated = _ellipseInteractionMode switch
+                {
+                    EllipseInteractionMode.Move => _ellipseEditGeometry.Move(new Vector(imagePoint.X - _ellipseEditStartImage.X, imagePoint.Y - _ellipseEditStartImage.Y)),
+
+                    EllipseInteractionMode.Resize => _ellipseEditGeometry.Resize(_activeEllipseResizeHandle, imagePoint),
+
+                    EllipseInteractionMode.Rotate => _ellipseEditGeometry.Rotate(_ellipseRotateStartVector, new Point(imagePoint.X - _ellipseEditGeometry.CenterImage.X, imagePoint.Y - _ellipseEditGeometry.CenterImage.Y)),
+
+                    _ => _ellipseEditMeasurement.EllipseData ?? throw new InvalidOperationException("The ellipse edit geometry is unavailable.")
+                };
+
+                _ellipseEditMeasurement.UpdateEllipseEdit(updated);
+
+                // Keep overlay, measurement list and selected-measurement details synchronized during the drag.
+                _ellipseEditMeasurement.RefreshEllipseStatistics(CurrentDicomFrame);
+                RaiseMeasurementPropertiesChanged();
+            }
+            catch (ArgumentException)
+            {
+                return;
+            }
+        }
+
+        internal void UpdatePolygonEdit(Point hostPoint, ViewportImageGeometry geometry)
+        {
+            if (_polygonEditMeasurement is null || _polygonEditGeometry is null) return;
+
+            Point imagePoint = geometry.HostPointToImagePoint(hostPoint);
+
+            try
+            {
+                PolygonOverlayGeometry updatedGeometry = _polygonInteractionMode == PolygonInteractionMode.Vertex ? _polygonEditGeometry.MoveVertex(_activePolygonVertexIndex, imagePoint) : _polygonEditGeometry.Move(imagePoint.X - _polygonEditStartImage.X, imagePoint.Y - _polygonEditStartImage.Y);
+
+                _polygonEditMeasurement.UpdatePolygonEdit(updatedGeometry.ToData());
+
+                // Recalculate all derived values from the current valid preview geometry so the overlay and properties panel remain live.
+                _polygonEditMeasurement.SetDicomFrameContext(CurrentDicomFrame);
+
+                RaiseMeasurementPropertiesChanged();
+            }
+            catch (ArgumentException)
+            {
+                // A transient pointer position may create a duplicate vertex, zero-area polygon, or self-intersection. Keep the last valid preview instead of terminating the WPF input route.
+            }
+        }
+
+        internal void UpdateRectangleEdit(Point hostPoint, ViewportImageGeometry geometry)
+        {
+            if (_rectangleEditMeasurement is null || _rectangleEditGeometry is null) return;
+            Point imagePoint = geometry.HostPointToImagePoint(hostPoint);
+            if (!double.IsFinite(imagePoint.X) || !double.IsFinite(imagePoint.Y)) return;
+            try
+            {
+                RectangleMeasurementData updated = _rectangleInteractionMode switch
+                {
+                    RectangleInteractionMode.Move => _rectangleEditGeometry.Move(new Vector(imagePoint.X - _rectangleEditStartImage.X, imagePoint.Y - _rectangleEditStartImage.Y)),
+                    RectangleInteractionMode.Resize => _rectangleEditGeometry.Resize(_activeRectangleResizeHandle, imagePoint),
+                    RectangleInteractionMode.Rotate => _rectangleEditGeometry.Rotate(_rectangleRotateStartVector, new Point(imagePoint.X - _rectangleEditGeometry.CenterImage.X, imagePoint.Y - _rectangleEditGeometry.CenterImage.Y)),
+                    _ => _rectangleEditGeometry.ToData()
+                };
+                _rectangleEditMeasurement.UpdateRectangleEdit(updated);
+            }
+            catch (ArgumentException)
+            {
+                return;
+            }
+        }
+
         private bool ApplyWindowLevel(double? windowCenter, double? windowWidth, bool publish)
         {
             if (windowCenter.HasValue != windowWidth.HasValue) throw new ArgumentException("Window center and width must either both be set or both be null.");
@@ -938,18 +986,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RaisePropertyChanged(nameof(WindowDisplayText));
             if (publish) PublishLocal(new ViewportWindowLevelChange(ViewportId, WindowCenter, WindowWidth, ViewportStateChangeOrigin.Local));
             return true;
-        }
-
-        private void ClearEllipseEditState()
-        {
-            _ellipseEditMeasurement = null; _ellipseEditGeometry = null; _ellipseInteractionMode = EllipseInteractionMode.None; _activeEllipseResizeHandle = default;
-            RaisePropertyChanged(nameof(IsEllipseEditing));
-        }
-
-        private void ClearRectangleEditState()
-        {
-            _rectangleEditMeasurement = null; _rectangleEditGeometry = null; _rectangleInteractionMode = RectangleInteractionMode.None; _activeRectangleResizeHandle = default;
-            RaisePropertyChanged(nameof(IsRectangleEditing));
         }
 
         private void BindMeasurementsToCurrentInstance()
@@ -971,6 +1007,18 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             }
         }
 
+        private void ClearEllipseEditState()
+        {
+            _ellipseEditMeasurement = null; _ellipseEditGeometry = null; _ellipseInteractionMode = EllipseInteractionMode.None; _activeEllipseResizeHandle = default;
+            RaisePropertyChanged(nameof(IsEllipseEditing));
+        }
+
+        private void ClearRectangleEditState()
+        {
+            _rectangleEditMeasurement = null; _rectangleEditGeometry = null; _rectangleInteractionMode = RectangleInteractionMode.None; _activeRectangleResizeHandle = default;
+            RaisePropertyChanged(nameof(IsRectangleEditing));
+        }
+
         private void OnTransformStatePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs eventArgs)
         {
             if (string.IsNullOrWhiteSpace(eventArgs.PropertyName))
@@ -988,18 +1036,18 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         private void PublishLocal(ViewportStateChange change) => ViewportStateChanged?.Invoke(this, new ViewportStateChangedEventArgs(change));
 
-        private void ResetMeasurementDraft()
-        {
-            ActiveMeasurementDraft = null;
-            _measurementState.Clear();
-        }
-
         private void RaiseMeasurementPropertiesChanged()
         {
             RaisePropertyChanged(nameof(MeasurementDisplayText));
             RaisePropertyChanged(nameof(ActiveMeasurementDraft));
             RaisePropertyChanged(nameof(Measurements));
             RaisePropertyChanged(nameof(SelectedMeasurement));
+        }
+
+        private void ResetMeasurementDraft()
+        {
+            ActiveMeasurementDraft = null;
+            _measurementState.Clear();
         }
 
         private void ResetViewTransformCore(bool publish)

@@ -1,4 +1,4 @@
-﻿using System.Windows.Input;
+using System.Windows.Input;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports
 {
@@ -8,7 +8,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports
     {
         public static Cursor Resolve(PolygonInteractionMode mode) => mode switch
         {
-            PolygonInteractionMode.Move or PolygonInteractionMode.Vertex => MoveCursor,
+            PolygonInteractionMode.Move => MoveCursor,
+            PolygonInteractionMode.Vertex => VertexMoveCursor,
             _ => Cursors.Arrow
         };
     }
