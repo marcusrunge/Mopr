@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports;
@@ -17,10 +17,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
         private const double EllipseSelectionTolerance = 7.0;
         private const double RectangleSelectionTolerance = 7.0;
         private FrameworkElement? _interactionHost;
-        private bool _isEllipseDragging, _isRectangleDragging, _isPanDragging, _suppressNextContextMenuOpening;
+        private bool _isEllipseDragging, _isRectangleDragging, _isPolygonDragging, _isPanDragging, _suppressNextContextMenuOpening;
         private bool _isWindowLevelDragging;
         private Point _panDragLastPosition;
-        private Cursor? _ellipseDragCursor, _rectangleDragCursor;
+        private Cursor? _ellipseDragCursor, _rectangleDragCursor, _polygonDragCursor;
         private Point _windowLevelDragStartPosition;
 
         protected override void OnAttached()
@@ -211,6 +211,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
                 e.Handled = true;
                 return;
             }
+            if (e.Key == Key.Enter && tile?.CompletePolygonMeasurement() == true)
+            {
+                e.Handled = true;
+                return;
+            }
             if (e.Key == Key.Delete && tile?.DeleteSelectedMeasurement() == true)
             {
                 e.Handled = true;
@@ -248,6 +253,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
                 return;
             }
 
+            if (!viewportTile.IsWindowLevelActive && viewportTile.Tile?.CurrentDicomFrame is { } polygonFrame && GetInteractionHost() is { } polygonHost && viewportTile.Tile.SelectedMeasurement?.MeasurementType == MeasurementType.Polygon && ViewportImageGeometryCalculator.TryCreate(polygonFrame, polygonHost, viewportTile.Tile.ZoomFactor, viewportTile.Tile.PanOffsetX, viewportTile.Tile.PanOffsetY, viewportTile.Tile.Rotation, viewportTile.Tile.IsFlippedHorizontally, viewportTile.Tile.IsFlippedVertically, out var polygonGeometry) && viewportTile.Tile.TryGetPolygonInteractionTarget(e.GetPosition(polygonHost), polygonGeometry, RectangleSelectionTolerance, out var polygonMode, out int polygonVertex) && viewportTile.Tile.BeginPolygonEdit(polygonMode, polygonVertex, e.GetPosition(polygonHost), polygonGeometry))
+            {
+                _polygonDragCursor = PolygonInteractionCursorResolver.Resolve(polygonMode); _isPolygonDragging = true; polygonHost.Cursor = _polygonDragCursor; polygonHost.CaptureMouse(); e.Handled = true; return;
+            }
+
             if (!viewportTile.IsWindowLevelActive && viewportTile.Tile?.CurrentDicomFrame is { } ellipseFrame && GetInteractionHost() is { } ellipseEditHost && viewportTile.Tile.SelectedMeasurement?.MeasurementType == MeasurementType.Ellipse && ViewportImageGeometryCalculator.TryCreate(ellipseFrame, ellipseEditHost, viewportTile.Tile.ZoomFactor, viewportTile.Tile.PanOffsetX, viewportTile.Tile.PanOffsetY, viewportTile.Tile.Rotation, viewportTile.Tile.IsFlippedHorizontally, viewportTile.Tile.IsFlippedVertically, out var ellipseEditGeometry) && viewportTile.Tile.TryGetEllipseInteractionTarget(e.GetPosition(ellipseEditHost), ellipseEditGeometry, EllipseSelectionTolerance, out var ellipseEditMode, out var ellipseResizeHandle) && viewportTile.Tile.BeginEllipseEdit(ellipseEditMode, ellipseResizeHandle, e.GetPosition(ellipseEditHost), ellipseEditGeometry))
             {
                 _ellipseDragCursor = EllipseInteractionCursorResolver.Resolve(ellipseEditMode, ellipseResizeHandle);
@@ -276,6 +286,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
                     viewportTile.MeasurementPointCommand?.CanExecute(pointInfo) == true)
                 {
                     viewportTile.MeasurementPointCommand.Execute(pointInfo);
+                    if (e.ClickCount >= 2 && viewportTile.Tile?.ActiveMeasurementDraft?.MeasurementType == MeasurementType.Polygon) viewportTile.Tile.CompletePolygonMeasurement();
                 }
 
                 e.Handled = true;
@@ -308,13 +319,17 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
             if (tile?.CurrentDicomFrame != null && selectionHost != null && ViewportImageGeometryCalculator.TryCreate(tile.CurrentDicomFrame, selectionHost, tile.ZoomFactor, tile.PanOffsetX, tile.PanOffsetY, tile.Rotation, tile.IsFlippedHorizontally, tile.IsFlippedVertically, out var geometry))
             {
                 Point selectionPoint = e.GetPosition(selectionHost);
-                if (tile.SelectEllipseAt(selectionPoint, geometry, EllipseSelectionTolerance) is null) tile.SelectRectangleAt(selectionPoint, geometry, RectangleSelectionTolerance);
+                if (tile.SelectPolygonAt(selectionPoint, geometry, RectangleSelectionTolerance) is null && tile.SelectEllipseAt(selectionPoint, geometry, EllipseSelectionTolerance) is null) tile.SelectRectangleAt(selectionPoint, geometry, RectangleSelectionTolerance);
             }
             e.Handled = true;
         }
 
         private void OnPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
+            if (_isPolygonDragging)
+            {
+                AssociatedObject.Tile?.CompletePolygonEdit(cancel: false); _isPolygonDragging = false; GetInteractionHost()?.ReleaseMouseCapture(); e.Handled = true; return;
+            }
             if (_isEllipseDragging)
             {
                 CompleteEllipseDrag(cancel: false);
@@ -344,6 +359,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
         {
             ReportPixelHover(e);
             if (!_isEllipseDragging && !_isRectangleDragging && !_isPanDragging && !_isWindowLevelDragging) UpdateInteractionCursor(e.GetPosition(GetInteractionHost() ?? AssociatedObject));
+
+            if (_isPolygonDragging)
+            {
+                FrameworkElement? polygonEditHost = GetInteractionHost(); ViewportTileViewModel? polygonEditTile = AssociatedObject.Tile;
+                if (polygonEditHost == null || polygonEditTile?.CurrentDicomFrame == null || e.LeftButton != MouseButtonState.Pressed) { polygonEditTile?.CompletePolygonEdit(cancel: true); _isPolygonDragging = false; e.Handled = true; return; }
+                if (ViewportImageGeometryCalculator.TryCreate(polygonEditTile.CurrentDicomFrame, polygonEditHost, polygonEditTile.ZoomFactor, polygonEditTile.PanOffsetX, polygonEditTile.PanOffsetY, polygonEditTile.Rotation, polygonEditTile.IsFlippedHorizontally, polygonEditTile.IsFlippedVertically, out var polygonEditGeometry)) polygonEditTile.UpdatePolygonEdit(e.GetPosition(polygonEditHost), polygonEditGeometry);
+                e.Handled = true; return;
+            }
 
             if (_isEllipseDragging)
             {
@@ -596,6 +619,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
         private void UpdateInteractionCursor(Point hostPoint)
         {
             if (_interactionHost == null) return;
+            if (_isPolygonDragging && _polygonDragCursor != null) { _interactionHost.Cursor = _polygonDragCursor; return; }
             if (_isEllipseDragging && _ellipseDragCursor != null) { _interactionHost.Cursor = _ellipseDragCursor; return; }
             if (_isRectangleDragging && _rectangleDragCursor != null) { _interactionHost.Cursor = _rectangleDragCursor; return; }
             if (!_interactionHost.IsMouseOver) { _interactionHost.ClearValue(FrameworkElement.CursorProperty); return; }

@@ -1,14 +1,14 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
-using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -463,9 +463,31 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
             return ViewportImageGeometryCalculator.TryCreate(Tile?.CurrentDicomFrame, this, Tile?.ZoomFactor ?? ViewportImageGeometryCalculator.DefaultZoomFactor, Tile?.PanOffsetX ?? 0.0, Tile?.PanOffsetY ?? 0.0, Tile?.Rotation ?? ViewportRotation.None, Tile?.IsFlippedHorizontally ?? false, Tile?.IsFlippedVertically ?? false, out geometry) && geometry.Placement.IsValid;
         }
 
+        private void DrawPolygon(IReadOnlyList<Point2D> points, bool isClosed, bool isDraft)
+        {
+            if (points.Count == 0 || !TryCreateViewportGeometry(out var viewportGeometry)) return;
+            var hostPoints = points.Select(point => viewportGeometry.ImagePointToHostPoint(point.X, point.Y)).ToArray();
+            StreamGeometry geometry = new();
+            using (StreamGeometryContext context = geometry.Open())
+            {
+                context.BeginFigure(hostPoints[0], isFilled: isClosed, isClosed: isClosed);
+                for (int index = 1; index < hostPoints.Length; index++) context.LineTo(hostPoints[index], true, true);
+            }
+            geometry.Freeze();
+            Brush brush = GetAngleBrush(AngleMeasurementMode.Inner);
+            Children.Add(new Path { Data = geometry, Stroke = brush, StrokeThickness = isDraft ? 1.5 : 2.0, Fill = isClosed ? new SolidColorBrush(Color.FromArgb(36, 0, 170, 255)) : Brushes.Transparent, StrokeDashArray = isDraft ? new DoubleCollection { 4, 3 } : null, IsHitTestVisible = false });
+            foreach (Point point in hostPoints) DrawMarker(point, isSelected: !isDraft, AngleMeasurementMode.Inner);
+        }
+
         private bool TryDrawCompletedMeasurement(ViewportMeasurementViewModel measurement)
         {
             if (!measurement.IsComplete) return false;
+            if (measurement.MeasurementType == MeasurementType.Polygon)
+            {
+                if (measurement.PolygonData is not { } polygonData) return false;
+                DrawPolygon(polygonData.Points.ToList(), isClosed: true, isDraft: false);
+                return true;
+            }
             if (measurement.MeasurementType == MeasurementType.Ellipse)
             {
                 if (measurement.EllipseData is not { } ellipseData || !TryCreateViewportGeometry(out var ellipseViewportGeometry)) return false;
@@ -505,6 +527,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
 
         private bool TryDrawDraftMeasurement(ViewportMeasurementViewModel measurement)
         {
+            if (measurement.MeasurementType == MeasurementType.Polygon)
+            {
+                List<Point2D> points = measurement.PolygonDraftPoints.Select(point => new Point2D { X = point.X, Y = point.Y }).ToList();
+                if (measurement.PreviewPointImageX.HasValue && measurement.PreviewPointImageY.HasValue) points.Add(new Point2D { X = measurement.PreviewPointImageX.Value, Y = measurement.PreviewPointImageY.Value });
+                DrawPolygon(points, isClosed: measurement.PolygonDraftPoints.Count >= 3, isDraft: true);
+                return true;
+            }
             if (measurement.IsComplete || !TryConvertImagePointToHostPosition(measurement.Point1ImageX, measurement.Point1ImageY, out var point1)) return false;
             DrawMarker(point1, isSelected: false, measurement.AngleMode);
 

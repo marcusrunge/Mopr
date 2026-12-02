@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
@@ -7,7 +7,9 @@ using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties;
 using MarcusRunge.Mopr.Workbench.Services.Dicom.Models;
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 {
@@ -25,6 +27,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private int? _frameIndex;
         private bool _isSelected;
         private DateTime? _modifiedAtUtc;
+        private PolygonMeasurementData? _polygonData, _polygonEditSnapshot;
+        private bool _isPolygonEditing;
+        private PolygonRoiStatistics _polygonStatistics;
+        private readonly List<Point2D> _polygonDraftPoints = [];
         private RectangleMeasurementData? _rectangleData, _rectangleEditSnapshot;
         private RectangleInteractionMode _rectangleEditMode;
         private RectangleRoiStatistics _rectangleStatistics;
@@ -39,7 +45,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         {
             if (entityId == Guid.Empty) throw new ArgumentException("The measurement entity ID must not be empty.", nameof(entityId));
             ValidatePoint(point1, nameof(point1));
-            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Ellipse or MeasurementType.Rectangle)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not supported by this view model.");
+            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Ellipse or MeasurementType.Rectangle or MeasurementType.Polygon)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not supported by this view model.");
             if (angleMode is not (AngleMeasurementMode.Inner or AngleMeasurementMode.Reflex)) throw new ArgumentOutOfRangeException(nameof(angleMode), angleMode, "The angle mode is not supported.");
             _entityId = entityId;
             MeasurementType = measurementType;
@@ -166,6 +172,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             MeasurementType.Angle => VertexImageX.HasValue && VertexImageY.HasValue && Point2ImageX.HasValue && Point2ImageY.HasValue && TryCalculateAngle(Point1ImageX, Point1ImageY, VertexImageX.Value, VertexImageY.Value, Point2ImageX.Value, Point2ImageY.Value, PixelSpacingX, PixelSpacingY, out _),
             MeasurementType.Ellipse => _ellipseData is not null,
             MeasurementType.Rectangle => _rectangleData is not null,
+            MeasurementType.Polygon => _polygonData is not null,
             _ => false
         };
 
@@ -197,7 +204,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         }
 
         /// <summary>Gets the measurement's label text, which displays the angle or distance based on the measurement type.</summary>
-        public string LabelText => MeasurementType == MeasurementType.Ellipse ? EllipseSummaryText : MeasurementType == MeasurementType.Rectangle ? RectangleSummaryText : MeasurementType == MeasurementType.Angle ? AngleDegrees.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_LabelAngleFormat, AngleDegrees.Value) : string.Empty : DistanceMillimeters.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_LabelMillimeterFormat, DistanceMillimeters.Value) : DistancePixels.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_LabelPixelFormat, DistancePixels.Value) : string.Empty;
+        public string LabelText => MeasurementType == MeasurementType.Ellipse ? EllipseSummaryText : MeasurementType == MeasurementType.Rectangle ? RectangleSummaryText : MeasurementType == MeasurementType.Polygon ? PolygonSummaryText : MeasurementType == MeasurementType.Angle ? AngleDegrees.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_LabelAngleFormat, AngleDegrees.Value) : string.Empty : DistanceMillimeters.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_LabelMillimeterFormat, DistanceMillimeters.Value) : DistancePixels.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_LabelPixelFormat, DistancePixels.Value) : string.Empty;
 
         /// <summary>Gets the measurement type, which can be Length, Angle, or Rectangle.</summary>
         public MeasurementType MeasurementType { get; }
@@ -277,6 +284,25 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         /// <summary>
         /// Gets a validated snapshot of the rectangle's canonical image-coordinate geometry.
         /// </summary>
+        public PolygonMeasurementData? PolygonData => _polygonData?.CreateValidatedCopy();
+        public IReadOnlyList<Point2D> PolygonDraftPoints => _polygonDraftPoints.Select(point => new Point2D { X = point.X, Y = point.Y }).ToArray();
+        public bool CanCompletePolygon => MeasurementType == MeasurementType.Polygon && _polygonDraftPoints.Count >= 3;
+        public bool IsPolygonEditing => _isPolygonEditing;
+
+        public double PolygonArea => _polygonStatistics.Area;
+        public double PolygonPerimeter => _polygonStatistics.Perimeter;
+        public int PolygonPixelCount => _polygonStatistics.PixelCount;
+        public double? PolygonMinimum => _polygonStatistics.HasValues ? _polygonStatistics.Minimum : null;
+        public double? PolygonMaximum => _polygonStatistics.HasValues ? _polygonStatistics.Maximum : null;
+        public double? PolygonAverage => _polygonStatistics.HasValues ? _polygonStatistics.Average : null;
+        public bool HasPolygonStatistics => _polygonStatistics.HasValues;
+        public string PolygonAreaText => string.Format(CultureInfo.CurrentCulture, _polygonStatistics.Unit == PolygonMeasurementUnit.Millimeters ? "{0:F2} mm²" : "{0:F2} px²", PolygonArea);
+        public string PolygonPerimeterText => string.Format(CultureInfo.CurrentCulture, _polygonStatistics.Unit == PolygonMeasurementUnit.Millimeters ? "{0:F2} mm" : "{0:F2} px", PolygonPerimeter);
+        public string PolygonMinimumText => PolygonMinimum?.ToString("F2", CultureInfo.CurrentCulture) ?? "-";
+        public string PolygonMaximumText => PolygonMaximum?.ToString("F2", CultureInfo.CurrentCulture) ?? "-";
+        public string PolygonAverageText => PolygonAverage?.ToString("F2", CultureInfo.CurrentCulture) ?? "-";
+        public string PolygonSummaryText => _polygonData is null ? string.Empty : $"{PolygonAreaText}, {PolygonPerimeterText}, n={PolygonPixelCount}, min={PolygonMinimumText}, max={PolygonMaximumText}, avg={PolygonAverageText}";
+
         public RectangleMeasurementData? RectangleData => _rectangleData?.CreateValidatedCopy();
 
         /// <summary>Gets the rectangle's dimensions and orientation as a formatted string, in either millimeters or pixels based on pixel spacing availability.</summary>
@@ -458,6 +484,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         /// <summary>
         /// Creates a new angle measurement.
         /// </summary>
+        public static ViewportMeasurementViewModel CreateLoadedPolygon(Guid entityId, PolygonMeasurementData data, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc)
+        {
+            PolygonMeasurementData copy = data.CreateValidatedCopy();
+            var measurement = new ViewportMeasurementViewModel(entityId, MeasurementType.Polygon, copy.Points[0], createdAtUtc, modifiedAtUtc) { _polygonData = copy, Title = title, Description = description };
+            measurement._polygonDraftPoints.AddRange(copy.Points.Select(point => new Point2D { X = point.X, Y = point.Y }));
+            return measurement;
+        }
+
         public static ViewportMeasurementViewModel CreateNewAngle(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Angle, point1, DateTime.UtcNow, null);
 
         /// <summary>
@@ -500,6 +534,37 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         /// </summary>
         public static ViewportMeasurementViewModel CreateNewRectangleDraft(Point2D point1) => new(Guid.NewGuid(), MeasurementType.Rectangle, point1, DateTime.UtcNow, null);
 
+        public static ViewportMeasurementViewModel CreateNewPolygonDraft(Point2D point1)
+        {
+            var measurement = new ViewportMeasurementViewModel(Guid.NewGuid(), MeasurementType.Polygon, point1, DateTime.UtcNow, null);
+            measurement._polygonDraftPoints.Add(new Point2D { X = point1.X, Y = point1.Y });
+            return measurement;
+        }
+
+        public void AddPolygonPoint(Point2D point)
+        {
+            if (MeasurementType != MeasurementType.Polygon || IsComplete) throw new InvalidOperationException("Only an incomplete polygon can accept vertices.");
+            ValidatePoint(point, nameof(point));
+            if (_polygonDraftPoints.Any(existing => existing.X == point.X && existing.Y == point.Y)) return;
+            _polygonDraftPoints.Add(new Point2D { X = point.X, Y = point.Y });
+            PreviewPointImageX = null;
+            PreviewPointImageY = null;
+            RaisePropertyChanged(nameof(PolygonDraftPoints));
+            RaisePropertyChanged(nameof(CanCompletePolygon));
+        }
+
+        public bool CompletePolygon()
+        {
+            if (!CanCompletePolygon) return false;
+            try { _polygonData = new PolygonMeasurementData { Points = _polygonDraftPoints.Select(point => new Point2D { X = point.X, Y = point.Y }).ToList() }.CreateValidatedCopy(); }
+            catch (ArgumentException) { return false; }
+            PreviewPointImageX = null;
+            PreviewPointImageY = null;
+            RaisePropertyChanged(nameof(PolygonData));
+            RaisePropertyChanged(nameof(IsComplete));
+            return true;
+        }
+
         public void Complete(double imageX, double imageY)
         {
             ValidateCoordinates(imageX, imageY);
@@ -534,6 +599,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         {
             SetPixelSpacing(frame?.PixelSpacingX, frame?.PixelSpacingY);
             FrameIndex = frame?.FrameIndex;
+            if (MeasurementType == MeasurementType.Polygon)
+            {
+                _polygonStatistics = PolygonRoiStatisticsCalculator.Calculate(frame, _polygonData);
+                RaisePolygonStatisticsChanged();
+            }
         }
 
         public void SetPixelSpacing(double? pixelSpacingX, double? pixelSpacingY)
@@ -585,6 +655,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 MeasurementType.Angle => new AngleMeasurementData { Point1 = CreatePoint(Point1ImageX, Point1ImageY), Vertex = CreatePoint(VertexImageX!.Value, VertexImageY!.Value), Point2 = CreatePoint(Point2ImageX!.Value, Point2ImageY!.Value), AngleMode = AngleMode },
                 MeasurementType.Ellipse => _ellipseData?.CreateValidatedCopy() ?? throw new InvalidOperationException($"Ellipse measurement '{Id}' has no geometry."),
                 MeasurementType.Rectangle => _rectangleData?.CreateValidatedCopy() ?? throw new InvalidOperationException($"Rectangle measurement '{Id}' has no geometry."),
+                MeasurementType.Polygon => _polygonData?.CreateValidatedCopy() ?? throw new InvalidOperationException($"Polygon measurement '{Id}' has no geometry."),
                 _ => throw new InvalidOperationException($"Measurement type '{MeasurementType}' is not supported.")
             };
             return new ImagingMeasurementChangeData(MeasurementType, data, Title, Description);
@@ -598,6 +669,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             (MeasurementType.Angle, AngleMeasurementData angle) => CreateLoadedAngle(entityId, angle.Point1, angle.Vertex, angle.Point2, title, description, createdAtUtc, modifiedAtUtc, angle.AngleMode),
             (MeasurementType.Ellipse, EllipseMeasurementData ellipse) => CreateLoadedEllipse(entityId, ellipse, title, description, createdAtUtc, modifiedAtUtc),
             (MeasurementType.Rectangle, RectangleMeasurementData rectangle) => CreateLoadedRectangle(entityId, rectangle, title, description, createdAtUtc, modifiedAtUtc),
+            (MeasurementType.Polygon, PolygonMeasurementData polygon) => CreateLoadedPolygon(entityId, polygon, title, description, createdAtUtc, modifiedAtUtc),
             _ => throw new NotSupportedException($"Measurement type '{measurementType}' does not match a supported measurement data type.")
         };
 
@@ -645,6 +717,44 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RaisePropertyChanged(nameof(IsEllipseEditing));
             RaisePropertyChanged(nameof(EllipseEditMode));
         }
+
+        internal void BeginPolygonEdit()
+        {
+            if (MeasurementType != MeasurementType.Polygon || _polygonData is null || _isPolygonEditing) throw new InvalidOperationException("A completed polygon is required to begin editing.");
+            _polygonEditSnapshot = _polygonData.CreateValidatedCopy();
+            _isPolygonEditing = true;
+            RaisePropertyChanged(nameof(IsPolygonEditing));
+        }
+
+        internal void UpdatePolygonEdit(PolygonMeasurementData geometry)
+        {
+            if (!_isPolygonEditing) throw new InvalidOperationException("A polygon edit is not active.");
+            _polygonData = geometry.CreateValidatedCopy();
+            RaisePropertyChanged(nameof(PolygonData));
+        }
+
+        internal void CancelPolygonEdit()
+        {
+            if (!_isPolygonEditing || _polygonEditSnapshot is null) return;
+            _polygonData = _polygonEditSnapshot;
+            _polygonEditSnapshot = null;
+            _isPolygonEditing = false;
+            RaisePropertyChanged(nameof(PolygonData));
+            RaisePropertyChanged(nameof(IsPolygonEditing));
+        }
+
+        internal bool CompletePolygonEdit()
+        {
+            if (!_isPolygonEditing || _polygonEditSnapshot is null || _polygonData is null) return false;
+            bool changed = !HasSamePolygonGeometry(_polygonEditSnapshot, _polygonData);
+            _polygonEditSnapshot = null;
+            _isPolygonEditing = false;
+            RaisePropertyChanged(nameof(IsPolygonEditing));
+            if (changed) { Touch(); RaisePropertyChanged(nameof(PolygonData)); RaisePolygonStatisticsChanged(); }
+            return changed;
+        }
+
+        private static bool HasSamePolygonGeometry(PolygonMeasurementData first, PolygonMeasurementData second) => first.Points.Count == second.Points.Count && first.Points.Zip(second.Points, (left, right) => left.X == right.X && left.Y == right.Y).All(equal => equal);
 
         internal void CancelRectangleEdit()
         {
@@ -919,6 +1029,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private void RaiseRectangleGeometryChanged()
         {
             RaisePropertyChanged(nameof(RectangleData)); RaisePropertyChanged(nameof(RectangleWidth)); RaisePropertyChanged(nameof(RectangleHeight)); RaisePropertyChanged(nameof(RectangleWidthText)); RaisePropertyChanged(nameof(RectangleHeightText)); RaisePropertyChanged(nameof(RectangleOrientationDegrees)); RaisePropertyChanged(nameof(RectangleOrientationText)); RaisePropertyChanged(nameof(RectangleDimensionsText)); RaisePropertyChanged(nameof(RectangleCenterImageX)); RaisePropertyChanged(nameof(RectangleCenterImageY)); RaisePropertyChanged(nameof(RectangleImagePositionXText)); RaisePropertyChanged(nameof(RectangleImagePositionYText)); RaisePropertyChanged(nameof(RectangleOverlayLabelText)); RaisePropertyChanged(nameof(RectangleSummaryText)); RaisePropertyChanged(nameof(LabelText)); RaisePropertyChanged(nameof(DisplayTitle));
+        }
+
+        private void RaisePolygonStatisticsChanged()
+        {
+            RaisePropertyChanged(nameof(PolygonArea)); RaisePropertyChanged(nameof(PolygonPerimeter)); RaisePropertyChanged(nameof(PolygonPixelCount)); RaisePropertyChanged(nameof(PolygonMinimum)); RaisePropertyChanged(nameof(PolygonMaximum)); RaisePropertyChanged(nameof(PolygonAverage)); RaisePropertyChanged(nameof(HasPolygonStatistics)); RaisePropertyChanged(nameof(PolygonAreaText)); RaisePropertyChanged(nameof(PolygonPerimeterText)); RaisePropertyChanged(nameof(PolygonMinimumText)); RaisePropertyChanged(nameof(PolygonMaximumText)); RaisePropertyChanged(nameof(PolygonAverageText)); RaisePropertyChanged(nameof(PolygonSummaryText)); RaisePropertyChanged(nameof(LabelText));
         }
 
         private void RaiseRectangleStatisticsChanged()

@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
@@ -32,7 +32,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         private readonly string _viewportId;
 
-        private ViewportMeasurementViewModel? _activeMeasurementDraft, _selectedMeasurement, _ellipseEditMeasurement, _rectangleEditMeasurement;
+        private ViewportMeasurementViewModel? _activeMeasurementDraft, _selectedMeasurement, _ellipseEditMeasurement, _rectangleEditMeasurement, _polygonEditMeasurement;
         private EllipseOverlayGeometry? _ellipseEditGeometry;
         private EllipseInteractionMode _ellipseInteractionMode;
         private EllipseResizeHandle _activeEllipseResizeHandle;
@@ -40,7 +40,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private RectangleOverlayGeometry? _rectangleEditGeometry;
         private RectangleInteractionMode _rectangleInteractionMode;
         private RectangleResizeHandle _activeRectangleResizeHandle;
-        private Point _rectangleEditStartImage, _rectangleRotateStartVector;
+        private Point _rectangleEditStartImage, _rectangleRotateStartVector, _polygonEditStartImage;
+        private PolygonOverlayGeometry? _polygonEditGeometry;
+        private PolygonInteractionMode _polygonInteractionMode;
+        private int _activePolygonVertexIndex = -1;
 
         private readonly ViewportMeasurementState _measurementState = new();
 
@@ -408,6 +411,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                     MeasurementType.Angle => ViewportMeasurementViewModel.CreateNewAngle(point),
                     MeasurementType.Ellipse => ViewportMeasurementViewModel.CreateNewEllipseDraft(point),
                     MeasurementType.Rectangle => ViewportMeasurementViewModel.CreateNewRectangleDraft(point),
+                    MeasurementType.Polygon => ViewportMeasurementViewModel.CreateNewPolygonDraft(point),
                     _ => ViewportMeasurementViewModel.CreateNewLength(point)
                 };
                 ActiveMeasurementDraft.SetDicomFrameContext(CurrentDicomFrame);
@@ -418,6 +422,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
             ViewportMeasurementViewModel draft = ActiveMeasurementDraft ?? throw new InvalidOperationException("A measurement draft must exist after its first point.");
             _measurementState.ClearPreviewPoint();
+            if (_activeMeasurementType == MeasurementType.Polygon)
+            {
+                draft.AddPolygonPoint(new Point2D { X = imageX, Y = imageY });
+                draft.SetDicomFrameContext(CurrentDicomFrame);
+                RaiseMeasurementPropertiesChanged();
+                return;
+            }
             if (_activeMeasurementType == MeasurementType.Angle && _measurementState.PointCount == 2)
             {
                 draft.SetVertex(new Point2D { X = imageX, Y = imageY });
@@ -437,6 +448,18 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             ActiveMeasurementDraft = null;
             SelectedMeasurement = draft;
             RaiseMeasurementPropertiesChanged();
+        }
+
+        public bool CompletePolygonMeasurement()
+        {
+            if (_activeMeasurementType != MeasurementType.Polygon || ActiveMeasurementDraft is not { } draft || !_measurementState.CanCompletePolygon || !draft.CompletePolygon()) return false;
+            ImagingMeasurementInstanceKey instanceKey = _measurementInstanceKey ?? throw new InvalidOperationException("The displayed DICOM instance is not resolved for measurement creation.");
+            _measurementSessionStore.Create(instanceKey, draft);
+            _measurementState.Clear();
+            ActiveMeasurementDraft = null;
+            SelectedMeasurement = draft;
+            RaiseMeasurementPropertiesChanged();
+            return true;
         }
 
         public bool CancelMeasurementDraft()
@@ -576,6 +599,61 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
             mode = EllipseInteractionMode.Move;
             return true;
+        }
+
+        internal ViewportMeasurementViewModel? SelectPolygonAt(Point hostPoint, ViewportImageGeometry geometry, double hitTolerance)
+        {
+            ViewportMeasurementViewModel? hit = null;
+            Point imagePoint = geometry.HostPointToImagePoint(hostPoint);
+            double imageTolerance = hitTolerance / geometry.Scale;
+            for (int index = Measurements.Count - 1; index >= 0; index--)
+            {
+                ViewportMeasurementViewModel measurement = Measurements[index];
+                if (measurement.MeasurementType != MeasurementType.Polygon || measurement.PolygonData is not { } data) continue;
+                PolygonOverlayGeometry polygon = PolygonOverlayGeometry.FromData(data);
+                if (polygon.FindVertex(imagePoint, imageTolerance) >= 0 || polygon.IsNearContour(imagePoint, imageTolerance) || polygon.ContainsImagePoint(imagePoint)) { hit = measurement; break; }
+            }
+            SelectMeasurement(hit);
+            return hit;
+        }
+
+        internal bool TryGetPolygonInteractionTarget(Point hostPoint, ViewportImageGeometry geometry, double hitTolerance, out PolygonInteractionMode mode, out int vertexIndex)
+        {
+            mode = PolygonInteractionMode.None; vertexIndex = -1;
+            if (SelectedMeasurement?.PolygonData is not { } data) return false;
+            PolygonOverlayGeometry polygon = PolygonOverlayGeometry.FromData(data);
+            Point imagePoint = geometry.HostPointToImagePoint(hostPoint);
+            double imageTolerance = hitTolerance / geometry.Scale;
+            vertexIndex = polygon.FindVertex(imagePoint, imageTolerance);
+            if (vertexIndex >= 0) { mode = PolygonInteractionMode.Vertex; return true; }
+            if (polygon.IsNearContour(imagePoint, imageTolerance) || polygon.ContainsImagePoint(imagePoint)) { mode = PolygonInteractionMode.Move; return true; }
+            return false;
+        }
+
+        internal bool BeginPolygonEdit(PolygonInteractionMode mode, int vertexIndex, Point hostPoint, ViewportImageGeometry geometry)
+        {
+            if (mode == PolygonInteractionMode.None || SelectedMeasurement?.PolygonData is not { } data) return false;
+            _polygonEditMeasurement = SelectedMeasurement;
+            _polygonEditGeometry = PolygonOverlayGeometry.FromData(data);
+            _polygonInteractionMode = mode; _activePolygonVertexIndex = vertexIndex;
+            _polygonEditStartImage = geometry.HostPointToImagePoint(hostPoint);
+            _polygonEditMeasurement.BeginPolygonEdit();
+            return true;
+        }
+
+        internal void UpdatePolygonEdit(Point hostPoint, ViewportImageGeometry geometry)
+        {
+            if (_polygonEditMeasurement is null || _polygonEditGeometry is null) return;
+            Point imagePoint = geometry.HostPointToImagePoint(hostPoint);
+            PolygonOverlayGeometry updated = _polygonInteractionMode == PolygonInteractionMode.Vertex ? _polygonEditGeometry.MoveVertex(_activePolygonVertexIndex, imagePoint) : _polygonEditGeometry.Move(imagePoint.X - _polygonEditStartImage.X, imagePoint.Y - _polygonEditStartImage.Y);
+            _polygonEditMeasurement.UpdatePolygonEdit(updated.ToData());
+        }
+
+        internal void CompletePolygonEdit(bool cancel)
+        {
+            if (_polygonEditMeasurement is null) return;
+            if (cancel) _polygonEditMeasurement.CancelPolygonEdit(); else _polygonEditMeasurement.CompletePolygonEdit();
+            _polygonEditMeasurement = null; _polygonEditGeometry = null; _polygonInteractionMode = PolygonInteractionMode.None; _activePolygonVertexIndex = -1;
         }
 
         internal ViewportMeasurementViewModel? SelectEllipseAt(Point hostPoint, ViewportImageGeometry geometry, double hitTolerance)
