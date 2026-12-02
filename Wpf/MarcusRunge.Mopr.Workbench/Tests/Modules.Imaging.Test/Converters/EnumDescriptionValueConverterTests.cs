@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels;
 using MarcusRunge.Toolbox.Localization.Wpf;
 using System.Globalization;
@@ -68,7 +68,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Converters
 
             Assert.Equal(MeasurementType.Rectangle, context.MeasurementTypeSelectionService.ActiveMeasurementType);
             Assert.Equal(MeasurementType.Rectangle, context.ViewModel.ActiveMeasurementType);
-            Assert.Equal([MeasurementType.Length, MeasurementType.Angle, MeasurementType.Ellipse, MeasurementType.Rectangle], context.ViewModel.MeasurementTypes);
+            Assert.Equal([MeasurementType.Length, MeasurementType.Angle, MeasurementType.Ellipse, MeasurementType.Rectangle, MeasurementType.Polygon], context.ViewModel.MeasurementTypes);
             Assert.All(context.ViewModel.MeasurementTypes, value => Assert.IsType<MeasurementType>(value));
         }
     }

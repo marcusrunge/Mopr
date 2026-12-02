@@ -11,6 +11,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Services
         [InlineData(MeasurementType.Angle)]
         [InlineData(MeasurementType.Ellipse)]
         [InlineData(MeasurementType.Rectangle)]
+        [InlineData(MeasurementType.Polygon)]
         public void SetActiveMeasurementType_Should_Accept_Available_Measurement_Types(MeasurementType measurementType)
         {
             var service = new ImagingMeasurementTypeSelectionService();
@@ -27,7 +28,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Services
         [InlineData(MeasurementType.Unknown)]
         [InlineData(MeasurementType.Point)]
         [InlineData(MeasurementType.Area)]
-        [InlineData(MeasurementType.Polygon)]
         [InlineData(MeasurementType.Freehand)]
         public void SetActiveMeasurementType_Should_Reject_Unavailable_Measurement_Types(MeasurementType measurementType)
         {
