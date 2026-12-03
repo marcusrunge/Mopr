@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Services;
@@ -95,6 +95,18 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Services
         }
 
         [Fact]
+        public async Task HydrateAsync_Should_Load_Annotation_With_Frame_Binding_Without_Creating_Change()
+        {
+            var data = new AnnotationMeasurementData { Location = new Point2D { X = 25, Y = 50 }, Text = "Review required" };
+            var context = new TestContext(MeasurementType.Annotation, data);
+
+            await context.Service.HydrateAsync(TestContext.StudyInstanceUid, Xunit.TestContext.Current.CancellationToken);
+
+            context.ChangeService.Verify(service => service.CreateLoadedMeasurement(context.PersistedMeasurement.EntityId, MeasurementType.Annotation, data, context.PersistedMeasurement.Title, context.PersistedMeasurement.Description, context.PersistedMeasurement.CreatedAtUtc, context.PersistedMeasurement.ModifiedAtUtc), Times.Once);
+            context.SessionStore.Verify(store => store.Load(It.Is<ImagingMeasurementInstanceKey>(key => key.StudyInstanceUid == TestContext.StudyInstanceUid && key.SeriesInstanceUid == TestContext.SeriesInstanceUid && key.SopInstanceUid == TestContext.SopInstanceUid && key.FrameIndex == 12), context.ViewModel), Times.Once);
+        }
+
+        [Fact]
         public async Task HydrateAsync_Should_Propagate_Cancellation_Without_Clearing_Current_State()
         {
             var context = new TestContext();
@@ -125,6 +137,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Services
                     MeasurementType.Length when data is LengthMeasurementData length => ViewportMeasurementViewModel.CreateLoadedLength(PersistedMeasurement.EntityId, length.StartPoint, length.EndPoint, null, null, PersistedMeasurement.Title, PersistedMeasurement.Description, PersistedMeasurement.CreatedAtUtc, PersistedMeasurement.ModifiedAtUtc),
                     MeasurementType.Angle when data is AngleMeasurementData angle => ViewportMeasurementViewModel.CreateLoadedAngle(PersistedMeasurement.EntityId, angle.Point1, angle.Vertex, angle.Point2, PersistedMeasurement.Title, PersistedMeasurement.Description, PersistedMeasurement.CreatedAtUtc, PersistedMeasurement.ModifiedAtUtc, angle.AngleMode),
                     MeasurementType.Rectangle when data is RectangleMeasurementData rectangle && rectangle.Center is not null && double.IsFinite(rectangle.Center.X) && double.IsFinite(rectangle.Center.Y) && double.IsFinite(rectangle.Width) && rectangle.Width > 0 && double.IsFinite(rectangle.Height) && rectangle.Height > 0 && double.IsFinite(rectangle.RotationDegrees) => ViewportMeasurementViewModel.CreateLoadedRectangle(PersistedMeasurement.EntityId, rectangle, PersistedMeasurement.Title, PersistedMeasurement.Description, PersistedMeasurement.CreatedAtUtc, PersistedMeasurement.ModifiedAtUtc),
+                    MeasurementType.Annotation when data is AnnotationMeasurementData annotation => ViewportMeasurementViewModel.CreateLoadedAnnotation(PersistedMeasurement.EntityId, annotation, PersistedMeasurement.Title, PersistedMeasurement.Description, PersistedMeasurement.CreatedAtUtc, PersistedMeasurement.ModifiedAtUtc),
                     _ => new ViewportMeasurementViewModel(1, 2)
                 };
                 ChangeService = new Mock<IImagingMeasurementChangeService>(MockBehavior.Strict);

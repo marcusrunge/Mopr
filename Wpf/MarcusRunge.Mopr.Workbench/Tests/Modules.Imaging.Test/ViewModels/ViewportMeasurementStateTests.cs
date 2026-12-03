@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using Xunit;
 
@@ -6,6 +6,19 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
 {
     public sealed class ViewportMeasurementStateTests
     {
+        [Fact]
+        public void SetMeasurementType_Should_Accept_Annotation_And_Clear_Previous_Draft_State()
+        {
+            var state = new ViewportMeasurementState();
+            Assert.True(state.TrySetNextPoint(1, 2));
+
+            state.SetMeasurementType(MeasurementType.Annotation);
+
+            Assert.Equal(MeasurementType.Annotation, state.MeasurementType);
+            Assert.False(state.HasPoint1);
+            Assert.False(state.HasPreviewPoint);
+        }
+
         [Fact]
         public void Length_State_Should_Complete_After_Two_Points()
         {

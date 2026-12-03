@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Core;
+﻿using MarcusRunge.Mopr.Workbench.Core;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Services;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Views;
@@ -40,6 +40,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging
             containerRegistry.RegisterSingleton<ViewportSynchronizationSettingsViewModel>();
             containerRegistry.RegisterSingleton<IViewportSliceSynchronizationCompatibilityService, ViewportSliceSynchronizationCompatibilityService>();
             containerRegistry.RegisterDialog<UnsavedChangesDialogView, UnsavedChangesDialogViewModel>();
+            containerRegistry.RegisterDialog<AnnotationEditorDialogView, AnnotationEditorDialogViewModel>();
             containerRegistry.RegisterForNavigation<ImageViewerView>();
             containerRegistry.RegisterForNavigation<ImagingCommandBarView>();
             containerRegistry.RegisterForNavigation<ImagingWorkbenchView>(NavigationNames.Imaging);

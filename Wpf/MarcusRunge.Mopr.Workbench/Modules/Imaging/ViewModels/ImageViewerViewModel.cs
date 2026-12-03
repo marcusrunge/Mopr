@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models;
 using MarcusRunge.Mopr.Workbench.Core.Mvvm;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Enums;
@@ -13,6 +13,7 @@ using MarcusRunge.Mopr.Workbench.Services.Dicom.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Dicom.Models;
 using Prism.Commands;
 using Prism.Events;
+using Prism.Dialogs;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -29,7 +30,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private const int MaxCachedDicomFrames = 128;
         private const int RenderThrottleMilliseconds = 40;
         private readonly ICore _core;
+        private const string AnnotationEditorDialogName = "AnnotationEditorDialogView";
         private readonly IDicom _dicom;
+        private readonly IDialogService _dialogService;
         private readonly Dictionary<DicomFrameCacheKey, DicomImageFrame> _dicomFrameCache = [];
         private readonly Queue<DicomFrameCacheKey> _dicomFrameCacheOrder = new();
         private readonly IEventAggregator _eventAggregator;
@@ -63,11 +66,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private DelegateCommand<ViewportWindowLevelDragInfo?>? _windowLevelDragCommand;
         private double _zoomFactor = 1.0, _windowLevelDragStartCenter, _windowLevelDragStartWidth;
 
-        public ImageViewerViewModel(ICore core, IApplication wpf, IDicom dicom, IImagingMeasurementContext measurementContext, IImagingMeasurementSessionStore measurementSessionStore, IImagingMeasurementTypeSelectionService measurementTypeSelectionService, IImagingMeasurementInstanceResolver measurementInstanceResolver, IImagingMeasurementHydrationService measurementHydrationService, IViewportSynchronizationService viewportSynchronizationService, IViewportSliceSynchronizationCompatibilityService viewportSliceSynchronizationCompatibilityService, ViewportSynchronizationSettingsViewModel viewportSynchronization, IEventAggregator eventAggregator)
+        public ImageViewerViewModel(ICore core, IApplication wpf, IDicom dicom, IImagingMeasurementContext measurementContext, IImagingMeasurementSessionStore measurementSessionStore, IImagingMeasurementTypeSelectionService measurementTypeSelectionService, IImagingMeasurementInstanceResolver measurementInstanceResolver, IImagingMeasurementHydrationService measurementHydrationService, IViewportSynchronizationService viewportSynchronizationService, IViewportSliceSynchronizationCompatibilityService viewportSliceSynchronizationCompatibilityService, ViewportSynchronizationSettingsViewModel viewportSynchronization, IEventAggregator eventAggregator, IDialogService dialogService)
         {
             _core = core;
             _wpf = wpf;
             _dicom = dicom;
+            _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
             _eventAggregator = eventAggregator ?? throw new ArgumentNullException(nameof(eventAggregator));
             _measurementContext = measurementContext;
             _measurementSessionStore = measurementSessionStore ?? throw new ArgumentNullException(nameof(measurementSessionStore));
@@ -854,6 +858,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 return;
             }
 
+            if (tile.ActiveMeasurementType == MeasurementType.Annotation)
+            {
+                ShowAnnotationEditor(tile, pointInfo.ImageX, pointInfo.ImageY);
+                return;
+            }
+
             tile.BeginOrCompleteMeasurement(pointInfo.ImageX, pointInfo.ImageY);
 
             if (string.Equals(tile.ViewportId, ActiveViewportId, StringComparison.Ordinal))
@@ -1193,6 +1203,18 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _windowLevelDragStartCenter = tile.WindowCenter ?? frame.DefaultWindowCenter ?? 40.0;
 
             _windowLevelDragStartWidth = tile.WindowWidth ?? frame.DefaultWindowWidth ?? 400.0;
+        }
+
+        private void ShowAnnotationEditor(ViewportTileViewModel tile, double imageX, double imageY)
+        {
+            _dialogService.ShowDialog(AnnotationEditorDialogName, result =>
+            {
+                if (result.Result != ButtonResult.OK || !result.Parameters.TryGetValue(AnnotationEditorDialogViewModel.TextParameterName, out string? text) || string.IsNullOrWhiteSpace(text)) return;
+                tile.CreateAnnotation(imageX, imageY, text);
+                if (!string.Equals(tile.ViewportId, ActiveViewportId, StringComparison.Ordinal)) return;
+                RaisePropertyChanged(nameof(ActiveMeasurements));
+                RaisePropertyChanged(nameof(SelectedMeasurement));
+            });
         }
 
         private ViewportTileViewModel RegisterViewport(string viewportId, string title)

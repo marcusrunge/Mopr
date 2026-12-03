@@ -2156,5 +2156,43 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
                 return ResourceManager.GetString("Workbench_Study_None", resourceCulture);
             }
         }
+        public static string AnnotationEditor_Title {
+            get {
+                return ResourceManager.GetString("AnnotationEditor_Title", resourceCulture);
+            }
+        }
+
+        public static string AnnotationEditor_Instruction {
+            get {
+                return ResourceManager.GetString("AnnotationEditor_Instruction", resourceCulture);
+            }
+        }
+
+        public static string AnnotationEditor_Save {
+            get {
+                return ResourceManager.GetString("AnnotationEditor_Save", resourceCulture);
+            }
+        }
+
+        public static string AnnotationEditor_Cancel {
+            get {
+                return ResourceManager.GetString("AnnotationEditor_Cancel", resourceCulture);
+            }
+        }
+        public static string AnnotationEditor_Edit {
+            get { return ResourceManager.GetString("AnnotationEditor_Edit", resourceCulture); }
+        }
+
+        public static string Measurement_AnnotationText {
+            get { return ResourceManager.GetString("Measurement_AnnotationText", resourceCulture); }
+        }
+
+        public static string Measurement_AnnotationPositionX {
+            get { return ResourceManager.GetString("Measurement_AnnotationPositionX", resourceCulture); }
+        }
+
+        public static string Measurement_AnnotationPositionY {
+            get { return ResourceManager.GetString("Measurement_AnnotationPositionY", resourceCulture); }
+        }
     }
 }

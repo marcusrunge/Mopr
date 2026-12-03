@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models;
 using MarcusRunge.Mopr.Workbench.Core.Mvvm;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties;
@@ -7,6 +7,7 @@ using MarcusRunge.Mopr.Workbench.Services.Core.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Services.Dicom.Models;
 using Prism.Commands;
+using Prism.Dialogs;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -18,10 +19,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 {
     public sealed class PropertiesPanelViewModel : ViewModelBase
     {
+        private const string AnnotationEditorDialogName = "AnnotationEditorDialogView";
         private readonly ICore _core;
+        private readonly IDialogService _dialogService;
         private readonly IImagingMeasurementContext _measurementContext;
         private int _currentSlice = 1;
         private DelegateCommand<IList?>? _deleteSelectedMeasurementsCommand;
+        private DelegateCommand? _editAnnotationCommand;
         private PropertyItemViewModel? _ellipseAverageProperty, _ellipseMajorAxisProperty, _ellipseMaximumProperty, _ellipseMinimumProperty, _ellipseMinorAxisProperty, _ellipseOrientationProperty, _ellipsePixelCountProperty;
         private PropertyItemViewModel? _freehandAreaProperty, _freehandAverageProperty, _freehandMaximumProperty, _freehandMinimumProperty, _freehandPerimeterProperty, _freehandPixelCountProperty;
         private PropertyItemViewModel? _minimumDiameterProperty, _maximumDiameterProperty, _meanDiameterProperty, _equivalentCircularDiameterProperty;
@@ -39,10 +43,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private SeriesInfo? _selectedSeries;
         private StudyInfo? _selectedStudy;
         private int _selectedTabIndex;
-        public PropertiesPanelViewModel(ICore core, IImagingMeasurementContext measurementContext)
+        public PropertiesPanelViewModel(ICore core, IImagingMeasurementContext measurementContext, IDialogService dialogService)
         {
             _core = core;
             _measurementContext = measurementContext;
+            _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
 
             Properties = [];
             SelectedMeasurementProperties = [];
@@ -63,8 +68,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public ObservableCollection<ViewportMeasurementViewModel> ActiveMeasurements => _measurementContext.ActiveMeasurements;
         public IReadOnlyList<AngleMeasurementMode> AngleMeasurementModes { get; } = [AngleMeasurementMode.Inner, AngleMeasurementMode.Reflex];
 
+        public DelegateCommand EditAnnotationCommand => _editAnnotationCommand ??= new DelegateCommand(EditSelectedAnnotation, CanEditSelectedAnnotation);
+
         public DelegateCommand<IList?> DeleteSelectedMeasurementsCommand => _deleteSelectedMeasurementsCommand ??= new DelegateCommand<IList?>(DeleteSelectedMeasurements);
 
+        public bool HasSelectedAnnotationMeasurement => SelectedMeasurement?.MeasurementType == MeasurementType.Annotation;
         public bool HasSelectedAngleMeasurement => SelectedMeasurement?.MeasurementType == MeasurementType.Angle;
         public bool HasSelectedMeasurement => _measurementContext.HasSelectedMeasurement;
         public ObservableCollection<PropertyItemViewModel> Properties { get; }
@@ -80,6 +88,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 RaisePropertyChanged(nameof(SelectedMeasurement));
                 RaisePropertyChanged(nameof(HasSelectedMeasurement));
                 RaisePropertyChanged(nameof(HasSelectedAngleMeasurement));
+                RaisePropertyChanged(nameof(HasSelectedAnnotationMeasurement));
+                EditAnnotationCommand.RaiseCanExecuteChanged();
             }
         }
 
@@ -210,6 +220,30 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             DetachSelectedMeasurement();
             _observedSelectedMeasurement = selectedMeasurement;
             _observedSelectedMeasurement?.PropertyChanged += OnSelectedMeasurementPropertyChanged;
+        }
+
+        private bool CanEditSelectedAnnotation() => SelectedMeasurement is { MeasurementType: MeasurementType.Annotation, IsComplete: true };
+
+        private void EditSelectedAnnotation()
+        {
+            if (SelectedMeasurement is not { MeasurementType: MeasurementType.Annotation, IsComplete: true } annotation) return;
+            var parameters = new DialogParameters { { AnnotationEditorDialogViewModel.TextParameterName, annotation.AnnotationText } };
+            _dialogService.ShowDialog(AnnotationEditorDialogName, parameters, result =>
+            {
+                if (result.Result != ButtonResult.OK || !result.Parameters.TryGetValue(AnnotationEditorDialogViewModel.TextParameterName, out string? text) || string.IsNullOrWhiteSpace(text)) return;
+                annotation.BeginAnnotationEdit();
+                try
+                {
+                    annotation.UpdateAnnotationText(text);
+                    annotation.CompleteAnnotationEdit();
+                }
+                catch
+                {
+                    annotation.CancelAnnotationEdit();
+                    throw;
+                }
+                RebuildSelectedMeasurementProperties();
+            });
         }
 
         private void DeleteSelectedMeasurements(IList? selectedItems)
@@ -381,6 +415,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RaisePropertyChanged(nameof(SelectedMeasurement));
             RaisePropertyChanged(nameof(HasSelectedMeasurement));
             RaisePropertyChanged(nameof(HasSelectedAngleMeasurement));
+                RaisePropertyChanged(nameof(HasSelectedAnnotationMeasurement));
+                EditAnnotationCommand.RaiseCanExecuteChanged();
         }
 
         private void RebuildProperties()
@@ -453,6 +489,15 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 _polygonMaximumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonMaximum"), polygon.PolygonMaximumText);
                 _polygonAverageProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonAverage"), polygon.PolygonAverageText);
                 AddDiameterProperties(SelectedMeasurement);
+                return;
+            }
+
+            if (SelectedMeasurement is { MeasurementType: MeasurementType.Annotation } annotation)
+            {
+                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_AnnotationText"), annotation.AnnotationText);
+                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_AnnotationPositionX"), annotation.AnnotationImageX.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture));
+                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_AnnotationPositionY"), annotation.AnnotationImageY.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture));
+                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_FrameIndex"), annotation.FrameIndex?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "-");
                 return;
             }
 

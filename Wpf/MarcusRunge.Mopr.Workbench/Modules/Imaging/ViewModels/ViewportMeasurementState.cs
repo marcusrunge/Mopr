@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using System;
 using System.Collections.Generic;
@@ -26,7 +26,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public bool HasPoint1 => Point1X.HasValue && Point1Y.HasValue;
         public bool HasVertex => VertexX.HasValue && VertexY.HasValue;
         public bool HasPoint2 => Point2X.HasValue && Point2Y.HasValue;
-        public bool IsComplete => MeasurementType is not (MeasurementType.Polygon or MeasurementType.Freehand) && PointCount == RequiredPointCount;
+        public bool IsComplete => MeasurementType is not (MeasurementType.Polygon or MeasurementType.Freehand or MeasurementType.Annotation) && PointCount == RequiredPointCount;
         public double? Point1X { get; private set; }
         public double? Point1Y { get; private set; }
         public double? VertexX { get; private set; }
@@ -46,7 +46,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public void SetMeasurementType(MeasurementType measurementType)
         {
-            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Ellipse or MeasurementType.Rectangle or MeasurementType.Polygon or MeasurementType.Freehand)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not supported.");
+            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Ellipse or MeasurementType.Rectangle or MeasurementType.Polygon or MeasurementType.Freehand or MeasurementType.Annotation)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not supported.");
             if (MeasurementType == measurementType) return;
             Clear();
             MeasurementType = measurementType;
@@ -55,7 +55,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public bool TrySetNextPoint(double imageX, double imageY)
         {
             if (!double.IsFinite(imageX) || !double.IsFinite(imageY)) return false;
-            if (MeasurementType is MeasurementType.Polygon or MeasurementType.Freehand)
+            if (MeasurementType is MeasurementType.Polygon or MeasurementType.Freehand or MeasurementType.Annotation)
             {
                 List<Point2D> points = MeasurementType == MeasurementType.Freehand ? _freehandPoints : _polygonPoints;
                 if (points.Count > 0 && points[^1].X == imageX && points[^1].Y == imageY) return false;

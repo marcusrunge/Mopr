@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
@@ -19,6 +19,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private readonly Guid _entityId;
         private readonly double _point1ImageX, _point1ImageY;
         private AngleMeasurementMode _angleMode = AngleMeasurementMode.Inner;
+        private AnnotationMeasurementData? _annotationData;
         private string? _description, _title;
         private EllipseMeasurementData? _ellipseData, _ellipseEditSnapshot;
         private EllipseInteractionMode _ellipseEditMode;
@@ -45,7 +46,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         {
             if (entityId == Guid.Empty) throw new ArgumentException("The measurement entity ID must not be empty.", nameof(entityId));
             ValidatePoint(point1, nameof(point1));
-            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Ellipse or MeasurementType.Rectangle or MeasurementType.Polygon or MeasurementType.Freehand)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not supported by this view model.");
+            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Ellipse or MeasurementType.Rectangle or MeasurementType.Polygon or MeasurementType.Freehand or MeasurementType.Annotation)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not supported by this view model.");
             if (angleMode is not (AngleMeasurementMode.Inner or AngleMeasurementMode.Reflex)) throw new ArgumentOutOfRangeException(nameof(angleMode), angleMode, "The angle mode is not supported.");
             _entityId = entityId;
             MeasurementType = measurementType;
@@ -174,6 +175,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             MeasurementType.Rectangle => _rectangleData is not null,
             MeasurementType.Polygon => _polygonData is not null,
             MeasurementType.Freehand => _freehandData is not null,
+            MeasurementType.Annotation => _annotationData is not null,
             _ => false
         };
 
@@ -662,6 +664,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 MeasurementType.Rectangle => _rectangleData?.CreateValidatedCopy() ?? throw new InvalidOperationException($"Rectangle measurement '{Id}' has no geometry."),
                 MeasurementType.Polygon => _polygonData?.CreateValidatedCopy() ?? throw new InvalidOperationException($"Polygon measurement '{Id}' has no geometry."),
                 MeasurementType.Freehand => _freehandData?.CreateValidatedCopy() ?? throw new InvalidOperationException($"Freehand measurement '{Id}' has no geometry."),
+                MeasurementType.Annotation => _annotationData?.CreateValidatedCopy() ?? throw new InvalidOperationException($"Annotation measurement '{Id}' has no content."),
                 _ => throw new InvalidOperationException($"Measurement type '{MeasurementType}' is not supported.")
             };
             return new ImagingMeasurementChangeData(MeasurementType, data, Title, Description);
@@ -677,6 +680,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             (MeasurementType.Rectangle, RectangleMeasurementData rectangle) => CreateLoadedRectangle(entityId, rectangle, title, description, createdAtUtc, modifiedAtUtc),
             (MeasurementType.Polygon, PolygonMeasurementData polygon) => CreateLoadedPolygon(entityId, polygon, title, description, createdAtUtc, modifiedAtUtc),
                 (MeasurementType.Freehand, FreehandMeasurementData freehand) => CreateLoadedFreehand(entityId, freehand, title, description, createdAtUtc, modifiedAtUtc),
+            (MeasurementType.Annotation, AnnotationMeasurementData annotation) => CreateLoadedAnnotation(entityId, annotation, title, description, createdAtUtc, modifiedAtUtc),
             _ => throw new NotSupportedException($"Measurement type '{measurementType}' does not match a supported measurement data type.")
         };
 

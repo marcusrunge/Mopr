@@ -147,7 +147,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             context.ViewModel.ActiveMeasurementType = MeasurementType.Ellipse;
 
             Assert.Equal(MeasurementType.Ellipse, context.MeasurementTypeSelectionService.ActiveMeasurementType);
-            Assert.Equal([MeasurementType.Length, MeasurementType.Angle, MeasurementType.Ellipse, MeasurementType.Rectangle, MeasurementType.Polygon, MeasurementType.Freehand], context.ViewModel.MeasurementTypes);
+            Assert.Equal([MeasurementType.Length, MeasurementType.Angle, MeasurementType.Ellipse, MeasurementType.Rectangle, MeasurementType.Polygon, MeasurementType.Freehand, MeasurementType.Annotation], context.ViewModel.MeasurementTypes);
 
             context.MeasurementTypeSelectionService.SetActiveMeasurementType(MeasurementType.Rectangle);
 

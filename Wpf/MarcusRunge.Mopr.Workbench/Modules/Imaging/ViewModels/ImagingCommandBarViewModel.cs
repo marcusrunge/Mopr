@@ -156,7 +156,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public bool IsZoomActive => ActiveTool == ImagingTool.Zoom;
         public DelegateCommand LayoutCommand => _layoutCommand ??= new DelegateCommand(ChangeLayout);
         public DelegateCommand MeasureCommand => _measureCommand ??= new DelegateCommand(ActivateMeasure);
-        public IReadOnlyList<MeasurementType> MeasurementTypes { get; } = [MeasurementType.Length, MeasurementType.Angle, MeasurementType.Ellipse, MeasurementType.Rectangle, MeasurementType.Polygon, MeasurementType.Freehand];
+        public IReadOnlyList<MeasurementType> MeasurementTypes { get; } = [MeasurementType.Length, MeasurementType.Angle, MeasurementType.Ellipse, MeasurementType.Rectangle, MeasurementType.Polygon, MeasurementType.Freehand, MeasurementType.Annotation];
         public MeasurementType ActiveMeasurementType
         {
             get => _activeMeasurementType;

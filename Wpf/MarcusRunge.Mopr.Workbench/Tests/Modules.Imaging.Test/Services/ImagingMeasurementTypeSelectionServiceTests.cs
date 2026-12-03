@@ -13,6 +13,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Services
         [InlineData(MeasurementType.Rectangle)]
         [InlineData(MeasurementType.Polygon)]
         [InlineData(MeasurementType.Freehand)]
+        [InlineData(MeasurementType.Annotation)]
         public void SetActiveMeasurementType_Should_Accept_Available_Measurement_Types(MeasurementType measurementType)
         {
             var service = new ImagingMeasurementTypeSelectionService();

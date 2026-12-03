@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
@@ -34,7 +34,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private readonly string _viewportId;
 
         private EllipseResizeHandle _activeEllipseResizeHandle;
-        private ViewportMeasurementViewModel? _activeMeasurementDraft, _selectedMeasurement, _ellipseEditMeasurement, _rectangleEditMeasurement, _polygonEditMeasurement;
+        private ViewportMeasurementViewModel? _activeMeasurementDraft, _selectedMeasurement, _ellipseEditMeasurement, _rectangleEditMeasurement, _polygonEditMeasurement, _annotationEditMeasurement;
         private MeasurementType _activeMeasurementType = MeasurementType.Length;
         private int _activePolygonVertexIndex = -1;
         private RectangleResizeHandle _activeRectangleResizeHandle;
@@ -45,7 +45,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private int? _currentPixelX, _currentPixelY;
         private int _currentSlice = 1, _sliceCount = 1;
         private EllipseOverlayGeometry? _ellipseEditGeometry;
-        private Point _ellipseEditStartImage, _ellipseRotateStartVector;
+        private Point _ellipseEditStartImage, _ellipseRotateStartVector, _annotationEditStartImage, _annotationEditStartLocation;
         private EllipseInteractionMode _ellipseInteractionMode;
         private IReadOnlyList<DicomImagePosition> _imagePositions = [];
         private ImagingMeasurementInstanceKey? _measurementInstanceKey;
@@ -439,6 +439,20 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RaiseMeasurementPropertiesChanged();
         }
 
+        public ViewportMeasurementViewModel CreateAnnotation(double imageX, double imageY, string text)
+        {
+            if (_activeMeasurementType != MeasurementType.Annotation) throw new InvalidOperationException("Annotation creation requires the active annotation measurement type.");
+            if (CurrentDicomFrame is null) throw new InvalidOperationException("An annotation cannot be created without a displayed DICOM frame.");
+            if (imageX < 0 || imageY < 0 || imageX >= CurrentDicomFrame.Width || imageY >= CurrentDicomFrame.Height) throw new ArgumentOutOfRangeException(nameof(imageX), "The annotation location must be inside the displayed image.");
+            ImagingMeasurementInstanceKey instanceKey = _measurementInstanceKey ?? throw new InvalidOperationException("The displayed DICOM instance is not resolved for annotation creation.");
+            ViewportMeasurementViewModel annotation = ViewportMeasurementViewModel.CreateNewAnnotation(new Point2D { X = imageX, Y = imageY }, text);
+            annotation.SetDicomFrameContext(CurrentDicomFrame);
+            _measurementSessionStore.Create(instanceKey, annotation);
+            SelectedMeasurement = annotation;
+            RaiseMeasurementPropertiesChanged();
+            return annotation;
+        }
+
         public bool CancelMeasurementDraft()
         {
             if (ActiveMeasurementDraft is null) return false;
@@ -591,7 +605,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public void SetActiveMeasurementType(MeasurementType measurementType)
         {
-            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Ellipse or MeasurementType.Rectangle or MeasurementType.Polygon or MeasurementType.Freehand))
+            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Ellipse or MeasurementType.Rectangle or MeasurementType.Polygon or MeasurementType.Freehand or MeasurementType.Annotation))
             {
                 throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not supported.");
             }
@@ -689,6 +703,40 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public void ZoomOut()
         {
             if (_transformState.ZoomOut()) PublishLocal(new ViewportZoomChange(ViewportId, ZoomFactor, ViewportStateChangeOrigin.Local));
+        }
+
+        internal bool BeginAnnotationMove(Point hostPoint, ViewportImageGeometry geometry)
+        {
+            if (SelectedMeasurement is not { MeasurementType: MeasurementType.Annotation, IsComplete: true } measurement) return false;
+            Point imagePoint = geometry.HostPointToImagePoint(hostPoint);
+            measurement.BeginAnnotationEdit();
+            _annotationEditMeasurement = measurement;
+            _annotationEditStartImage = imagePoint;
+            _annotationEditStartLocation = new Point(measurement.AnnotationImageX, measurement.AnnotationImageY);
+            return true;
+        }
+
+        internal void CancelAnnotationEdit()
+        {
+            _annotationEditMeasurement?.CancelAnnotationEdit();
+            _annotationEditMeasurement = null;
+            RaiseMeasurementPropertiesChanged();
+        }
+
+        internal void CompleteAnnotationEdit()
+        {
+            _annotationEditMeasurement?.CompleteAnnotationEdit();
+            _annotationEditMeasurement = null;
+            RaiseMeasurementPropertiesChanged();
+        }
+
+        internal void UpdateAnnotationMove(Point hostPoint, ViewportImageGeometry geometry)
+        {
+            if (_annotationEditMeasurement is null || CurrentDicomFrame is null) return;
+            Point current = geometry.HostPointToImagePoint(hostPoint);
+            double x = Math.Clamp(_annotationEditStartLocation.X + current.X - _annotationEditStartImage.X, 0, CurrentDicomFrame.Width - 1);
+            double y = Math.Clamp(_annotationEditStartLocation.Y + current.Y - _annotationEditStartImage.Y, 0, CurrentDicomFrame.Height - 1);
+            _annotationEditMeasurement.MoveAnnotation(new Point2D { X = x, Y = y });
         }
 
         internal bool BeginEllipseEdit(EllipseInteractionMode mode, EllipseResizeHandle resizeHandle, Point hostPoint, ViewportImageGeometry geometry)
@@ -793,6 +841,27 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             bool changed = measurement.CompleteRectangleEdit();
             ClearRectangleEditState();
             if (changed) { measurement.RefreshEllipseStatistics(CurrentDicomFrame); measurement.RefreshRectangleStatistics(CurrentDicomFrame); }
+        }
+
+        internal ViewportMeasurementViewModel? SelectAnnotationAt(Point hostPoint, ViewportImageGeometry geometry, double hitTolerance)
+        {
+            ViewportMeasurementViewModel? hit = null;
+            for (int index = Measurements.Count - 1; index >= 0; index--)
+            {
+                ViewportMeasurementViewModel measurement = Measurements[index];
+                if (measurement.MeasurementType != MeasurementType.Annotation || string.IsNullOrWhiteSpace(measurement.AnnotationText)) continue;
+                Point anchor = geometry.ImagePointToHostPoint(measurement.AnnotationImageX, measurement.AnnotationImageY);
+                Size labelSize = MeasureAnnotationText(measurement.AnnotationText);
+                if (AnnotationOverlayGeometry.Create(anchor, labelSize, new Size(geometry.OffsetX + geometry.DisplayedWidth, geometry.OffsetY + geometry.DisplayedHeight)).Contains(hostPoint, hitTolerance)) { hit = measurement; break; }
+            }
+            SelectMeasurement(hit);
+            return hit;
+        }
+
+        private static Size MeasureAnnotationText(string text)
+        {
+            var formatted = new FormattedText(text, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 13.0, Brushes.White, 1.0) { MaxTextWidth = AnnotationOverlayGeometry.MaximumLabelWidth - AnnotationOverlayGeometry.TextHorizontalPadding * 2.0 };
+            return new Size(formatted.Width, formatted.Height);
         }
 
         internal ViewportMeasurementViewModel? SelectEllipseAt(Point hostPoint, ViewportImageGeometry geometry, double hitTolerance)

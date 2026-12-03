@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
@@ -473,8 +473,23 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
             return ViewportImageGeometryCalculator.TryCreate(Tile?.CurrentDicomFrame, this, Tile?.ZoomFactor ?? ViewportImageGeometryCalculator.DefaultZoomFactor, Tile?.PanOffsetX ?? 0.0, Tile?.PanOffsetY ?? 0.0, Tile?.Rotation ?? ViewportRotation.None, Tile?.IsFlippedHorizontally ?? false, Tile?.IsFlippedVertically ?? false, out geometry) && geometry.Placement.IsValid;
         }
 
+        private void DrawAnnotation(ViewportMeasurementViewModel measurement)
+        {
+            if (string.IsNullOrWhiteSpace(measurement.AnnotationText) || !TryConvertImagePointToHostPosition(measurement.AnnotationImageX, measurement.AnnotationImageY, out Point anchor)) return;
+            Brush brush = measurement.IsSelected ? Brushes.Gold : Brushes.DeepSkyBlue;
+            var text = new TextBlock { Text = measurement.AnnotationText, Foreground = Brushes.White, FontSize = 13.0, TextWrapping = TextWrapping.Wrap, MaxWidth = AnnotationOverlayGeometry.MaximumLabelWidth - AnnotationOverlayGeometry.TextHorizontalPadding * 2.0, IsHitTestVisible = false };
+            text.Measure(new Size(text.MaxWidth, double.PositiveInfinity));
+            AnnotationOverlayGeometry geometry = AnnotationOverlayGeometry.Create(anchor, text.DesiredSize, new Size(ActualWidth, ActualHeight));
+            DrawLine(anchor, new Point(geometry.LabelBounds.Left, geometry.LabelBounds.Bottom), isDraft: false, measurement.IsSelected, AngleMeasurementMode.Inner);
+            var marker = new Ellipse { Width = AnnotationOverlayGeometry.MarkerRadius * 2.0, Height = AnnotationOverlayGeometry.MarkerRadius * 2.0, Stroke = brush, StrokeThickness = measurement.IsSelected ? 2.5 : 1.5, Fill = Brushes.Transparent, IsHitTestVisible = false };
+            SetLeft(marker, anchor.X - AnnotationOverlayGeometry.MarkerRadius); SetTop(marker, anchor.Y - AnnotationOverlayGeometry.MarkerRadius); Children.Add(marker);
+            var border = new Border { Child = text, Padding = new Thickness(AnnotationOverlayGeometry.TextHorizontalPadding, AnnotationOverlayGeometry.TextVerticalPadding, AnnotationOverlayGeometry.TextHorizontalPadding, AnnotationOverlayGeometry.TextVerticalPadding), Background = new SolidColorBrush(Color.FromArgb(220, 16, 22, 28)), BorderBrush = brush, BorderThickness = new Thickness(measurement.IsSelected ? 2.0 : 1.0), CornerRadius = new CornerRadius(3.0), IsHitTestVisible = false };
+            SetLeft(border, geometry.LabelOrigin.X); SetTop(border, geometry.LabelOrigin.Y); Children.Add(border);
+        }
+
         private bool TryDrawCompletedMeasurement(ViewportMeasurementViewModel measurement)
         {
+            if (measurement.MeasurementType == MeasurementType.Annotation) { DrawAnnotation(measurement); return true; }
             if (!measurement.IsComplete) return false;
 
             if (measurement.MeasurementType == MeasurementType.Freehand)
