@@ -816,4 +816,16 @@
   <data name="Measurement_PolygonAverage" xml:space="preserve">
     <value>Average</value>
   </data>
+  <data name="Measurement_MinimumDiameter" xml:space="preserve">
+    <value>Diameter min.</value>
+  </data>
+  <data name="Measurement_MaximumDiameter" xml:space="preserve">
+    <value>Diameter max.</value>
+  </data>
+  <data name="Measurement_MeanDiameter" xml:space="preserve">
+    <value>Diameter mean</value>
+  </data>
+  <data name="Measurement_EquivalentCircularDiameter" xml:space="preserve">
+    <value>Circle-equivalent Ø</value>
+  </data>
 </root>

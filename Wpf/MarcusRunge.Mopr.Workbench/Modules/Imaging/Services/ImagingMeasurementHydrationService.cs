@@ -1,4 +1,4 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
@@ -68,6 +68,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
             (MeasurementType.Ellipse, EllipseMeasurementData) => true,
             (MeasurementType.Rectangle, RectangleMeasurementData) => true,
             (MeasurementType.Polygon, PolygonMeasurementData) => true,
+            (MeasurementType.Freehand, FreehandMeasurementData) => true,
             _ => false
         };
 

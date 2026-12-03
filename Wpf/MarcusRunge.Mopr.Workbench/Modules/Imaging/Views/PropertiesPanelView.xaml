@@ -401,10 +401,28 @@
                                     <ItemsControl ItemsSource="{Binding SelectedMeasurementProperties}" Margin="0,0,0,8">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Grid Margin="0,0,0,4">
-                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="120" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                                    <TextBlock Grid.Column="0" Text="{Binding Name}" Foreground="#8FA0AD" FontSize="11" />
-                                                    <TextBlock Grid.Column="1" Text="{Binding Value}" Foreground="#DDE5EC" FontSize="11" TextWrapping="Wrap" />
+                                                <Grid Margin="0,0,0,5">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="3*" MinWidth="96" />
+                                                        <ColumnDefinition Width="2*" MinWidth="72" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Grid.Column="0"
+                                                               Text="{Binding Name}"
+                                                               ToolTip="{Binding Name}"
+                                                               Foreground="#8FA0AD"
+                                                               FontSize="11"
+                                                               TextWrapping="Wrap"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Margin="0,0,8,0" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding Value}"
+                                                               ToolTip="{Binding Value}"
+                                                               Foreground="#DDE5EC"
+                                                               FontSize="11"
+                                                               FontWeight="SemiBold"
+                                                               TextAlignment="Right"
+                                                               TextWrapping="NoWrap"
+                                                               TextTrimming="CharacterEllipsis" />
                                                 </Grid>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>

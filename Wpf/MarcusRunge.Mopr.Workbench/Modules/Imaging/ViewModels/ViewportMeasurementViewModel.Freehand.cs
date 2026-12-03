@@ -19,10 +19,18 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public FreehandMeasurementData? FreehandData => _freehandData?.CreateValidatedCopy();
         public IReadOnlyList<Point2D> FreehandDraftPoints => [.. _freehandDraftPoints.Select(CloneFreehandPoint)];
         public bool CanCompleteFreehand => MeasurementType == MeasurementType.Freehand && _freehandDraftPoints.Count >= 3;
-        public double? FreehandArea => _freehandData is null ? null : FreehandOverlayGeometry.FromData(_freehandData).Area;
-        public double? FreehandPerimeter => _freehandData is null ? null : FreehandOverlayGeometry.FromData(_freehandData).Perimeter;
-        public long FreehandPixelCount => _freehandStatistics.PixelCount;
-        public string FreehandSummaryText => _freehandData is null ? string.Empty : $"A={FreehandArea:0.##}, P={FreehandPerimeter:0.##}, n={FreehandPixelCount}, min={FormatFreehandStatistic(_freehandStatistics.Minimum)}, max={FormatFreehandStatistic(_freehandStatistics.Maximum)}, avg={FormatFreehandStatistic(_freehandStatistics.Average)}";
+        public double? FreehandArea => _freehandData is null ? null : _freehandStatistics.Area;
+        public double? FreehandPerimeter => _freehandData is null ? null : _freehandStatistics.Perimeter;
+        public int FreehandPixelCount => _freehandStatistics.PixelCount;
+        public double? FreehandMinimum => _freehandStatistics.HasValues ? _freehandStatistics.Minimum : null;
+        public double? FreehandMaximum => _freehandStatistics.HasValues ? _freehandStatistics.Maximum : null;
+        public double? FreehandAverage => _freehandStatistics.HasValues ? _freehandStatistics.Average : null;
+        public string FreehandAreaText => FreehandArea.HasValue ? _freehandStatistics.Unit == FreehandMeasurementUnit.Millimeters ? $"{FreehandArea.Value.ToString("F2", CultureInfo.CurrentCulture)} mm²" : $"{FreehandArea.Value.ToString("F2", CultureInfo.CurrentCulture)} px²" : "-";
+        public string FreehandPerimeterText => FreehandPerimeter.HasValue ? _freehandStatistics.Unit == FreehandMeasurementUnit.Millimeters ? $"{FreehandPerimeter.Value.ToString("F2", CultureInfo.CurrentCulture)} mm" : $"{FreehandPerimeter.Value.ToString("F2", CultureInfo.CurrentCulture)} px" : "-";
+        public string FreehandMinimumText => FreehandMinimum?.ToString("F2", CultureInfo.CurrentCulture) ?? "-";
+        public string FreehandMaximumText => FreehandMaximum?.ToString("F2", CultureInfo.CurrentCulture) ?? "-";
+        public string FreehandAverageText => FreehandAverage?.ToString("F2", CultureInfo.CurrentCulture) ?? "-";
+        public string FreehandSummaryText => _freehandData is null ? string.Empty : $"{FreehandAreaText}, {FreehandPerimeterText}, n={FreehandPixelCount}, min={FreehandMinimumText}, max={FreehandMaximumText}, avg={FreehandAverageText}";
 
         public static ViewportMeasurementViewModel CreateNewFreehandDraft(Point2D point)
         {
@@ -88,6 +96,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RaisePropertyChanged(nameof(FreehandArea));
             RaisePropertyChanged(nameof(FreehandPerimeter));
             RaisePropertyChanged(nameof(FreehandPixelCount));
+            RaisePropertyChanged(nameof(FreehandMinimum));
+            RaisePropertyChanged(nameof(FreehandMaximum));
+            RaisePropertyChanged(nameof(FreehandAverage));
+            RaisePropertyChanged(nameof(FreehandAreaText));
+            RaisePropertyChanged(nameof(FreehandPerimeterText));
+            RaisePropertyChanged(nameof(FreehandMinimumText));
+            RaisePropertyChanged(nameof(FreehandMaximumText));
+            RaisePropertyChanged(nameof(FreehandAverageText));
             RaisePropertyChanged(nameof(FreehandSummaryText));
             RaisePropertyChanged(nameof(LabelText));
             RaisePropertyChanged(nameof(IsComplete));

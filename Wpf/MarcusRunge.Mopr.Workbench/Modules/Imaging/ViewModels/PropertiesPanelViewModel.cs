@@ -1,4 +1,4 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models;
 using MarcusRunge.Mopr.Workbench.Core.Mvvm;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties;
@@ -23,6 +23,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private int _currentSlice = 1;
         private DelegateCommand<IList?>? _deleteSelectedMeasurementsCommand;
         private PropertyItemViewModel? _ellipseAverageProperty, _ellipseMajorAxisProperty, _ellipseMaximumProperty, _ellipseMinimumProperty, _ellipseMinorAxisProperty, _ellipseOrientationProperty, _ellipsePixelCountProperty;
+        private PropertyItemViewModel? _freehandAreaProperty, _freehandAverageProperty, _freehandMaximumProperty, _freehandMinimumProperty, _freehandPerimeterProperty, _freehandPixelCountProperty;
+        private PropertyItemViewModel? _minimumDiameterProperty, _maximumDiameterProperty, _meanDiameterProperty, _equivalentCircularDiameterProperty;
         private ViewportMeasurementViewModel? _observedSelectedMeasurement;
         private PropertyItemViewModel? _polygonAreaProperty, _polygonAverageProperty, _polygonMaximumProperty, _polygonMinimumProperty, _polygonPerimeterProperty, _polygonPixelCountProperty;
         private PropertyItemViewModel? _rectangleAverageProperty;
@@ -322,6 +324,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 return;
             }
 
+            if (measurement.MeasurementType == MeasurementType.Freehand)
+            {
+                if (e.PropertyName is null or "" or nameof(ViewportMeasurementViewModel.FreehandData) or nameof(ViewportMeasurementViewModel.FreehandArea) or nameof(ViewportMeasurementViewModel.FreehandPerimeter) or nameof(ViewportMeasurementViewModel.FreehandAreaText) or nameof(ViewportMeasurementViewModel.FreehandPerimeterText)) UpdateLiveFreehandProperties(measurement);
+                if (e.PropertyName is null or "" or nameof(ViewportMeasurementViewModel.FreehandData) or nameof(ViewportMeasurementViewModel.FreehandPixelCount) or nameof(ViewportMeasurementViewModel.FreehandMinimum) or nameof(ViewportMeasurementViewModel.FreehandMaximum) or nameof(ViewportMeasurementViewModel.FreehandAverage) or nameof(ViewportMeasurementViewModel.FreehandMinimumText) or nameof(ViewportMeasurementViewModel.FreehandMaximumText) or nameof(ViewportMeasurementViewModel.FreehandAverageText)) UpdateFreehandStatisticsProperties(measurement);
+                return;
+            }
+
             if (measurement.MeasurementType != MeasurementType.Rectangle) return;
 
             if (e.PropertyName is null or "" or
@@ -430,6 +439,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 _ellipseMinimumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_EllipseMinimum"), ellipse.EllipseMinimumText);
                 _ellipseMaximumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_EllipseMaximum"), ellipse.EllipseMaximumText);
                 _ellipseAverageProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_EllipseAverage"), ellipse.EllipseAverageText);
+                AddDiameterProperties(SelectedMeasurement);
                 return;
             }
 
@@ -442,6 +452,20 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 _polygonMinimumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonMinimum"), polygon.PolygonMinimumText);
                 _polygonMaximumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonMaximum"), polygon.PolygonMaximumText);
                 _polygonAverageProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonAverage"), polygon.PolygonAverageText);
+                AddDiameterProperties(SelectedMeasurement);
+                return;
+            }
+
+            if (SelectedMeasurement is { MeasurementType: MeasurementType.Freehand } freehand)
+            {
+                _freehandAreaProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonArea"), freehand.FreehandAreaText);
+                _freehandPerimeterProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonPerimeter"), freehand.FreehandPerimeterText);
+                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_FrameIndex"), freehand.FrameIndex?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "-");
+                _freehandPixelCountProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonPixelCount"), freehand.FreehandPixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture));
+                _freehandMinimumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonMinimum"), freehand.FreehandMinimumText);
+                _freehandMaximumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonMaximum"), freehand.FreehandMaximumText);
+                _freehandAverageProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonAverage"), freehand.FreehandAverageText);
+                AddDiameterProperties(SelectedMeasurement);
                 return;
             }
 
@@ -456,6 +480,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _rectangleMinimumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleMinimum"), rectangle.RectangleMinimumText);
             _rectangleMaximumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleMaximum"), rectangle.RectangleMaximumText);
             _rectangleAverageProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleAverage"), rectangle.RectangleAverageText);
+            AddDiameterProperties(rectangle);
         }
 
         private void ResetSelectedMeasurementPropertyReferences()
@@ -467,6 +492,16 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _ellipseMinimumProperty = null;
             _ellipseMaximumProperty = null;
             _ellipseAverageProperty = null;
+            _freehandAreaProperty = null;
+            _freehandPerimeterProperty = null;
+            _freehandPixelCountProperty = null;
+            _freehandMinimumProperty = null;
+            _freehandMaximumProperty = null;
+            _freehandAverageProperty = null;
+            _minimumDiameterProperty = null;
+            _maximumDiameterProperty = null;
+            _meanDiameterProperty = null;
+            _equivalentCircularDiameterProperty = null;
             _polygonAreaProperty = null;
             _polygonPerimeterProperty = null;
             _polygonPixelCountProperty = null;
@@ -492,17 +527,50 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _ellipseAverageProperty?.Value = ellipse.EllipseAverageText;
         }
 
+        private void AddDiameterProperties(ViewportMeasurementViewModel measurement)
+        {
+            _minimumDiameterProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_MinimumDiameter"), measurement.MinimumDiameterText);
+            _maximumDiameterProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_MaximumDiameter"), measurement.MaximumDiameterText);
+            _meanDiameterProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_MeanDiameter"), measurement.MeanDiameterText);
+            _equivalentCircularDiameterProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_EquivalentCircularDiameter"), measurement.EquivalentCircularDiameterText);
+        }
+
+        private void UpdateDiameterProperties(ViewportMeasurementViewModel measurement)
+        {
+            _minimumDiameterProperty?.Value = measurement.MinimumDiameterText;
+            _maximumDiameterProperty?.Value = measurement.MaximumDiameterText;
+            _meanDiameterProperty?.Value = measurement.MeanDiameterText;
+            _equivalentCircularDiameterProperty?.Value = measurement.EquivalentCircularDiameterText;
+        }
+
         private void UpdateLiveEllipseProperties(ViewportMeasurementViewModel ellipse)
         {
             _ellipseMajorAxisProperty?.Value = ellipse.EllipseMajorAxisText;
             _ellipseMinorAxisProperty?.Value = ellipse.EllipseMinorAxisText;
             _ellipseOrientationProperty?.Value = ellipse.EllipseOrientationText;
+            UpdateDiameterProperties(ellipse);
+        }
+
+        private void UpdateLiveFreehandProperties(ViewportMeasurementViewModel freehand)
+        {
+            _freehandAreaProperty?.Value = freehand.FreehandAreaText;
+            _freehandPerimeterProperty?.Value = freehand.FreehandPerimeterText;
+            UpdateDiameterProperties(freehand);
+        }
+
+        private void UpdateFreehandStatisticsProperties(ViewportMeasurementViewModel freehand)
+        {
+            _freehandPixelCountProperty?.Value = freehand.FreehandPixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture);
+            _freehandMinimumProperty?.Value = freehand.FreehandMinimumText;
+            _freehandMaximumProperty?.Value = freehand.FreehandMaximumText;
+            _freehandAverageProperty?.Value = freehand.FreehandAverageText;
         }
 
         private void UpdateLivePolygonProperties(ViewportMeasurementViewModel polygon)
         {
             _polygonAreaProperty?.Value = polygon.PolygonAreaText;
             _polygonPerimeterProperty?.Value = polygon.PolygonPerimeterText;
+            UpdateDiameterProperties(polygon);
         }
 
         private void UpdatePolygonStatisticsProperties(ViewportMeasurementViewModel polygon)
@@ -520,6 +588,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _rectangleOrientationProperty?.Value = rectangle.RectangleOrientationText;
             _rectangleImagePositionXProperty?.Value = rectangle.RectangleImagePositionXText;
             _rectangleImagePositionYProperty?.Value = rectangle.RectangleImagePositionYText;
+            UpdateDiameterProperties(rectangle);
         }
 
         private void UpdateRectangleStatisticsProperties(ViewportMeasurementViewModel rectangle)

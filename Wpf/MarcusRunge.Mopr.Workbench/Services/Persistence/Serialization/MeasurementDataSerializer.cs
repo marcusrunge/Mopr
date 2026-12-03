@@ -1,4 +1,4 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using System.Text.Json;
 
@@ -12,10 +12,10 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Serialization
             MeasurementType.Annotation => JsonSerializer.Deserialize<AnnotationMeasurementData>(json),
             MeasurementType.Area => JsonSerializer.Deserialize<AreaMeasurementData>(json),
             MeasurementType.Ellipse => DeserializeEllipse(json),
-            MeasurementType.Freehand => JsonSerializer.Deserialize<FreehandMeasurementData>(json),
+            MeasurementType.Freehand => DeserializeFreehand(json),
             MeasurementType.Length => JsonSerializer.Deserialize<LengthMeasurementData>(json),
             MeasurementType.Point => JsonSerializer.Deserialize<PointMeasurementData>(json),
-            MeasurementType.Polygon => JsonSerializer.Deserialize<PolygonMeasurementData>(json),
+            MeasurementType.Polygon => DeserializePolygon(json),
             MeasurementType.Rectangle => DeserializeRectangle(json),
             MeasurementType.Roi3D => JsonSerializer.Deserialize<Roi3DMeasurementData>(json),
             MeasurementType.Segmentation => JsonSerializer.Deserialize<SegmentationMeasurementData>(json),
@@ -48,6 +48,8 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Serialization
             MeasurementData serializableData = measurementData switch
             {
                 EllipseMeasurementData ellipse => ellipse.CreateValidatedCopy(),
+                FreehandMeasurementData freehand => freehand.CreateValidatedCopy(),
+                PolygonMeasurementData polygon => polygon.CreateValidatedCopy(),
                 RectangleMeasurementData rectangle => rectangle.CreateValidatedCopy(),
                 _ => measurementData
             };
@@ -56,6 +58,8 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Serialization
         }
 
         private static EllipseMeasurementData? DeserializeEllipse(string json) => JsonSerializer.Deserialize<EllipseMeasurementData>(json)?.CreateValidatedCopy();
+        private static FreehandMeasurementData? DeserializeFreehand(string json) => JsonSerializer.Deserialize<FreehandMeasurementData>(json)?.CreateValidatedCopy();
+        private static PolygonMeasurementData? DeserializePolygon(string json) => JsonSerializer.Deserialize<PolygonMeasurementData>(json)?.CreateValidatedCopy();
         private static RectangleMeasurementData? DeserializeRectangle(string json) => JsonSerializer.Deserialize<RectangleMeasurementData>(json)?.CreateValidatedCopy();
     }
 }
