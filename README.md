@@ -9,7 +9,7 @@
 MOPR is a local-first Windows workbench for importing, validating, organizing, and viewing DICOM CT and MRI data. The solution separates presentation, application orchestration, imaging coordination, DICOM processing, persistence, repository operations, and integrity assurance so that each responsibility has one clear owner.
 
 > **Project status:** Active development  
-> **Documentation snapshot:** 2026-11-29  
+> **Documentation snapshot:** 2026-12-03  
 > **Safety notice:** MOPR is currently intended for visualization, research, prototyping, and education. It is not approved for diagnostic use, treatment planning, clinical reporting, or medical decision-making.
 
 ## 1. Overview
@@ -36,7 +36,7 @@ All medical-image processing and all planned machine-learning work are local. Cl
 
 ## 2. Current Status
 
-The following areas are implemented in the 2026-11-29 snapshot:
+The following areas are implemented in the 2026-12-03 snapshot:
 
 - startup routing, Windows identity resolution, initial user provisioning, and single-instance handling
 - protected setup administration, DICOM import, study catalog, and imported-series loading
@@ -45,14 +45,15 @@ The following areas are implemented in the 2026-11-29 snapshot:
 - slice and frame navigation with bounded caching and render throttling
 - compatible viewport synchronization without copying measurements between viewports
 - single-frame and multi-frame DICOM presentation with SOP-instance and frame-index-aware measurement binding
-- persistent length, inner-angle, and reflex-angle measurements
-- one `MeasurementType.Angle` contract and one JSON persistence path for inner and reflex modes
-- cyan inner-angle and amber reflex-angle overlays with mode-consistent arcs, labels, and properties-panel selection
+- persistent length, inner-angle, reflex-angle, rectangle, ellipse, polygon, and freehand measurements
+- ROI creation, selection, move, vertex editing, frame binding, persistence, hydration, statistics, and session change tracking
+- minimum, maximum, and mean Feret diameters plus equivalent circular diameter for area-based ROIs
+- multi-resolution professional ROI cursors shared by rectangle, ellipse, polygon, and freehand interactions
 - centralized session change tracking with save, discard, close, study-switch, and exit protection
 - application-wide status publication through `GlobalStatusChangedEvent` into the desktop footer
-- responsive imaging command bar with synchronization in the common command collection
+- responsive imaging command bar and a responsive properties panel with localized measurement details
 
-The next imaging work package is Rectangle ROI. Ellipse ROI, Polygon ROI, Freehand ROI, Annotation, and dynamic application localization remain planned follow-up work. Contract presence alone is not treated as an implemented user-facing feature.
+The next imaging work package is Annotation. DICOM patient-coordinate mapping and dynamic application localization remain planned follow-up work. Contract presence alone is not treated as an implemented user-facing feature.
 
 ## 3. Architecture Principles
 
@@ -135,99 +136,980 @@ This model narrows dependencies, gives each assembly a deliberate public surface
 
 ## 6. Solution Structure
 
-Generated output such as `bin`, `obj`, `.vs`, `TestResults`, compiler-generated files, and user-specific project files is intentionally omitted.
+Generated output and machine-specific state are intentionally omitted from the tree below. This includes `.vs`, `bin`, `obj`, `Debug`, `Release`, `ref`, `refint`, `TestResults`, build caches, generated resource designer files, and `*.csproj.user` files.
 
 ```text
 Wpf/
 ├── Clean-BuildArtifacts.ps1
+├── Export-MoprSourceArchive.ps1
 ├── Export-MoprSourceCode.ps1
-├── Repair-GermanResourceEncoding.ps1
 ├── global.json
 ├── MarcusRunge.Mopr.Workbench.slnx
 └── MarcusRunge.Mopr.Workbench/
     ├── Contracts/
     │   ├── Application/
+    │   │   ├── Administration/
+    │   │   │   └── Services/
+    │   │   │       └── IAdministrativeAuthorizationService.cs
+    │   │   ├── Configuration/
+    │   │   │   ├── Models/
+    │   │   │   │   ├── IApplicationConfiguration.cs
+    │   │   │   │   ├── IDatabaseConfiguration.cs
+    │   │   │   │   ├── IRepositoryConfiguration.cs
+    │   │   │   │   ├── ISecurityConfiguration.cs
+    │   │   │   │   ├── MachineConfigurationValidationException.cs
+    │   │   │   │   ├── MachineConfigurationValidationResult.cs
+    │   │   │   │   ├── SetupCompletionRequest.cs
+    │   │   │   │   └── SetupCompletionResult.cs
+    │   │   │   └── Services/
+    │   │   │       ├── IApplicationConfigurationStore.cs
+    │   │   │       ├── IMachineConfigurationService.cs
+    │   │   │       └── ISetupCompletionService.cs
+    │   │   ├── Identity/
+    │   │   │   ├── Models/
+    │   │   │   │   ├── CurrentUser.cs
+    │   │   │   │   ├── OperatingSystemIdentity.cs
+    │   │   │   │   ├── UserProvisioningRequest.cs
+    │   │   │   │   ├── UserProvisioningResult.cs
+    │   │   │   │   └── UserSignInResult.cs
+    │   │   │   ├── Services/
+    │   │   │   │   ├── ICurrentUserContext.cs
+    │   │   │   │   └── IOperatingSystemIdentityProvider.cs
+    │   │   │   └── WellKnownUserLoginNames.cs
+    │   │   ├── Lifetime/
+    │   │   │   └── Services/
+    │   │   │       └── ILifetimeService.cs
+    │   │   └── Security/
+    │   │       └── Services/
+    │   │           ├── IAuditIdentityProvider.cs
+    │   │           └── ISystemAuditIdentityProvider.cs
+    │   ├── Compatibility/
+    │   │   └── IsExternalInit.cs
     │   ├── Enums/
     │   │   ├── AngleMeasurementMode.cs
-    │   │   └── MeasurementType.cs
+    │   │   ├── DatabaseConfigurationUpdateStatus.cs
+    │   │   ├── ImagingLayout.cs
+    │   │   ├── ImagingSessionChangeState.cs
+    │   │   ├── ImagingTool.cs
+    │   │   ├── MachineConfigurationIssue.cs
+    │   │   ├── MeasurementType.cs
+    │   │   ├── SecurityConfigurationUpdateStatus.cs
+    │   │   ├── SetupCompletionStatus.cs
+    │   │   ├── UnrealObjectType.cs
+    │   │   ├── UserProvisioningStatus.cs
+    │   │   ├── UserProvisioningValidationIssue.cs
+    │   │   ├── UserSignInStatus.cs
+    │   │   └── ViewportOrientation.cs
     │   ├── Imaging/
+    │   │   ├── IImagingSessionChange.cs
+    │   │   ├── ImagingFolderScanSummary.cs
+    │   │   ├── ImagingMeasurementChangeData.cs
+    │   │   ├── ImagingSeriesLoadRequest.cs
+    │   │   ├── ImagingSessionChange.cs
+    │   │   ├── ImagingSessionChangeIdentity.cs
+    │   │   └── ImagingStudyLoadProgress.cs
+    │   ├── MarcusRunge.Mopr.Workbench.Contracts.csproj
     │   ├── Models/
+    │   │   ├── Configuration/
+    │   │   │   ├── DatabaseConfigurationUpdateRequest.cs
+    │   │   │   ├── DatabaseConfigurationUpdateResult.cs
+    │   │   │   ├── SecurityConfigurationUpdateRequest.cs
+    │   │   │   └── SecurityConfigurationUpdateResult.cs
+    │   │   ├── DicomTagInfo.cs
     │   │   ├── Geometry/
-    │   │   └── Measurements/
-    │   │       ├── AngleMeasurementData.cs
-    │   │       ├── LengthMeasurementData.cs
-    │   │       └── RectangleMeasurementData.cs
+    │   │   │   ├── Point2D.cs
+    │   │   │   └── Point3D.cs
+    │   │   ├── ImagingViewportState.cs
+    │   │   ├── Measurements/
+    │   │   │   ├── AngleMeasurementData.cs
+    │   │   │   ├── AnnotationMeasurementData.cs
+    │   │   │   ├── AreaMeasurementData.cs
+    │   │   │   ├── EllipseMeasurementData.cs
+    │   │   │   ├── FreehandMeasurementData.cs
+    │   │   │   ├── LengthMeasurementData.cs
+    │   │   │   ├── MeasurementData.cs
+    │   │   │   ├── PointMeasurementData.cs
+    │   │   │   ├── PolygonMeasurementData.cs
+    │   │   │   ├── RectangleMeasurementData.cs
+    │   │   │   ├── Roi3DMeasurementData.cs
+    │   │   │   ├── SegmentationMeasurementData.cs
+    │   │   │   └── VolumeMeasurementData.cs
+    │   │   ├── SeriesInfo.cs
+    │   │   ├── StudyInfo.cs
+    │   │   ├── Unreal/
+    │   │   │   ├── MeshObjectData.cs
+    │   │   │   └── UnrealObjectData.cs
+    │   │   └── ViewportDescriptor.cs
     │   └── Properties/
+    │       ├── Resources.de.resx
+    │       └── Resources.resx
     ├── Core/
     │   ├── Events/
-    │   │   └── GlobalStatusChangedEvent.cs
+    │   │   ├── GlobalStatusChangedEvent.cs
+    │   │   ├── InitialUserProvisioningCompletedEvent.cs
+    │   │   ├── MachineSetupCompletedEvent.cs
+    │   │   └── MirasSessionReleaseRequestedEvent.cs
+    │   ├── MarcusRunge.Mopr.Workbench.Core.csproj
     │   ├── Mvvm/
+    │   │   ├── ConfirmNavigationViewModelBase.cs
+    │   │   ├── RegionNavigationViewModelBase.cs
+    │   │   ├── RegionViewModelBase.cs
+    │   │   └── ViewModelBase.cs
+    │   ├── NavigationNames.cs
+    │   ├── NavigationParameterNames.cs
+    │   ├── RegionNames.cs
+    │   ├── SetupNavigation.cs
     │   └── Themes/
     │       └── WorkbenchTheme.xaml
     ├── Desktop/
+    │   ├── App.xaml
+    │   ├── App.xaml.cs
     │   ├── Application/
-    │   ├── Assets/
-    │   │   ├── mopr.ico
-    │   │   └── mopr.png
+    │   │   ├── Administration/
+    │   │   │   ├── IWindowsAdministratorRoleEvaluator.cs
+    │   │   │   ├── WindowsAdministrativeAuthorizationService.cs
+    │   │   │   └── WindowsAdministratorRoleEvaluator.cs
+    │   │   ├── Configuration/
+    │   │   │   ├── ApplicationConfiguration.cs
+    │   │   │   ├── ApplicationConfigurationStore.cs
+    │   │   │   ├── DatabaseConfiguration.cs
+    │   │   │   ├── IMachineConfigurationPathProvider.cs
+    │   │   │   ├── IMachineConfigurationProtectionService.cs
+    │   │   │   ├── MachineConfigurationPathProvider.cs
+    │   │   │   ├── MachineConfigurationProtectionService.cs
+    │   │   │   ├── MachineConfigurationService.cs
+    │   │   │   ├── RepositoryConfiguration.cs
+    │   │   │   ├── SecurityConfiguration.cs
+    │   │   │   ├── SetupCompletionService.cs
+    │   │   │   └── SystemAuditIdentityProvider.cs
+    │   │   ├── Diagnostics/
+    │   │   │   ├── IStartupDiagnostics.cs
+    │   │   │   └── StartupDiagnostics.cs
+    │   │   ├── Identity/
+    │   │   │   ├── IWindowsIdentityAccessor.cs
+    │   │   │   ├── OperatingSystemIdentityProvider.cs
+    │   │   │   ├── WindowsIdentityAccessor.cs
+    │   │   │   └── WindowsIdentityInfo.cs
+    │   │   ├── Lifetime/
+    │   │   │   └── LifetimeService.cs
+    │   │   ├── SingleInstance/
+    │   │   │   ├── ForegroundPermission.cs
+    │   │   │   ├── SingleInstanceCoordinator.cs
+    │   │   │   ├── SingleInstanceOptions.cs
+    │   │   │   ├── SingleInstanceProtocol.cs
+    │   │   │   ├── SingleInstanceRequest.cs
+    │   │   │   └── SingleInstanceStartResult.cs
+    │   │   └── Startup/
+    │   │       ├── ApplicationStartupRouteService.cs
+    │   │       ├── IApplicationStartupRouteService.cs
+    │   │       ├── IUserStartupRouteService.cs
+    │   │       └── UserStartupRouteService.cs
     │   ├── Behaviors/
+    │   │   ├── MainWindowContentOffsetBehavior.cs
+    │   │   └── WindowClosingGuardBehavior.cs
+    │   ├── Contracts/
+    │   │   └── IWindowClosingGuard.cs
+    │   ├── MarcusRunge.Mopr.Workbench.csproj
+    │   ├── Properties/
+    │   │   ├── AssemblyInfo.cs
+    │   │   ├── Resources.de.resx
+    │   │   └── Resources.resx
     │   ├── ViewModels/
     │   │   └── MainWindowViewModel.cs
     │   └── Views/
-    │       └── MainWindow.xaml
+    │       ├── MainWindow.xaml
+    │       └── MainWindow.xaml.cs
     ├── Modules/
     │   ├── Identity/
+    │   │   ├── IdentityModule.cs
+    │   │   ├── MarcusRunge.Mopr.Workbench.Modules.Identity.csproj
+    │   │   ├── Properties/
+    │   │   │   ├── Resources.de.resx
+    │   │   │   └── Resources.resx
+    │   │   ├── Themes/
+    │   │   │   └── IdentityControls.xaml
+    │   │   ├── ViewModels/
+    │   │   │   ├── IdentityUnavailableViewModel.cs
+    │   │   │   ├── UserBlockedViewModel.cs
+    │   │   │   └── UserProvisioningViewModel.cs
+    │   │   └── Views/
+    │   │       ├── IdentityUnavailableView.xaml
+    │   │       ├── IdentityUnavailableView.xaml.cs
+    │   │       ├── UserBlockedView.xaml
+    │   │       ├── UserBlockedView.xaml.cs
+    │   │       ├── UserProvisioningView.xaml
+    │   │       └── UserProvisioningView.xaml.cs
     │   ├── Imaging/
     │   │   ├── Behaviors/
-    │   │   ├── Infrastructure/Viewports/
-    │   │   │   ├── AngleOverlayGeometry.cs
-    │   │   │   ├── ViewportImageGeometry.cs
-    │   │   │   ├── ViewportImageGeometryCalculator.cs
-    │   │   │   └── ViewportImagePlacement.cs
+    │   │   │   ├── FocusOnMouseDownBehavior.cs
+    │   │   │   ├── ListBoxRightClickSelectionBehavior.cs
+    │   │   │   ├── ViewportImagePlacementBehavior.cs
+    │   │   │   ├── ViewportInteractionBehavior.cs
+    │   │   │   └── ViewportSliceNavigation.cs
+    │   │   ├── Converters/
+    │   │   │   └── ViewportSynchronizationGroupAssignmentRequestConverter.cs
+    │   │   ├── Enums/
+    │   │   │   ├── ViewportStateChangeOrigin.cs
+    │   │   │   └── ViewportSynchronizationFlags.cs
+    │   │   ├── Events/
+    │   │   │   ├── ViewportSliceNavigationRequestedEventArgs.cs
+    │   │   │   ├── ViewportStateChangedEventArgs.cs
+    │   │   │   └── ViewportTransformCommandRequestedEvent.cs
+    │   │   ├── ImagingModule.cs
+    │   │   ├── Infrastructure/
+    │   │   │   └── Viewports/
+    │   │   │       ├── AngleOverlayGeometry.cs
+    │   │   │       ├── EllipseInteractionCursorResolver.cs
+    │   │   │       ├── EllipseOverlayGeometry.cs
+    │   │   │       ├── EllipseRoiStatisticsCalculator.cs
+    │   │   │       ├── FreehandInteractionCursorResolver.cs
+    │   │   │       ├── FreehandOverlayGeometry.cs
+    │   │   │       ├── FreehandPointReducer.cs
+    │   │   │       ├── FreehandRoiStatisticsCalculator.cs
+    │   │   │       ├── PolygonInteractionCursorResolver.cs
+    │   │   │       ├── PolygonOverlayGeometry.cs
+    │   │   │       ├── PolygonRoiStatisticsCalculator.cs
+    │   │   │       ├── RectangleInteractionCursorResolver.cs
+    │   │   │       ├── RectangleOverlayGeometry.cs
+    │   │   │       ├── RectangleRoiStatisticsCalculator.cs
+    │   │   │       ├── RoiDiameterCalculator.cs
+    │   │   │       ├── RoiInteractionCursorResolverBase.cs
+    │   │   │       ├── ViewportImageGeometry.cs
+    │   │   │       ├── ViewportImageGeometryCalculator.cs
+    │   │   │       ├── ViewportImagePlacement.cs
+    │   │   │       └── ViewportRotation.cs
+    │   │   ├── MarcusRunge.Mopr.Workbench.Modules.Imaging.csproj
+    │   │   ├── Models/
+    │   │   │   ├── DicomFrameCacheKey.cs
+    │   │   │   ├── UnsavedChangesDecision.cs
+    │   │   │   ├── ViewportSliceSynchronizationContext.cs
+    │   │   │   ├── ViewportStateChange.cs
+    │   │   │   ├── ViewportSynchronizationGroup.cs
+    │   │   │   ├── ViewportSynchronizationGroupAssignmentRequest.cs
+    │   │   │   └── ViewportSynchronizationRoute.cs
+    │   │   ├── Properties/
+    │   │   │   ├── Resources.de.resx
+    │   │   │   └── Resources.resx
     │   │   ├── Services/
+    │   │   │   ├── IImagingMeasurementChangeService.cs
+    │   │   │   ├── IImagingMeasurementContext.cs
+    │   │   │   ├── IImagingMeasurementHydrationService.cs
+    │   │   │   ├── IImagingMeasurementInstanceResolver.cs
+    │   │   │   ├── IImagingMeasurementSessionStore.cs
+    │   │   │   ├── IImagingMeasurementTypeSelectionService.cs
+    │   │   │   ├── ImagingMeasurementChangeService.cs
+    │   │   │   ├── ImagingMeasurementContext.cs
+    │   │   │   ├── ImagingMeasurementHydrationService.cs
+    │   │   │   ├── ImagingMeasurementInstanceKey.cs
+    │   │   │   ├── ImagingMeasurementInstanceResolver.cs
+    │   │   │   ├── ImagingMeasurementSessionStore.cs
+    │   │   │   ├── ImagingMeasurementTypeSelectionService.cs
+    │   │   │   ├── IViewportSliceSynchronizationCompatibilityService.cs
+    │   │   │   ├── IViewportSynchronizationService.cs
+    │   │   │   ├── ViewportSliceSynchronizationCompatibilityService.cs
+    │   │   │   └── ViewportSynchronizationService.cs
     │   │   ├── ViewModels/
-    │   │   └── Views/Viewports/
-    │   │       └── MeasurementOverlayControl.cs
+    │   │   │   ├── ImageViewerViewModel.cs
+    │   │   │   ├── ImagingCommandBarViewModel.cs
+    │   │   │   ├── ImagingWorkbenchViewModel.cs
+    │   │   │   ├── PropertiesPanelViewModel.cs
+    │   │   │   ├── PropertyItemViewModel.cs
+    │   │   │   ├── SeriesPanelViewModel.cs
+    │   │   │   ├── UnsavedChangesDialogViewModel.cs
+    │   │   │   ├── ViewportMeasurementPointInfo.cs
+    │   │   │   ├── ViewportMeasurementState.cs
+    │   │   │   ├── ViewportMeasurementViewModel.cs
+    │   │   │   ├── ViewportMeasurementViewModel.Diameters.cs
+    │   │   │   ├── ViewportMeasurementViewModel.Freehand.cs
+    │   │   │   ├── ViewportPixelHoverInfo.cs
+    │   │   │   ├── ViewportSynchronizationGroupItemViewModel.cs
+    │   │   │   ├── ViewportSynchronizationSettingsViewModel.cs
+    │   │   │   ├── ViewportTileViewModel.cs
+    │   │   │   ├── ViewportTileViewModel.Freehand.cs
+    │   │   │   ├── ViewportTransformState.cs
+    │   │   │   └── ViewportWindowLevelDragInfo.cs
+    │   │   └── Views/
+    │   │       ├── ImageViewerView.xaml
+    │   │       ├── ImageViewerView.xaml.cs
+    │   │       ├── ImagingCommandBarView.xaml
+    │   │       ├── ImagingCommandBarView.xaml.cs
+    │   │       ├── ImagingWorkbenchView.xaml
+    │   │       ├── ImagingWorkbenchView.xaml.cs
+    │   │       ├── PropertiesPanelView.xaml
+    │   │       ├── PropertiesPanelView.xaml.cs
+    │   │       ├── SeriesPanelView.xaml
+    │   │       ├── SeriesPanelView.xaml.cs
+    │   │       ├── UnsavedChangesDialogView.xaml
+    │   │       ├── UnsavedChangesDialogView.xaml.cs
+    │   │       └── Viewports/
+    │   │           ├── MeasurementOverlayControl.cs
+    │   │           ├── ViewportLayoutHost.xaml
+    │   │           ├── ViewportLayoutHost.xaml.cs
+    │   │           ├── ViewportTile.xaml
+    │   │           └── ViewportTile.xaml.cs
     │   ├── Import/
+    │   │   ├── ImportModule.cs
+    │   │   ├── MarcusRunge.Mopr.Workbench.Modules.Import.csproj
+    │   │   ├── Properties/
+    │   │   │   ├── Resources.de.resx
+    │   │   │   └── Resources.resx
+    │   │   ├── ViewModels/
+    │   │   │   ├── ImportDriveItemViewModel.cs
+    │   │   │   ├── ImportResultViewModel.cs
+    │   │   │   ├── ImportSourceViewModel.cs
+    │   │   │   └── ImportViewModel.cs
+    │   │   └── Views/
+    │   │       ├── ImportView.xaml
+    │   │       └── ImportView.xaml.cs
     │   ├── Miras/
+    │   │   ├── MarcusRunge.Mopr.Workbench.Modules.Miras.csproj
+    │   │   ├── MirasModule.cs
+    │   │   ├── Properties/
+    │   │   │   ├── Resources.de.resx
+    │   │   │   └── Resources.resx
+    │   │   ├── ViewModels/
+    │   │   │   ├── MirasActionRequiredViewModel.cs
+    │   │   │   └── MirasIssueItemViewModel.cs
+    │   │   └── Views/
+    │   │       ├── MirasActionRequiredView.xaml
+    │   │       └── MirasActionRequiredView.xaml.cs
     │   ├── Setup/
+    │   │   ├── Converters/
+    │   │   │   └── InverseBooleanToVisibilityConverter.cs
+    │   │   ├── MarcusRunge.Mopr.Workbench.Modules.Setup.csproj
+    │   │   ├── Properties/
+    │   │   │   ├── Resources.de.resx
+    │   │   │   └── Resources.resx
+    │   │   ├── SetupModule.cs
+    │   │   ├── Themes/
+    │   │   │   └── SetupControls.xaml
+    │   │   ├── ViewModels/
+    │   │   │   ├── AdministrationOverviewViewModel.cs
+    │   │   │   ├── DatabaseAdministrationViewModel.cs
+    │   │   │   ├── RepositoryAdministrationViewModel.cs
+    │   │   │   ├── RepositoryLocationItemViewModel.cs
+    │   │   │   ├── SecurityAdministrationViewModel.cs
+    │   │   │   ├── SetupViewModel.cs
+    │   │   │   ├── SystemCheckSectionViewModel.cs
+    │   │   │   ├── SystemCheckViewModel.cs
+    │   │   │   ├── UserAdministrationItemViewModel.cs
+    │   │   │   └── UserAdministrationViewModel.cs
+    │   │   └── Views/
+    │   │       ├── AdministrationOverviewView.xaml
+    │   │       ├── AdministrationOverviewView.xaml.cs
+    │   │       ├── CompletionSetupStepView.xaml
+    │   │       ├── CompletionSetupStepView.xaml.cs
+    │   │       ├── DatabaseAdministrationView.xaml
+    │   │       ├── DatabaseAdministrationView.xaml.cs
+    │   │       ├── DatabaseSetupStepView.xaml
+    │   │       ├── DatabaseSetupStepView.xaml.cs
+    │   │       ├── RepositoryAdministrationView.xaml
+    │   │       ├── RepositoryAdministrationView.xaml.cs
+    │   │       ├── RepositorySetupStepView.xaml
+    │   │       ├── RepositorySetupStepView.xaml.cs
+    │   │       ├── SecurityAdministrationView.xaml
+    │   │       ├── SecurityAdministrationView.xaml.cs
+    │   │       ├── SetupView.xaml
+    │   │       ├── SetupView.xaml.cs
+    │   │       ├── SystemCheckView.xaml
+    │   │       ├── SystemCheckView.xaml.cs
+    │   │       ├── UserAdministrationView.xaml
+    │   │       ├── UserAdministrationView.xaml.cs
+    │   │       ├── VerificationSetupStepView.xaml
+    │   │       └── VerificationSetupStepView.xaml.cs
     │   └── Studies/
+    │       ├── MarcusRunge.Mopr.Workbench.Modules.Studies.csproj
+    │       ├── Properties/
+    │       │   ├── Resources.de.resx
+    │       │   └── Resources.resx
+    │       ├── StudiesModule.cs
+    │       ├── ViewModels/
+    │       │   ├── SeriesItemViewModel.cs
+    │       │   ├── StudyItemViewModel.cs
+    │       │   └── StudySelectionViewModel.cs
+    │       └── Views/
+    │           ├── StudySelectionView.xaml
+    │           └── StudySelectionView.xaml.cs
     ├── Services/
     │   ├── Application/
-    │   ├── Core/
-    │   ├── Dicom/
-    │   ├── Miras/
-    │   ├── Persistence/
-    │   │   ├── Configurations/
-    │   │   ├── Contexts/
-    │   │   ├── Entities/
+    │   │   ├── ApplicationFactory.cs
+    │   │   ├── Bases/
+    │   │   │   ├── ApplicationBase.cs
+    │   │   │   ├── DialogServiceBase.cs
+    │   │   │   ├── IdentityServiceBase.cs
+    │   │   │   ├── ImportServiceBase.cs
+    │   │   │   ├── MediaServiceBase.cs
+    │   │   │   └── StudiesServiceBase.cs
+    │   │   ├── Contracts/
+    │   │   │   ├── Dialog/
+    │   │   │   │   ├── IDialogService.cs
+    │   │   │   │   ├── IDialogServiceBase.cs
+    │   │   │   │   └── IFileDialogService.cs
+    │   │   │   ├── IApplication.cs
+    │   │   │   ├── IApplicationBase.cs
+    │   │   │   ├── Identity/
+    │   │   │   │   ├── ICurrentUserContextManager.cs
+    │   │   │   │   ├── IIdentityService.cs
+    │   │   │   │   ├── IIdentityServiceBase.cs
+    │   │   │   │   ├── IUserProvisioningService.cs
+    │   │   │   │   └── IUserSignInService.cs
+    │   │   │   ├── Imaging/
+    │   │   │   │   └── IImagingSessionApplicationService.cs
+    │   │   │   ├── Import/
+    │   │   │   │   ├── IDicomImportDriveProvider.cs
+    │   │   │   │   ├── IDicomImportService.cs
+    │   │   │   │   ├── IDicomImportSourceResolver.cs
+    │   │   │   │   ├── IImportService.cs
+    │   │   │   │   └── IImportServiceBase.cs
+    │   │   │   ├── IServiceBase.cs
+    │   │   │   ├── Media/
+    │   │   │   │   ├── IImageSourceService.cs
+    │   │   │   │   ├── IMediaService.cs
+    │   │   │   │   └── IMediaServiceBase.cs
+    │   │   │   ├── RepositoryAdministration/
+    │   │   │   │   └── IRepositoryLocationAdministrationService.cs
+    │   │   │   ├── RepositoryRecovery/
+    │   │   │   │   └── IRepositoryRecoveryActionService.cs
+    │   │   │   ├── Studies/
+    │   │   │   │   ├── IImportedSeriesLoadService.cs
+    │   │   │   │   ├── IStudiesService.cs
+    │   │   │   │   ├── IStudiesServiceBase.cs
+    │   │   │   │   └── IStudyCatalogService.cs
+    │   │   │   ├── SystemCheck/
+    │   │   │   │   └── ISystemCheckService.cs
+    │   │   │   └── UserAdministration/
+    │   │   │       └── IUserAdministrationService.cs
+    │   │   ├── Enums/
+    │   │   │   ├── DicomImportSourceType.cs
+    │   │   │   ├── DicomImportStatus.cs
+    │   │   │   ├── SystemCheckSectionStatus.cs
+    │   │   │   ├── UserAdministrationCreateStatus.cs
+    │   │   │   ├── UserAdministrationDeleteStatus.cs
+    │   │   │   └── UserAdministrationUpdateStatus.cs
     │   │   ├── Implementations/
+    │   │   │   ├── Application.cs
+    │   │   │   ├── Dialog/
+    │   │   │   │   ├── DialogService.cs
+    │   │   │   │   └── FileDialogService.cs
+    │   │   │   ├── Identity/
+    │   │   │   │   ├── CurrentUserAuditIdentityProvider.cs
+    │   │   │   │   ├── CurrentUserContextManager.cs
+    │   │   │   │   ├── CurrentUserMapper.cs
+    │   │   │   │   ├── IdentityService.cs
+    │   │   │   │   ├── IdentityValueNormalizer.cs
+    │   │   │   │   ├── UserProvisioningService.cs
+    │   │   │   │   ├── UserProvisioningValidator.cs
+    │   │   │   │   └── UserSignInService.cs
+    │   │   │   ├── Imaging/
+    │   │   │   │   └── ImagingSessionApplicationService.cs
+    │   │   │   ├── Import/
+    │   │   │   │   ├── DicomImportDriveProvider.cs
+    │   │   │   │   ├── DicomImportService.cs
+    │   │   │   │   ├── DicomImportSourceResolver.cs
+    │   │   │   │   └── ImportService.cs
+    │   │   │   ├── Media/
+    │   │   │   │   ├── ImageSourceService.cs
+    │   │   │   │   └── MediaService.cs
+    │   │   │   ├── RepositoryAdministration/
+    │   │   │   │   └── RepositoryLocationAdministrationService.cs
+    │   │   │   ├── RepositoryRecovery/
+    │   │   │   │   └── RepositoryRecoveryActionService.cs
+    │   │   │   ├── Studies/
+    │   │   │   │   ├── ImportedSeriesLoadService.cs
+    │   │   │   │   ├── StudiesService.cs
+    │   │   │   │   └── StudyCatalogService.cs
+    │   │   │   ├── SystemCheck/
+    │   │   │   │   └── SystemCheckService.cs
+    │   │   │   └── UserAdministration/
+    │   │   │       └── UserAdministrationService.cs
+    │   │   ├── MarcusRunge.Mopr.Workbench.Services.Application.csproj
+    │   │   ├── Models/
+    │   │   │   ├── Imaging/
+    │   │   │   │   ├── ImagingSessionSaveResult.cs
+    │   │   │   │   └── LoadedImagingMeasurement.cs
+    │   │   │   ├── Import/
+    │   │   │   │   ├── DicomImportDriveInfo.cs
+    │   │   │   │   ├── DicomImportProgress.cs
+    │   │   │   │   ├── DicomImportRequest.cs
+    │   │   │   │   ├── DicomImportResult.cs
+    │   │   │   │   └── DicomImportSourceResolution.cs
+    │   │   │   ├── RepositoryAdministration/
+    │   │   │   │   ├── RepositoryLocationCreateRequest.cs
+    │   │   │   │   ├── RepositoryLocationCreateResult.cs
+    │   │   │   │   ├── RepositoryLocationDeleteRequest.cs
+    │   │   │   │   ├── RepositoryLocationDeleteResult.cs
+    │   │   │   │   ├── RepositoryLocationSummary.cs
+    │   │   │   │   ├── RepositoryLocationUpdateRequest.cs
+    │   │   │   │   └── RepositoryLocationUpdateResult.cs
+    │   │   │   ├── RepositoryRecovery/
+    │   │   │   │   ├── RepositoryRecoveryActionResult.cs
+    │   │   │   │   └── RepositoryRecoveryActionStatus.cs
+    │   │   │   ├── Studies/
+    │   │   │   │   ├── ImportedSeriesLoadRequest.cs
+    │   │   │   │   ├── ImportedSeriesLoadResult.cs
+    │   │   │   │   ├── ImportedStudyLoadResult.cs
+    │   │   │   │   ├── SeriesCatalogItem.cs
+    │   │   │   │   └── StudyCatalogItem.cs
+    │   │   │   ├── SystemCheck/
+    │   │   │   │   ├── SystemCheckResult.cs
+    │   │   │   │   └── SystemCheckSectionResult.cs
+    │   │   │   └── UserAdministration/
+    │   │   │       ├── UserAdministrationCreateRequest.cs
+    │   │   │       ├── UserAdministrationCreateResult.cs
+    │   │   │       ├── UserAdministrationDeleteRequest.cs
+    │   │   │       ├── UserAdministrationDeleteResult.cs
+    │   │   │       ├── UserAdministrationSummary.cs
+    │   │   │       ├── UserAdministrationUpdateRequest.cs
+    │   │   │       └── UserAdministrationUpdateResult.cs
+    │   │   └── Properties/
+    │   │       ├── AssemblyInfo.cs
+    │   │       ├── Resources.de.resx
+    │   │       └── Resources.resx
+    │   ├── Core/
+    │   │   ├── Bases/
+    │   │   │   ├── CoreBase.cs
+    │   │   │   └── ImagingServiceBase.cs
+    │   │   ├── Contracts/
+    │   │   │   ├── ICore.cs
+    │   │   │   ├── ICoreBase.cs
+    │   │   │   ├── IImagingService.cs
+    │   │   │   ├── IImagingServiceBase.cs
+    │   │   │   └── Imaging/
+    │   │   │       ├── IImagingLayoutService.cs
+    │   │   │       ├── IImagingSelectionService.cs
+    │   │   │       ├── IImagingSessionChangeTracker.cs
+    │   │   │       ├── IImagingSessionService.cs
+    │   │   │       ├── IImagingStudyService.cs
+    │   │   │       ├── IImagingToolService.cs
+    │   │   │       ├── IImagingViewportSelectionService.cs
+    │   │   │       ├── IImagingViewportService.cs
+    │   │   │       ├── IImagingWindowLevelService.cs
+    │   │   │       ├── ImagingLayoutChangedEventArgs.cs
+    │   │   │       ├── ImagingStudyLoadedEventArgs.cs
+    │   │   │       ├── ImagingToolChangedEventArgs.cs
+    │   │   │       ├── ImagingViewportSelectionChangedEventArgs.cs
+    │   │   │       ├── ImagingViewportStateChangedEventArgs.cs
+    │   │   │       ├── ImagingWindowLevelChangedEventArgs.cs
+    │   │   │       └── SeriesSelectionChangedEventArgs.cs
+    │   │   ├── CoreFactory.cs
+    │   │   ├── Implementations/
+    │   │   │   ├── Core.cs
+    │   │   │   ├── Imaging/
+    │   │   │   │   ├── ImagingLayoutService.cs
+    │   │   │   │   ├── ImagingSelectionService.cs
+    │   │   │   │   ├── ImagingSessionChangeTracker.cs
+    │   │   │   │   ├── ImagingSessionService.cs
+    │   │   │   │   ├── ImagingStudyService.cs
+    │   │   │   │   ├── ImagingToolService.cs
+    │   │   │   │   ├── ImagingViewportSelectionService.cs
+    │   │   │   │   ├── ImagingViewportService.cs
+    │   │   │   │   └── ImagingWindowLevelService.cs
+    │   │   │   └── ImagingService.cs
+    │   │   ├── MarcusRunge.Mopr.Workbench.Services.Core.csproj
+    │   │   └── Properties/
+    │   │       ├── AssemblyInfo.cs
+    │   │       ├── Resources.de.resx
+    │   │       └── Resources.resx
+    │   ├── Dicom/
+    │   │   ├── Bases/
+    │   │   │   └── DicomBase.cs
+    │   │   ├── Contracts/
+    │   │   │   ├── IDicom.cs
+    │   │   │   ├── IDicomBase.cs
+    │   │   │   ├── IDicomImageService.cs
+    │   │   │   ├── IDicomImportService.cs
+    │   │   │   └── IDicomMetadataService.cs
+    │   │   ├── DicomFactory.cs
+    │   │   ├── Implementations/
+    │   │   │   ├── Dicom.cs
+    │   │   │   ├── DicomImageService.cs
+    │   │   │   ├── DicomImportService.cs
+    │   │   │   └── DicomMetadataService.cs
+    │   │   ├── MarcusRunge.Mopr.Workbench.Services.Dicom.csproj
+    │   │   ├── Models/
+    │   │   │   ├── DicomFileMetadata.cs
+    │   │   │   ├── DicomGrayscaleImage.cs
+    │   │   │   ├── DicomImageFrame.cs
+    │   │   │   ├── DicomImagePosition.cs
+    │   │   │   ├── DicomImportResult.cs
+    │   │   │   └── DicomSeriesImportResult.cs
+    │   │   └── Properties/
+    │   │       ├── Resources.de.resx
+    │   │       └── Resources.resx
+    │   ├── Miras/
+    │   │   ├── Bases/
+    │   │   │   └── MirasBase.cs
+    │   │   ├── Contracts/
+    │   │   │   ├── IFlow.cs
+    │   │   │   ├── IMiras.cs
+    │   │   │   ├── IMirasBase.cs
+    │   │   │   ├── IOperations.cs
+    │   │   │   └── IRepositoryInfrastructureRecoveryService.cs
+    │   │   ├── Enums/
+    │   │   │   ├── MirasAlertLevel.cs
+    │   │   │   ├── MirasFlowState.cs
+    │   │   │   ├── MirasIssueState.cs
+    │   │   │   ├── MirasIssueType.cs
+    │   │   │   ├── MirasOperationStatus.cs
+    │   │   │   ├── MirasRecommendedAction.cs
+    │   │   │   └── RepositoryInfrastructureRecoveryStatus.cs
+    │   │   ├── Implementations/
+    │   │   │   ├── Flow.cs
+    │   │   │   ├── Miras.cs
+    │   │   │   ├── Operations.cs
+    │   │   │   └── RepositoryInfrastructureRecoveryService.cs
+    │   │   ├── MarcusRunge.Mopr.Workbench.Services.Miras.csproj
+    │   │   ├── MirasFactory.cs
+    │   │   ├── MirasImagingReleasePolicy.cs
+    │   │   ├── Models/
+    │   │   │   ├── MirasIssue.cs
+    │   │   │   ├── MirasOperationResult.cs
+    │   │   │   ├── MirasUserMessage.cs
+    │   │   │   ├── RepositoryInfrastructureRecoveryRequest.cs
+    │   │   │   └── RepositoryInfrastructureRecoveryResult.cs
+    │   │   └── Properties/
+    │   │       ├── AssemblyInfo.cs
+    │   │       ├── Resources.de.resx
+    │   │       └── Resources.resx
+    │   ├── Persistence/
+    │   │   ├── Bases/
+    │   │   │   └── PersistenceBase.cs
+    │   │   ├── Configurations/
+    │   │   │   ├── AuditableEntityConfigurationBase.cs
+    │   │   │   ├── InstanceConfiguration.cs
+    │   │   │   ├── MeasurementConfiguration.cs
+    │   │   │   ├── RepositoryLocationConfiguration.cs
+    │   │   │   ├── SeriesConfiguration.cs
+    │   │   │   ├── StudyConfiguration.cs
+    │   │   │   ├── UnrealObjectConfiguration.cs
+    │   │   │   └── UserConfiguration.cs
+    │   │   ├── Contexts/
+    │   │   │   └── PersistenceDbContext.cs
+    │   │   ├── Contracts/
+    │   │   │   ├── IDicomImportPersistenceService.cs
+    │   │   │   ├── IImagingSessionPersistenceService.cs
+    │   │   │   ├── IImportedSeriesRepository.cs
+    │   │   │   ├── IInstanceRepository.cs
+    │   │   │   ├── IMeasurementRepository.cs
+    │   │   │   ├── IPersistence.cs
+    │   │   │   ├── IPersistenceBase.cs
+    │   │   │   ├── IPersistenceDbContextFactory.cs
+    │   │   │   ├── IPersistenceIntegrityService.cs
+    │   │   │   ├── IRepository.cs
+    │   │   │   ├── IRepositoryLocationRepository.cs
+    │   │   │   ├── ISeriesRepository.cs
+    │   │   │   ├── IStudyCatalogRepository.cs
+    │   │   │   ├── IStudyRepository.cs
+    │   │   │   ├── IUnrealObjectRepository.cs
+    │   │   │   ├── IUserRepository.cs
+    │   │   │   ├── PersistenceConfiguration.cs
+    │   │   │   ├── PersistenceConnectionTestResult.cs
+    │   │   │   └── PersistenceMode.cs
+    │   │   ├── Entities/
+    │   │   │   ├── AuditableEntityBase.cs
+    │   │   │   ├── Instance.cs
+    │   │   │   ├── Measurement.cs
+    │   │   │   ├── RepositoryLocation.cs
+    │   │   │   ├── Series.cs
+    │   │   │   ├── Study.cs
+    │   │   │   ├── UnrealObject.cs
+    │   │   │   └── User.cs
+    │   │   ├── Enums/
+    │   │   │   ├── PersistenceIntegrityEntityType.cs
+    │   │   │   └── PersistenceIntegrityIssueType.cs
+    │   │   ├── Implementations/
+    │   │   │   ├── DicomImportPersistenceService.cs
+    │   │   │   ├── ImagingSessionPersistenceService.cs
+    │   │   │   ├── ImportedSeriesRepository.cs
+    │   │   │   ├── InstanceRepository.cs
+    │   │   │   ├── MeasurementRepository.cs
+    │   │   │   ├── Persistence.cs
+    │   │   │   ├── PersistenceDbContextFactory.cs
+    │   │   │   ├── PersistenceIntegrityService.cs
+    │   │   │   ├── RepositoryLocationRepository.cs
+    │   │   │   ├── SeriesRepository.cs
+    │   │   │   ├── StudyCatalogRepository.cs
+    │   │   │   ├── StudyRepository.cs
+    │   │   │   ├── UnrealObjectRepository.cs
+    │   │   │   └── UserRepository.cs
+    │   │   ├── MarcusRunge.Mopr.Workbench.Services.Persistence.csproj
     │   │   ├── Migrations/
+    │   │   │   ├── 20260903135102_InitialCreate.cs
+    │   │   │   ├── 20260903135102_InitialCreate.Designer.cs
+    │   │   │   ├── 20260916163148_AddUserActivationStatus.cs
+    │   │   │   ├── 20260916163148_AddUserActivationStatus.Designer.cs
+    │   │   │   ├── 20261003213804_AddUserOrganizationalIdentity.cs
+    │   │   │   ├── 20261003213804_AddUserOrganizationalIdentity.Designer.cs
+    │   │   │   ├── 20261101105405_AddDicomStudyAndSeriesMetadata.cs
+    │   │   │   ├── 20261101105405_AddDicomStudyAndSeriesMetadata.Designer.cs
+    │   │   │   ├── 20261117151209_AddMeasurementEntityId.cs
+    │   │   │   ├── 20261117151209_AddMeasurementEntityId.Designer.cs
+    │   │   │   ├── 20261128162712_AddMeasurementFrameIndex.cs
+    │   │   │   ├── 20261128162712_AddMeasurementFrameIndex.Designer.cs
+    │   │   │   └── PersistenceDbContextModelSnapshot.cs
+    │   │   ├── Models/
+    │   │   │   ├── DicomImportPersistenceRequest.cs
+    │   │   │   ├── Imaging/
+    │   │   │   │   ├── ImagingMeasurementPersistenceChange.cs
+    │   │   │   │   ├── ImagingSessionPersistenceSaveRequest.cs
+    │   │   │   │   ├── ImagingSessionPersistenceSaveResult.cs
+    │   │   │   │   └── PersistedImagingMeasurement.cs
+    │   │   │   ├── PersistenceIntegrityIssue.cs
+    │   │   │   ├── PersistenceIntegrityRequest.cs
+    │   │   │   ├── PersistenceIntegrityResult.cs
+    │   │   │   └── Studies/
+    │   │   │       ├── PersistedImportedSeries.cs
+    │   │   │       ├── PersistedImportedSeriesInstance.cs
+    │   │   │       ├── PersistedSeriesCatalogItem.cs
+    │   │   │       └── PersistedStudyCatalogItem.cs
+    │   │   ├── PersistenceDbContextFactory.cs
+    │   │   ├── PersistenceFactory.cs
+    │   │   ├── Properties/
+    │   │   │   ├── AssemblyInfo.cs
+    │   │   │   ├── Resources.de.resx
+    │   │   │   └── Resources.resx
     │   │   └── Serialization/
     │   │       └── MeasurementDataSerializer.cs
     │   └── Repository/
+    │       ├── Bases/
+    │       │   └── RepositoryBase.cs
+    │       ├── Contracts/
+    │       │   ├── IDicomImportService.cs
+    │       │   ├── IDicomRepositoryRepairService.cs
+    │       │   ├── IDicomRepositoryService.cs
+    │       │   ├── IRepository.cs
+    │       │   ├── IRepositoryBase.cs
+    │       │   ├── IRepositoryLocationValidationService.cs
+    │       │   └── IRepositoryOperationsCoordinator.cs
+    │       ├── Enums/
+    │       │   ├── DicomImportFileSystemState.cs
+    │       │   ├── DicomRepositoryIssueType.cs
+    │       │   ├── ImportSourceType.cs
+    │       │   └── RepositoryLocationValidationFailureKind.cs
+    │       ├── Implementations/
+    │       │   ├── DicomImportService.cs
+    │       │   ├── DicomRepositoryRepairService.cs
+    │       │   ├── DicomRepositoryService.cs
+    │       │   ├── Repository.cs
+    │       │   ├── RepositoryLocationValidationService.cs
+    │       │   └── RepositoryOperationsCoordinator.cs
+    │       ├── MarcusRunge.Mopr.Workbench.Services.Repository.csproj
+    │       ├── Models/
+    │       │   ├── DicomImportFileInfo.cs
+    │       │   ├── DicomImportFileSystemContext.cs
+    │       │   ├── DicomImportProgress.cs
+    │       │   ├── DicomImportRequest.cs
+    │       │   ├── DicomImportResult.cs
+    │       │   ├── DicomRepositoryFileIdentity.cs
+    │       │   ├── DicomRepositoryFileIndexEntry.cs
+    │       │   ├── DicomRepositoryIssue.cs
+    │       │   ├── DicomRepositoryLocationRepairContext.cs
+    │       │   ├── DicomRepositoryPathInfo.cs
+    │       │   ├── DicomRepositoryRepairRequest.cs
+    │       │   ├── DicomRepositoryRepairResult.cs
+    │       │   └── RepositoryLocationValidationResult.cs
+    │       ├── Properties/
+    │       │   ├── AssemblyInfo.cs
+    │       │   ├── Resources.de.resx
+    │       │   └── Resources.resx
+    │       └── RepositoryFactory.cs
     └── Tests/
         ├── Desktop.Test/
-        │   └── Views/MainWindowStatusLayoutTests.cs
+        │   ├── Application/
+        │   │   ├── Administration/
+        │   │   │   └── WindowsAdministrativeAuthorizationServiceTests.cs
+        │   │   ├── Configuration/
+        │   │   │   ├── ApplicationConfigurationStoreTests.cs
+        │   │   │   ├── ApplicationConfigurationTests.cs
+        │   │   │   ├── MachineConfigurationPathProviderTests.cs
+        │   │   │   ├── MachineConfigurationProtectionServiceTests.cs
+        │   │   │   ├── MachineConfigurationServiceTests.cs
+        │   │   │   ├── SetupCompletionServiceTests.cs
+        │   │   │   └── SystemAuditIdentityProviderTests.cs
+        │   │   ├── Identity/
+        │   │   │   └── OperatingSystemIdentityProviderTests.cs
+        │   │   └── Startup/
+        │   │       ├── ApplicationStartupRouteServiceTests.cs
+        │   │       └── UserStartupRouteServiceTests.cs
+        │   ├── MarcusRunge.Mopr.Workbench.Test.csproj
+        │   ├── SingleInstanceCoordinatorFixture.cs
+        │   ├── ViewModels/
+        │   │   └── MainWindowClosingGuardTests.cs
+        │   └── Views/
+        │       └── MainWindowStatusLayoutTests.cs
         ├── Modules.Identity.Test/
+        │   ├── MarcusRunge.Mopr.Workbench.Modules.Identity.Test.csproj
+        │   └── ViewModels/
+        │       └── UserProvisioningViewModelTests.cs
         ├── Modules.Imaging.Test/
+        │   ├── Behaviors/
+        │   │   └── ViewportSliceNavigationTests.cs
+        │   ├── Converters/
+        │   │   └── EnumDescriptionValueConverterTests.cs
+        │   ├── Infrastructure/
+        │   │   └── Viewports/
+        │   │       ├── EllipseEditSessionTests.cs
+        │   │       ├── EllipseInteractionCursorResolverTests.cs
+        │   │       ├── EllipseMeasurementDataTests.cs
+        │   │       ├── EllipseOverlayGeometryTests.cs
+        │   │       ├── EllipseRoiStatisticsCalculatorTests.cs
+        │   │       ├── FreehandMeasurementDataTests.cs
+        │   │       ├── FreehandPointReducerTests.cs
+        │   │       ├── PolygonEditSessionTests.cs
+        │   │       ├── PolygonMeasurementDataTests.cs
+        │   │       ├── PolygonOverlayGeometryTests.cs
+        │   │       ├── PolygonRoiStatisticsCalculatorTests.cs
+        │   │       ├── RectangleEditSessionTests.cs
+        │   │       ├── RectangleInteractionCursorResolverTests.cs
+        │   │       ├── RectangleOverlayGeometryTests.cs
+        │   │       ├── RectangleRoiStatisticsCalculatorTests.cs
+        │   │       ├── RoiDiameterCalculatorTests.cs
+        │   │       └── ViewportImageGeometryTests.cs
+        │   ├── MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.csproj
         │   ├── Services/
+        │   │   ├── ImagingMeasurementChangeServiceTests.cs
+        │   │   ├── ImagingMeasurementFrameIsolationTests.cs
+        │   │   ├── ImagingMeasurementHydrationServiceTests.cs
+        │   │   ├── ImagingMeasurementInstanceResolverTests.cs
+        │   │   ├── ImagingMeasurementSessionStoreTests.cs
+        │   │   ├── ImagingMeasurementTypeSelectionServiceTests.cs
+        │   │   ├── PolygonMeasurementFrameIsolationTests.cs
+        │   │   ├── PolygonMeasurementHydrationTests.cs
+        │   │   ├── ViewportSliceSynchronizationCompatibilityServiceTests.cs
+        │   │   └── ViewportSynchronizationServiceTests.cs
         │   ├── ViewModels/
         │   │   ├── AngleMeasurementBindingTests.cs
+        │   │   ├── EllipseMeasurementBindingTests.cs
+        │   │   ├── EllipseMeasurementDisplayTests.cs
+        │   │   ├── ImagingCommandBarCloseStudyTests.cs
+        │   │   ├── ImagingCommandBarOpenUnsavedChangesTests.cs
+        │   │   ├── ImagingCommandBarSaveGuardTests.cs
+        │   │   ├── ImagingCommandBarSaveTests.cs
+        │   │   ├── ImagingCommandBarViewModelTestContext.cs
+        │   │   ├── ImagingCommandBarViewModelTests.cs
+        │   │   ├── ImagingWorkbenchViewModelFixture.cs
         │   │   ├── MeasurementOverlayControlTests.cs
-        │   │   └── MultiFrameIntegrationRegressionTests.cs
-        │   └── Views/ImagingCommandBarLayoutTests.cs
+        │   │   ├── MultiFrameIntegrationRegressionTests.cs
+        │   │   ├── PolygonIntegrationRegressionTests.cs
+        │   │   ├── PolygonMeasurementCreationTests.cs
+        │   │   ├── RectangleMeasurementBindingTests.cs
+        │   │   ├── SeriesPanelViewModelTests.cs
+        │   │   ├── UnsavedChangesDialogViewModelTests.cs
+        │   │   ├── ViewportMeasurementInputTests.cs
+        │   │   ├── ViewportMeasurementStateTests.cs
+        │   │   ├── ViewportMeasurementViewModelTests.cs
+        │   │   ├── ViewportSynchronizationContextMenuTests.cs
+        │   │   ├── ViewportSynchronizationIntegrationTests.cs
+        │   │   ├── ViewportSynchronizationSettingsViewModelTests.cs
+        │   │   ├── ViewportTileMeasurementBindingTests.cs
+        │   │   ├── ViewportTileMultiFrameTests.cs
+        │   │   ├── ViewportTileStateChangeTests.cs
+        │   │   ├── ViewportTileToolStateTests.cs
+        │   │   ├── ViewportTileTransformTests.cs
+        │   │   └── ViewportTransformStateTests.cs
+        │   └── Views/
+        │       └── ImagingCommandBarLayoutTests.cs
         ├── Modules.Import.Test/
+        │   ├── MarcusRunge.Mopr.Workbench.Modules.Import.Test.csproj
+        │   └── ViewModels/
+        │       ├── ImportViewModelDriveSelectionTests.cs
+        │       ├── ImportViewModelNetworkPathTests.cs
+        │       └── ImportViewModelTestContext.cs
         ├── Modules.Miras.Test/
+        │   ├── MarcusRunge.Mopr.Workbench.Modules.Miras.Test.csproj
+        │   └── ViewModels/
+        │       ├── MirasActionRequiredViewModelTestContext.cs
+        │       └── MirasActionRequiredViewModelTests.cs
         ├── Modules.Setup.Test/
+        │   ├── MarcusRunge.Mopr.Workbench.Modules.Setup.Test.csproj
+        │   └── ViewModels/
+        │       ├── AdministrationOverviewViewModelTests.cs
+        │       ├── DatabaseAdministrationViewModelTests.cs
+        │       ├── RepositoryAdministrationViewModelTests.cs
+        │       ├── SecurityAdministrationViewModelTests.cs
+        │       ├── SetupViewModelTests.cs
+        │       ├── SystemCheckViewModelTests.cs
+        │       └── UserAdministrationViewModelTests.cs
         ├── Modules.Studies.Test/
+        │   ├── MarcusRunge.Mopr.Workbench.Modules.Studies.Test.csproj
+        │   └── ViewModels/
+        │       ├── StudySelectionViewModelTestContext.cs
+        │       └── StudySelectionViewModelTests.cs
         ├── Services.Application.Test/
+        │   ├── Identity/
+        │   │   ├── CurrentUserAuditIdentityProviderTests.cs
+        │   │   ├── UserProvisioningServiceTests.cs
+        │   │   └── UserSignInServiceTests.cs
+        │   ├── Import/
+        │   │   ├── DicomImportServiceTestContext.cs
+        │   │   ├── DicomImportServiceTests.cs
+        │   │   ├── DicomImportSourceIntegrationTests.cs
+        │   │   └── DicomImportSourceResolverTests.cs
+        │   ├── MarcusRunge.Mopr.Workbench.Services.Application.Test.csproj
+        │   ├── RepositoryAdministration/
+        │   │   └── RepositoryLocationAdministrationServiceTests.cs
+        │   ├── RepositoryRecovery/
+        │   │   └── RepositoryRecoveryActionServiceTests.cs
+        │   ├── Studies/
+        │   │   ├── ImportedSeriesLoadServiceTestContext.cs
+        │   │   ├── ImportedSeriesLoadServiceTests.cs
+        │   │   └── ImportedStudyLoadServiceTests.cs
+        │   ├── SystemCheck/
+        │   │   └── SystemCheckServiceTests.cs
+        │   └── UserAdministration/
+        │       └── UserAdministrationServiceTests.cs
         ├── Services.Core.Test/
+        │   ├── ImagingSessionChangeTrackerTests.cs
+        │   ├── ImagingSessionServiceTestContext.cs
+        │   ├── ImagingSessionServiceTests.cs
+        │   ├── ImagingStudyMultiSeriesTests.cs
+        │   ├── ImagingStudyServiceTests.cs
+        │   └── MarcusRunge.Mopr.Workbench.Services.Core.Test.csproj
         ├── Services.Miras.Test/
+        │   ├── MarcusRunge.Mopr.Workbench.Services.Miras.Test.csproj
+        │   ├── MirasFlowServiceTestContext.cs
+        │   ├── MirasFlowServiceTests.cs
+        │   ├── MirasImagingReleasePolicyTests.cs
+        │   ├── MirasIssueMappingTests.cs
+        │   ├── MirasLocalizationTests.cs
+        │   ├── MirasServiceEdgeCaseTests.cs
+        │   ├── MirasServiceTestContext.cs
+        │   ├── MirasServiceTests.cs
+        │   ├── RepositoryInfrastructureRecoveryServiceTestContext.cs
+        │   └── RepositoryInfrastructureRecoveryServiceTests.cs
         ├── Services.Persistence.Test/
         │   ├── AngleMeasurementPersistenceTests.cs
-        │   └── PersistenceIntegrationTests.Angle.cs
+        │   ├── EllipseMeasurementPersistenceTests.cs
+        │   ├── MarcusRunge.Mopr.Workbench.Services.Persistence.Test.csproj
+        │   ├── MeasurementEntityIdentityTests.cs
+        │   ├── PersistenceBaseTests.cs
+        │   ├── PersistenceFixture.cs
+        │   ├── PersistenceIntegrationTests.Angle.cs
+        │   ├── PersistenceIntegrationTests.cs
+        │   ├── PersistenceIntegrationTests.Helpers.cs
+        │   ├── PersistenceIntegrationTests.ImportedSeries.cs
+        │   ├── PersistenceIntegrationTests.UserSecurityIdentifier.cs
+        │   ├── PolygonMeasurementPersistenceTests.cs
+        │   ├── PriorityAttributes.cs
+        │   ├── PriorityOrderer.cs
+        │   └── RectangleMeasurementPersistenceTests.cs
         ├── Services.Repository.Test/
+        │   ├── MarcusRunge.Mopr.Workbench.Services.Repository.Test.csproj
+        │   ├── PriorityAttributes.cs
+        │   ├── PriorityOrderer.cs
+        │   ├── RepositoryFixture.cs
+        │   ├── RepositoryIntegrationTests.Coordinator.cs
+        │   ├── RepositoryIntegrationTests.cs
+        │   ├── RepositoryIntegrationTests.Helpers.cs
+        │   ├── RepositoryLocationValidationServiceTests.cs
+        │   ├── RepositoryOperationsCoordinatorTests.cs
+        │   ├── TestApplicationConfiguration.cs
+        │   ├── TestRepositoryConfiguration.cs
+        │   └── TestSecurityConfiguration.cs
         └── Test.Shared/
+            ├── Application/
+            │   └── TestApplicationLifetime.cs
+            └── MarcusRunge.Mopr.Workbench.Test.Shared.csproj
 ```
 
 ### Main projects
@@ -338,7 +1220,7 @@ Zoom and pan are stored in `ViewportTransformState`. They affect image placement
 
 ### Measurement architecture
 
-Length and angle measurements use canonical image coordinates and the same frame-aware lifecycle. `IImagingMeasurementContext` associates each measurement with the active study, series, SOP instance, and frame index. `IImagingMeasurementInstanceResolver` resolves durable instance identity. `IImagingMeasurementChangeService` converts UI operations into typed session changes. `IImagingMeasurementHydrationService` recreates persisted measurements when a study is loaded.
+Length, angle, rectangle, ellipse, polygon, and freehand measurements use canonical image coordinates and the same frame-aware lifecycle. `IImagingMeasurementContext` associates each measurement with the active study, series, SOP instance, and frame index. `IImagingMeasurementInstanceResolver` resolves durable instance identity. `IImagingMeasurementChangeService` converts UI operations into typed session changes. `IImagingMeasurementHydrationService` recreates persisted measurements when a study is loaded.
 
 Angle measurement remains one durable measurement type. `AngleMeasurementData` stores the same three points for both display modes and persists `AngleMeasurementMode.Inner` or `AngleMeasurementMode.Reflex` in the existing JSON payload. The inner angle is canonical; the reflex value is derived as `360° - InnerAngle`, with 180° remaining 180°. `AngleOverlayGeometry` and `MeasurementOverlayControl` draw the matching small or large arc. Inner angles use cyan; reflex angles use amber.
 
@@ -512,16 +1394,22 @@ The selection view validates the chosen study and selected series. The applicati
 | Viewport synchronization | Implemented | Compatible slice/frame, window/level, zoom, pan, rotation, and mirror synchronization |
 | Pixel hover | Implemented | Shared coordinate conversion |
 | Length measurement | Implemented | Pixel spacing, frame binding, persistence, and hydration |
-| Inner-angle measurement | Implemented | Three points, small cyan arc, persistence, and hydration |
-| Reflex-angle measurement | Implemented | Same `MeasurementType.Angle`, persisted mode, large amber arc, and reactive overlay |
+| Inner- and reflex-angle measurement | Implemented | One `MeasurementType.Angle` contract with persisted mode |
+| Rectangle ROI | Implemented | Resize, rotate, move, statistics, persistence, and hydration |
+| Ellipse ROI | Implemented | Resize, rotate, move, statistics, persistence, and hydration |
+| Polygon ROI | Implemented | Vertex editing, move, statistics, persistence, and hydration |
+| Freehand ROI | Implemented | Continuous drawing, point reduction, vertex editing, move, persistence, and hydration |
+| ROI diameter metrics | Implemented | Minimum, maximum, and mean Feret diameter plus equivalent circular diameter |
+| Professional ROI cursors | Implemented | Central multi-resolution cursor assets for DPI-aware interaction |
 | Measurement persistence | Implemented | Stable `EntityId`, frame index, save/discard, reload, and guards |
 | Session change tracking | Implemented | `Created`, `Modified`, and `Deleted` merge semantics |
 | Close/study-switch/exit protection | Implemented | Unsaved-change decisions protect transitions |
 | Responsive command bar | Implemented | Common scrollable command collection |
+| Responsive properties panel | Implemented | Localized ROI details with adaptive label/value columns |
 | Global application status | Implemented | Prism event routing to the desktop footer |
-| Rectangle ROI | Next work package | Reuses the existing measurement lifecycle and geometry |
-| Ellipse, Polygon, and Freehand ROI | Planned | Follow-up ROI tools |
-| Annotation | Planned | Must use centralized change tracking and persistence |
+| Annotation | Next work package | To be created and delegated by the management chat |
+| DICOM patient-coordinate mapping | Planned | Image-coordinate measurements remain canonical until this package |
+| Dynamic application localization | Planned | Current English/German resources remain static at runtime |
 | Segmentation | Long-term | Requires a validated workflow |
 | 3D/Unreal artifacts | Long-term | Gated by validated source data |
 
@@ -575,26 +1463,26 @@ The solution's PowerShell helper scripts are optional. If a local execution poli
 
 ### Next
 
-1. Rectangle ROI using the existing measurement, overlay, frame-binding, persistence, hydration, and session-change infrastructure
-2. Ellipse ROI
-3. Polygon ROI
-4. Freehand ROI
-5. Annotation
-6. Dynamic application localization
+1. Annotation using the existing overlay, frame-binding, persistence, hydration, properties-panel, and session-change infrastructure
+2. DICOM patient-coordinate mapping
+3. Dynamic application localization
 
 ### Recently Completed
 
-- rotation and horizontal/vertical mirroring through the canonical transformation system
-- compatible viewport synchronization
-- multi-frame DICOM navigation and frame identity
-- persistent inner-angle and reflex-angle measurement without a second measurement type or persistence path
-- responsive command-bar layout and shell-level global status presentation
+- Rectangle, ellipse, polygon, and freehand ROI tools
+- continuous freehand drawing with point-distance filtering and Ramer-Douglas-Peucker reduction
+- ROI selection, move, resize, rotation where applicable, and vertex editing
+- centralized area statistics and properties-panel presentation
+- minimum, maximum, and mean Feret diameters plus equivalent circular diameter
+- multi-resolution professional ROI cursor assets
+- persisted Freehand ROI hydration through `MeasurementType.Freehand = 10`
+- responsive properties-panel label/value layout
+- rotation, mirroring, compatible viewport synchronization, and multi-frame DICOM navigation
 
 ### Mid-Term
 
-- richer ROI editing and measurement manipulation
-- synchronized comparative viewing and richer multi-series layouts
-- reporting and findings contracts using the centralized save/discard lifecycle
+- findings and reporting contracts using the centralized save/discard lifecycle
+- richer synchronized comparative viewing and multi-series layouts
 - performance profiling for large series and cache policies
 
 ### Long-Term
