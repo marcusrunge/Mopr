@@ -16,7 +16,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
 
         public void SetActiveMeasurementType(MeasurementType measurementType)
         {
-            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Ellipse or MeasurementType.Rectangle or MeasurementType.Polygon)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not available in the imaging tool.");
+            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Ellipse or MeasurementType.Rectangle or MeasurementType.Polygon or MeasurementType.Freehand)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not available in the imaging tool.");
             if (_activeMeasurementType == measurementType) return;
 
             _activeMeasurementType = measurementType;

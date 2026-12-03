@@ -1,4 +1,4 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports;
@@ -12,13 +12,13 @@ using System.Windows.Input;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
 {
-    public sealed class ViewportInteractionBehavior : Behavior<ViewportTile>
+    public sealed partial class ViewportInteractionBehavior : Behavior<ViewportTile>
     {
         private const double EllipseSelectionTolerance = 7.0;
         private const double RectangleSelectionTolerance = 7.0;
         private Cursor? _ellipseDragCursor, _rectangleDragCursor, _polygonDragCursor;
         private FrameworkElement? _interactionHost;
-        private bool _isEllipseDragging, _isRectangleDragging, _isPolygonDragging, _isPanDragging, _suppressNextContextMenuOpening;
+        private bool _isEllipseDragging, _isRectangleDragging, _isPolygonDragging, _isFreehandDrawing, _isPanDragging, _suppressNextContextMenuOpening;
         private bool _isWindowLevelDragging;
         private Point _panDragLastPosition;
         private Point _windowLevelDragStartPosition;
@@ -278,6 +278,18 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
                 return;
             }
 
+            if (viewportTile.IsMeasureActive && viewportTile.Tile?.ActiveMeasurementType == MeasurementType.Freehand && viewportTile.Tile.CurrentDicomFrame is { } freehandFrame && GetInteractionHost() is { } freehandHost && ViewportImageGeometryCalculator.TryCreate(freehandFrame, freehandHost, viewportTile.Tile.ZoomFactor, viewportTile.Tile.PanOffsetX, viewportTile.Tile.PanOffsetY, viewportTile.Tile.Rotation, viewportTile.Tile.IsFlippedHorizontally, viewportTile.Tile.IsFlippedVertically, out var freehandGeometry))
+            {
+                Point imagePoint = freehandGeometry.HostPointToImagePoint(e.GetPosition(freehandHost));
+                if (viewportTile.Tile.BeginFreehandMeasurement(imagePoint.X, imagePoint.Y))
+                {
+                    _isFreehandDrawing = true;
+                    freehandHost.CaptureMouse();
+                }
+                e.Handled = true;
+                return;
+            }
+
             if (viewportTile.IsMeasureActive)
             {
                 var pointInfo = TryCreateMeasurementPointInfo(e);
@@ -326,6 +338,42 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
 
         private void OnPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
+            if (_isFreehandDrawing)
+            {
+                FrameworkElement? host = GetInteractionHost();
+                ViewportTileViewModel? tile = AssociatedObject.Tile;
+                if (host is not null && tile?.CurrentDicomFrame is not null && ViewportImageGeometryCalculator.TryCreate(tile.CurrentDicomFrame, host, tile.ZoomFactor, tile.PanOffsetX, tile.PanOffsetY, tile.Rotation, tile.IsFlippedHorizontally, tile.IsFlippedVertically, out var geometry))
+                {
+                    Point imagePoint = geometry.HostPointToImagePoint(e.GetPosition(host));
+                    tile.AppendFreehandMeasurementPoint(imagePoint.X, imagePoint.Y);
+                }
+                tile?.CompleteFreehandMeasurement();
+                _isFreehandDrawing = false;
+                host?.ReleaseMouseCapture();
+                e.Handled = true;
+                return;
+            }
+            if (_isFreehandDrawing)
+            {
+                FrameworkElement? freehandHost = GetInteractionHost();
+                ViewportTileViewModel? freehandTile = AssociatedObject.Tile;
+                if (freehandHost is null || freehandTile?.CurrentDicomFrame is null || e.LeftButton != MouseButtonState.Pressed)
+                {
+                    freehandTile?.CancelMeasurementDraft();
+                    _isFreehandDrawing = false;
+                    freehandHost?.ReleaseMouseCapture();
+                    e.Handled = true;
+                    return;
+                }
+                if (ViewportImageGeometryCalculator.TryCreate(freehandTile.CurrentDicomFrame, freehandHost, freehandTile.ZoomFactor, freehandTile.PanOffsetX, freehandTile.PanOffsetY, freehandTile.Rotation, freehandTile.IsFlippedHorizontally, freehandTile.IsFlippedVertically, out var freehandGeometry))
+                {
+                    Point imagePoint = freehandGeometry.HostPointToImagePoint(e.GetPosition(freehandHost));
+                    freehandTile.AppendFreehandMeasurementPoint(imagePoint.X, imagePoint.Y);
+                }
+                e.Handled = true;
+                return;
+            }
+
             if (_isPolygonDragging)
             {
                 AssociatedObject.Tile?.CompletePolygonEdit(cancel: false); _isPolygonDragging = false; GetInteractionHost()?.ReleaseMouseCapture(); e.Handled = true; return;
@@ -359,6 +407,27 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors
         {
             ReportPixelHover(e);
             if (!_isEllipseDragging && !_isRectangleDragging && !_isPanDragging && !_isWindowLevelDragging) UpdateInteractionCursor(e.GetPosition(GetInteractionHost() ?? AssociatedObject));
+
+            if (_isFreehandDrawing)
+            {
+                FrameworkElement? freehandHost = GetInteractionHost();
+                ViewportTileViewModel? freehandTile = AssociatedObject.Tile;
+                if (freehandHost is null || freehandTile?.CurrentDicomFrame is null || e.LeftButton != MouseButtonState.Pressed)
+                {
+                    freehandTile?.CancelMeasurementDraft();
+                    _isFreehandDrawing = false;
+                    freehandHost?.ReleaseMouseCapture();
+                    e.Handled = true;
+                    return;
+                }
+                if (ViewportImageGeometryCalculator.TryCreate(freehandTile.CurrentDicomFrame, freehandHost, freehandTile.ZoomFactor, freehandTile.PanOffsetX, freehandTile.PanOffsetY, freehandTile.Rotation, freehandTile.IsFlippedHorizontally, freehandTile.IsFlippedVertically, out var freehandGeometry))
+                {
+                    Point imagePoint = freehandGeometry.HostPointToImagePoint(e.GetPosition(freehandHost));
+                    freehandTile.AppendFreehandMeasurementPoint(imagePoint.X, imagePoint.Y);
+                }
+                e.Handled = true;
+                return;
+            }
 
             if (_isPolygonDragging)
             {

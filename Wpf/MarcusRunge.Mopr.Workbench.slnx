@@ -12,6 +12,7 @@
     <File Path="../LICENSE" />
     <File Path="../README.md" />
     <File Path="Clean-BuildArtifacts.ps1" />
+    <File Path="Export-MoprSourceArchive.ps1" />
     <File Path="Export-MoprSourceCode.ps1" />
     <File Path="global.json" />
   </Folder>

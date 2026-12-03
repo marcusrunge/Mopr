@@ -1,4 +1,4 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
@@ -381,6 +381,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
                 or nameof(ViewportMeasurementViewModel.RectangleOverlayLabelText)
                 or nameof(ViewportMeasurementViewModel.PolygonData)
                 or nameof(ViewportMeasurementViewModel.PolygonSummaryText)
+                or nameof(ViewportMeasurementViewModel.FreehandData)
+                or nameof(ViewportMeasurementViewModel.FreehandDraftPoints)
+                or nameof(ViewportMeasurementViewModel.FreehandSummaryText)
                 or nameof(ViewportMeasurementViewModel.LabelText))
             {
                 UpdateOverlay();
@@ -474,6 +477,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
         {
             if (!measurement.IsComplete) return false;
 
+            if (measurement.MeasurementType == MeasurementType.Freehand)
+            {
+                if (measurement.FreehandData is not { } freehandData) return false;
+                DrawPolygon([.. freehandData.Points], isClosed: true, isDraft: false, isSelected: measurement.IsSelected, labelText: measurement.FreehandSummaryText);
+                return true;
+            }
+
             if (measurement.MeasurementType == MeasurementType.Polygon)
             {
                 if (measurement.PolygonData is not { } polygonData) return false;
@@ -528,6 +538,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports
 
         private bool TryDrawDraftMeasurement(ViewportMeasurementViewModel measurement)
         {
+            if (measurement.MeasurementType == MeasurementType.Freehand)
+            {
+                List<Point2D> points = [.. measurement.FreehandDraftPoints.Select(point => new Point2D { X = point.X, Y = point.Y })];
+                if (points.Count > 0) DrawPolygon(points, isClosed: false, isDraft: true, isSelected: false);
+                return points.Count > 0;
+            }
+
             if (measurement.MeasurementType == MeasurementType.Polygon)
             {
                 List<Point2D> points = [.. measurement.PolygonDraftPoints.Select(point => new Point2D { X = point.X, Y = point.Y })];

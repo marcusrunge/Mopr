@@ -1,4 +1,5 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Events;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using MarcusRunge.Mopr.Workbench.Services.Application.Models.Studies;
@@ -143,14 +144,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
         {
             var context = new ImagingCommandBarViewModelTestContext();
 
-            context.ViewModel.ActiveMeasurementType = Contracts.Enums.MeasurementType.Ellipse;
+            context.ViewModel.ActiveMeasurementType = MeasurementType.Ellipse;
 
-            Assert.Equal(Contracts.Enums.MeasurementType.Ellipse, context.MeasurementTypeSelectionService.ActiveMeasurementType);
-            Assert.Equal([Contracts.Enums.MeasurementType.Length, Contracts.Enums.MeasurementType.Angle, Contracts.Enums.MeasurementType.Ellipse, Contracts.Enums.MeasurementType.Rectangle, Contracts.Enums.MeasurementType.Polygon], context.ViewModel.MeasurementTypes);
+            Assert.Equal(MeasurementType.Ellipse, context.MeasurementTypeSelectionService.ActiveMeasurementType);
+            Assert.Equal([MeasurementType.Length, MeasurementType.Angle, MeasurementType.Ellipse, MeasurementType.Rectangle, MeasurementType.Polygon, MeasurementType.Freehand], context.ViewModel.MeasurementTypes);
 
-            context.MeasurementTypeSelectionService.SetActiveMeasurementType(Contracts.Enums.MeasurementType.Rectangle);
+            context.MeasurementTypeSelectionService.SetActiveMeasurementType(MeasurementType.Rectangle);
 
-            Assert.Equal(Contracts.Enums.MeasurementType.Rectangle, context.ViewModel.ActiveMeasurementType);
+            Assert.Equal(MeasurementType.Rectangle, context.ViewModel.ActiveMeasurementType);
         }
 
         [Fact]

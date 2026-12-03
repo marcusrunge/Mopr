@@ -7,24 +7,26 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 {
     public sealed class ViewportMeasurementState
     {
-        private readonly List<Point2D> _polygonPoints = [];
+        private readonly List<Point2D> _freehandPoints = [], _polygonPoints = [];
 
         public ViewportMeasurementState(MeasurementType measurementType = MeasurementType.Length) => SetMeasurementType(measurementType);
 
         public MeasurementType MeasurementType { get; private set; }
+        public IReadOnlyList<Point2D> FreehandPoints => _freehandPoints;
         public IReadOnlyList<Point2D> PolygonPoints => _polygonPoints;
+        public bool CanCompleteFreehand => MeasurementType == MeasurementType.Freehand && _freehandPoints.Count >= 3;
         public bool CanCompletePolygon => MeasurementType == MeasurementType.Polygon && _polygonPoints.Count >= 3;
         public int RequiredPointCount => MeasurementType switch
         {
             MeasurementType.Length or MeasurementType.Ellipse or MeasurementType.Rectangle => 2,
-            MeasurementType.Angle or MeasurementType.Polygon => 3,
+            MeasurementType.Angle or MeasurementType.Polygon or MeasurementType.Freehand => 3,
             _ => throw new InvalidOperationException($"Measurement type '{MeasurementType}' is not supported.")
         };
-        public int PointCount => MeasurementType == MeasurementType.Polygon ? _polygonPoints.Count : HasPoint1 ? HasVertex && MeasurementType == MeasurementType.Angle ? HasPoint2 ? 3 : 2 : HasPoint2 ? 2 : 1 : 0;
+        public int PointCount => MeasurementType == MeasurementType.Freehand ? _freehandPoints.Count : MeasurementType == MeasurementType.Polygon ? _polygonPoints.Count : HasPoint1 ? HasVertex && MeasurementType == MeasurementType.Angle ? HasPoint2 ? 3 : 2 : HasPoint2 ? 2 : 1 : 0;
         public bool HasPoint1 => Point1X.HasValue && Point1Y.HasValue;
         public bool HasVertex => VertexX.HasValue && VertexY.HasValue;
         public bool HasPoint2 => Point2X.HasValue && Point2Y.HasValue;
-        public bool IsComplete => MeasurementType != MeasurementType.Polygon && PointCount == RequiredPointCount;
+        public bool IsComplete => MeasurementType is not (MeasurementType.Polygon or MeasurementType.Freehand) && PointCount == RequiredPointCount;
         public double? Point1X { get; private set; }
         public double? Point1Y { get; private set; }
         public double? VertexX { get; private set; }
@@ -38,12 +40,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public void Clear()
         {
             Point1X = Point1Y = VertexX = VertexY = Point2X = Point2Y = PreviewPointX = PreviewPointY = null;
+            _freehandPoints.Clear();
             _polygonPoints.Clear();
         }
 
         public void SetMeasurementType(MeasurementType measurementType)
         {
-            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Ellipse or MeasurementType.Rectangle or MeasurementType.Polygon)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not supported.");
+            if (measurementType is not (MeasurementType.Length or MeasurementType.Angle or MeasurementType.Ellipse or MeasurementType.Rectangle or MeasurementType.Polygon or MeasurementType.Freehand)) throw new ArgumentOutOfRangeException(nameof(measurementType), measurementType, "The measurement type is not supported.");
             if (MeasurementType == measurementType) return;
             Clear();
             MeasurementType = measurementType;
@@ -52,11 +55,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public bool TrySetNextPoint(double imageX, double imageY)
         {
             if (!double.IsFinite(imageX) || !double.IsFinite(imageY)) return false;
-            if (MeasurementType == MeasurementType.Polygon)
+            if (MeasurementType is MeasurementType.Polygon or MeasurementType.Freehand)
             {
-                if (_polygonPoints.Count > 0 && _polygonPoints[^1].X == imageX && _polygonPoints[^1].Y == imageY) return false;
-                _polygonPoints.Add(new Point2D { X = imageX, Y = imageY });
-                if (_polygonPoints.Count == 1) { Point1X = imageX; Point1Y = imageY; }
+                List<Point2D> points = MeasurementType == MeasurementType.Freehand ? _freehandPoints : _polygonPoints;
+                if (points.Count > 0 && points[^1].X == imageX && points[^1].Y == imageY) return false;
+                points.Add(new Point2D { X = imageX, Y = imageY });
+                if (points.Count == 1) { Point1X = imageX; Point1Y = imageY; }
                 return true;
             }
             if (!HasPoint1) { Point1X = imageX; Point1Y = imageY; return true; }
