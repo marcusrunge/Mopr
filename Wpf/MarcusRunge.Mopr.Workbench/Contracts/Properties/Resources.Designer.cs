@@ -761,5 +761,29 @@ namespace MarcusRunge.Mopr.Workbench.Contracts.Properties {
                 return ResourceManager.GetString("ViewportOrientation_VolumePreview", resourceCulture);
             }
         }
+        public static string ReviewState_Open {
+            get { return ResourceManager.GetString("ReviewState_Open", resourceCulture); }
+        }
+        public static string ReviewState_InProgress {
+            get { return ResourceManager.GetString("ReviewState_InProgress", resourceCulture); }
+        }
+        public static string ReviewState_Resolved {
+            get { return ResourceManager.GetString("ReviewState_Resolved", resourceCulture); }
+        }
+        public static string ReviewState_Closed {
+            get { return ResourceManager.GetString("ReviewState_Closed", resourceCulture); }
+        }
+        public static string ReviewPriority_Normal {
+            get { return ResourceManager.GetString("ReviewPriority_Normal", resourceCulture); }
+        }
+        public static string ReviewPriority_High {
+            get { return ResourceManager.GetString("ReviewPriority_High", resourceCulture); }
+        }
+        public static string ReviewPriority_Urgent {
+            get { return ResourceManager.GetString("ReviewPriority_Urgent", resourceCulture); }
+        }
+        public static string ReviewSubjectType_Measurement {
+            get { return ResourceManager.GetString("ReviewSubjectType_Measurement", resourceCulture); }
+        }
     }
 }

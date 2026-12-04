@@ -1,6 +1,7 @@
-using MarcusRunge.Mopr.Workbench.Services.Review.Enums;
+﻿using System;
+using MarcusRunge.Mopr.Workbench.Contracts.Review.Enums;
 
-namespace MarcusRunge.Mopr.Workbench.Services.Review.Models
+namespace MarcusRunge.Mopr.Workbench.Contracts.Review.Models
 {
     public sealed record CreateReviewThreadRequest(ReviewSubjectReference Subject, string SubjectDisplayTextSnapshot, string InitialComment, ReviewPriority Priority = ReviewPriority.Normal, int? AssignedToUserId = null, int? ResponseRequiredFromUserId = null, DateTime? ResponseDueAtUtc = null);
     public sealed record AddReviewCommentRequest(Guid ThreadId, string Text, int ExpectedVersion);

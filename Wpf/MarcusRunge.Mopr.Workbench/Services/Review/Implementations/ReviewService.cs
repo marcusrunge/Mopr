@@ -1,7 +1,7 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity.Services;
-using MarcusRunge.Mopr.Workbench.Services.Review.Contracts;
-using MarcusRunge.Mopr.Workbench.Services.Review.Enums;
-using MarcusRunge.Mopr.Workbench.Services.Review.Models;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity.Services;
+using MarcusRunge.Mopr.Workbench.Contracts.Review.Services;
+using MarcusRunge.Mopr.Workbench.Contracts.Review.Enums;
+using MarcusRunge.Mopr.Workbench.Contracts.Review.Models;
 
 namespace MarcusRunge.Mopr.Workbench.Services.Review.Implementations
 {

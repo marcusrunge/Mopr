@@ -1,6 +1,10 @@
-using MarcusRunge.Mopr.Workbench.Services.Review.Models;
+﻿using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using MarcusRunge.Mopr.Workbench.Contracts.Review.Models;
 
-namespace MarcusRunge.Mopr.Workbench.Services.Review.Contracts
+namespace MarcusRunge.Mopr.Workbench.Contracts.Review.Services
 {
     public interface IReviewService
     {
