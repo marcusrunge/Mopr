@@ -793,4 +793,7 @@
   <data name="Measurement_AnnotationPositionY" xml:space="preserve">
     <value>Bildposition Y</value>
   </data>
+  <data name="AnnotationEditor_EditText" xml:space="preserve">
+    <value>Text bearbeiten</value>
+  </data>
 </root>

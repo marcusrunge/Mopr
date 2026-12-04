@@ -2194,5 +2194,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         public static string Measurement_AnnotationPositionY {
             get { return ResourceManager.GetString("Measurement_AnnotationPositionY", resourceCulture); }
         }
+        public static string AnnotationEditor_EditText {
+            get { return ResourceManager.GetString("AnnotationEditor_EditText", resourceCulture); }
+        }
     }
 }

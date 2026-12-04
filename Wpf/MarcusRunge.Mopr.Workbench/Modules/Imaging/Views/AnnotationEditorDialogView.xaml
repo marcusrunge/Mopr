@@ -8,8 +8,7 @@
              xmlns:viewmodels="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels"
              d:DataContext="{d:DesignInstance Type=viewmodels:AnnotationEditorDialogViewModel}"
              mc:Ignorable="d"
-             Width="620" Background="#10161C" Foreground="#F3F7FA"
-             prism:ViewModelLocator.AutoWireViewModel="True">
+             Width="620" Background="#10161C" Foreground="#F3F7FA">
     <prism:Dialog.WindowStyle>
         <Style TargetType="Window">
             <Setter Property="Width" Value="620" />

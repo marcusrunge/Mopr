@@ -1,0 +1,24 @@
+{
+  "inputs": [],
+  "servers": {
+    "mopr-filesystem": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "C:\\Users\\mru\\source\\repos\\Mopr"
+      ],
+      "env": {}
+    },
+    "filesystem": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "C:\\Users\\mru\\source\\repos\\Mopr"
+      ]
+    }
+  }
+}

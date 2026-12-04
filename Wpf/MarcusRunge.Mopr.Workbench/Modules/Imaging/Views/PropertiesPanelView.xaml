@@ -398,7 +398,11 @@
                                            Margin="0,12,0,8" />
 
                                 <StackPanel IsEnabled="{Binding HasSelectedMeasurement}">
-                                    <Button Margin="0,0,0,10" Padding="10,6" HorizontalAlignment="Stretch" Command="{Binding EditAnnotationCommand}" Content="{x:Static properties:Resources.AnnotationEditor_Edit}" Visibility="{Binding HasSelectedAnnotationMeasurement, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <Border Margin="0,0,0,10" Padding="10" Background="#111A20" BorderBrush="#26333D" BorderThickness="1" CornerRadius="4" Visibility="{Binding HasSelectedAnnotationMeasurement, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <TextBlock Text="{Binding SelectedMeasurement.AnnotationText}" Foreground="#DDE5EC" FontSize="12" TextWrapping="Wrap" />
+                                    </Border>
+
+                                    <Button Margin="0,0,0,10" Padding="10,6" HorizontalAlignment="Stretch" Command="{Binding EditAnnotationCommand}" Content="{x:Static properties:Resources.AnnotationEditor_EditText}" Visibility="{Binding HasSelectedAnnotationMeasurement, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
                                     <ItemsControl ItemsSource="{Binding SelectedMeasurementProperties}" Margin="0,0,0,8">
                                         <ItemsControl.ItemTemplate>
@@ -431,10 +435,12 @@
                                     </ItemsControl>
 
                                     <TextBlock Text="{x:Static properties:Resources.Measurement_Title}"
+                                               Visibility="{Binding HasSelectedNonAnnotationMeasurement, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                Foreground="#8FA0AD"
                                                FontSize="11" />
 
                                     <TextBox Text="{Binding SelectedMeasurement.Title, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             Visibility="{Binding HasSelectedNonAnnotationMeasurement, Converter={StaticResource BooleanToVisibilityConverter}}"
                                              Background="#111A20"
                                              Foreground="#DDE5EC"
                                              BorderBrush="#26333D"
@@ -480,10 +486,12 @@
                                     </ComboBox>
 
                                     <TextBlock Text="{x:Static properties:Resources.Measurement_Description}"
+                                               Visibility="{Binding HasSelectedNonAnnotationMeasurement, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                Foreground="#8FA0AD"
                                                FontSize="11" />
 
                                     <TextBox Text="{Binding SelectedMeasurement.Description, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             Visibility="{Binding HasSelectedNonAnnotationMeasurement, Converter={StaticResource BooleanToVisibilityConverter}}"
                                              Background="#111A20"
                                              Foreground="#DDE5EC"
                                              BorderBrush="#26333D"

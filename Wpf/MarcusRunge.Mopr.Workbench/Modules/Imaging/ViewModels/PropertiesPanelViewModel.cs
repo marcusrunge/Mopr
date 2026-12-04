@@ -73,6 +73,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public DelegateCommand<IList?> DeleteSelectedMeasurementsCommand => _deleteSelectedMeasurementsCommand ??= new DelegateCommand<IList?>(DeleteSelectedMeasurements);
 
         public bool HasSelectedAnnotationMeasurement => SelectedMeasurement?.MeasurementType == MeasurementType.Annotation;
+        public bool HasSelectedNonAnnotationMeasurement => SelectedMeasurement is not null && SelectedMeasurement.MeasurementType != MeasurementType.Annotation;
         public bool HasSelectedAngleMeasurement => SelectedMeasurement?.MeasurementType == MeasurementType.Angle;
         public bool HasSelectedMeasurement => _measurementContext.HasSelectedMeasurement;
         public ObservableCollection<PropertyItemViewModel> Properties { get; }
@@ -89,6 +90,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 RaisePropertyChanged(nameof(HasSelectedMeasurement));
                 RaisePropertyChanged(nameof(HasSelectedAngleMeasurement));
                 RaisePropertyChanged(nameof(HasSelectedAnnotationMeasurement));
+                RaisePropertyChanged(nameof(HasSelectedNonAnnotationMeasurement));
                 EditAnnotationCommand.RaiseCanExecuteChanged();
             }
         }
@@ -416,6 +418,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RaisePropertyChanged(nameof(HasSelectedMeasurement));
             RaisePropertyChanged(nameof(HasSelectedAngleMeasurement));
                 RaisePropertyChanged(nameof(HasSelectedAnnotationMeasurement));
+                RaisePropertyChanged(nameof(HasSelectedNonAnnotationMeasurement));
                 EditAnnotationCommand.RaiseCanExecuteChanged();
         }
 
@@ -494,7 +497,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
             if (SelectedMeasurement is { MeasurementType: MeasurementType.Annotation } annotation)
             {
-                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_AnnotationText"), annotation.AnnotationText);
                 AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_AnnotationPositionX"), annotation.AnnotationImageX.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture));
                 AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_AnnotationPositionY"), annotation.AnnotationImageY.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture));
                 AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_FrameIndex"), annotation.FrameIndex?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "-");

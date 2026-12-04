@@ -2,6 +2,7 @@
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using System;
+using System.Linq;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 {
@@ -51,6 +52,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _annotationData = new AnnotationMeasurementData { Version = _annotationData.Version, Location = _annotationData.Location, Text = text }.CreateValidatedCopy();
             Touch();
             RaisePropertyChanged(nameof(AnnotationText));
+            RaisePropertyChanged(nameof(DisplayTitle));
             if (!IsAnnotationEditing) RaisePropertyChanged(nameof(AnnotationData));
         }
 
@@ -81,6 +83,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RaisePropertyChanged(nameof(AnnotationImageX));
             RaisePropertyChanged(nameof(AnnotationImageY));
             RaisePropertyChanged(nameof(AnnotationText));
+        }
+
+        private string GetAnnotationDisplayTitle()
+        {
+            string firstLine = AnnotationText.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? string.Empty;
+            if (firstLine.Length <= 80) return firstLine;
+            return $"{firstLine[..77]}...";
         }
 
         private static ViewportMeasurementViewModel CreateAnnotation(Guid entityId, AnnotationMeasurementData data, string? title, string? description, DateTime createdAtUtc, DateTime? modifiedAtUtc)
