@@ -14,22 +14,22 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Test
         public async Task CreateThreadAsync_Should_Create_Initial_Comment_And_Response_Assignment()
         {
             var context = new TestContext();
-            ReviewThread thread = await context.Service.CreateThreadAsync(new CreateReviewThreadRequest(TestContext.Subject, "Length 12.4 mm", " Please verify. ", ReviewPriority.High, ResponseRequiredFromUserId: 2), TestContext.Current.CancellationToken);
+            ReviewThread thread = await context.Service.CreateThreadAsync(new CreateReviewThreadRequest(TestContext.Subject, "Length 12.4 mm", " Please verify. ", ReviewPriority.High, ResponseRequiredFromUserId: 2), Xunit.TestContext.Current.CancellationToken);
             Assert.Equal(ReviewState.Open, thread.State);
             Assert.Equal(1, thread.CreatedByUserId);
             Assert.Equal(2, thread.ResponseRequiredFromUserId);
             Assert.Equal("Please verify.", Assert.Single(thread.Comments).Text);
-            context.Store.Verify(store => store.AddAsync(thread, TestContext.Current.CancellationToken), Times.Once);
+            context.Store.Verify(store => store.AddAsync(thread, Xunit.TestContext.Current.CancellationToken), Times.Once);
         }
 
         [Fact]
         public async Task AddCommentAsync_Should_Return_Response_Responsibility_To_Creator()
         {
             var context = new TestContext(userId: 2);
-            ReviewThread existing = context.CreateThread(responseRequiredFromUserId: 2);
+            ReviewThread existing = TestContext.CreateThread(responseRequiredFromUserId: 2);
             context.Store.Setup(store => store.GetAsync(existing.Id, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
             context.Store.Setup(store => store.UpdateAsync(It.IsAny<ReviewThread>(), existing.Version, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-            ReviewThread updated = await context.Service.AddCommentAsync(new AddReviewCommentRequest(existing.Id, "Checked.", existing.Version), TestContext.Current.CancellationToken);
+            ReviewThread updated = await context.Service.AddCommentAsync(new AddReviewCommentRequest(existing.Id, "Checked.", existing.Version), Xunit.TestContext.Current.CancellationToken);
             Assert.Equal(existing.CreatedByUserId, updated.ResponseRequiredFromUserId);
             Assert.Equal(2, updated.Version);
             Assert.Equal(2, updated.Comments.Count);
@@ -39,9 +39,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Test
         public async Task ChangeStateAsync_Should_Reject_Stale_Version()
         {
             var context = new TestContext();
-            ReviewThread existing = context.CreateThread() with { Version = 3 };
+            ReviewThread existing = TestContext.CreateThread() with { Version = 3 };
             context.Store.Setup(store => store.GetAsync(existing.Id, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
-            await Assert.ThrowsAsync<InvalidOperationException>(() => context.Service.ChangeStateAsync(new ChangeReviewStateRequest(existing.Id, ReviewState.Resolved, 2), TestContext.Current.CancellationToken));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => context.Service.ChangeStateAsync(new ChangeReviewStateRequest(existing.Id, ReviewState.Resolved, 2), Xunit.TestContext.Current.CancellationToken));
         }
 
         [Fact]
@@ -49,8 +49,8 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Test
         {
             var context = new TestContext(userId: 42);
             context.Store.Setup(store => store.GetResponseRequiredForUserAsync(42, It.IsAny<CancellationToken>())).ReturnsAsync([]);
-            Assert.Empty(await context.Service.GetResponseRequiredForCurrentUserAsync(TestContext.Current.CancellationToken));
-            context.Store.Verify(store => store.GetResponseRequiredForUserAsync(42, TestContext.Current.CancellationToken), Times.Once);
+            Assert.Empty(await context.Service.GetResponseRequiredForCurrentUserAsync(Xunit.TestContext.Current.CancellationToken));
+            context.Store.Verify(store => store.GetResponseRequiredForUserAsync(42, Xunit.TestContext.Current.CancellationToken), Times.Once);
         }
 
         private sealed class TestContext
@@ -66,7 +66,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Test
             }
             internal ReviewService Service { get; }
             internal Mock<IReviewStore> Store { get; }
-            internal ReviewThread CreateThread(int? responseRequiredFromUserId = null)
+            internal static ReviewThread CreateThread(int? responseRequiredFromUserId = null)
             {
                 Guid id = Guid.NewGuid();
                 return new ReviewThread(id, Subject, "Measurement", ReviewState.Open, ReviewPriority.Normal, 1, DateTime.UtcNow, null, responseRequiredFromUserId, null, null, null, null, null, 1, [new ReviewComment(Guid.NewGuid(), id, 1, DateTime.UtcNow, "Question")]);
