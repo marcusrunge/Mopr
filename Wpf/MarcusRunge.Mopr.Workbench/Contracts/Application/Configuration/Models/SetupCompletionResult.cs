@@ -1,4 +1,5 @@
-﻿using System;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+using System;
 
 namespace MarcusRunge.Mopr.Workbench.Contracts.Application.Configuration.Models
 {

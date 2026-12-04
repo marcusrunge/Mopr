@@ -20,7 +20,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Infrastructure.Viewpor
         [Fact]
         public void Thousand_Point_Curve_Should_Be_Reduced_And_Remain_Finite()
         {
-            List<Point2D> points = [.. Enumerable.Range(0, 1200).Select(index => new Point2D { X = index / 20.0, Y = 20 + 10 * System.Math.Sin(index / 80.0) }), new() { X = 59.95, Y = 50 }, new() { X = 0, Y = 50 }];
+            List<Point2D> points = [.. Enumerable.Range(0, 1200).Select(index => new Point2D { X = index / 20.0, Y = 20 + 10 * Math.Sin(index / 80.0) }), new() { X = 59.95, Y = 50 }, new() { X = 0, Y = 50 }];
             IReadOnlyList<Point2D> result = FreehandPointReducer.Reduce(points);
             Assert.InRange(result.Count, 3, 250);
             Assert.All(result, point => Assert.True(double.IsFinite(point.X) && double.IsFinite(point.Y)));

@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Services.Persistence.Bases;
 using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
 using Microsoft.Extensions.Logging;
@@ -23,6 +23,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
             _importedSeries = ImportedSeriesRepository.Create(this);
             _imagingSession = ImagingSessionPersistenceService.Create(this);
             _measurement = MeasurementRepository.Create(this);
+            _review = ReviewRepository.Create(this);
             _repositoryLocation = RepositoryLocationRepository.Create(this);
             _series = SeriesRepository.Create(this);
             _study = StudyRepository.Create(this);

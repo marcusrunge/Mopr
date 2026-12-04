@@ -2,7 +2,7 @@
 using MarcusRunge.Toolbox.Localization.Core;
 using System.ComponentModel;
 
-namespace MarcusRunge.Mopr.Workbench.Contracts.Application.Configuration
+namespace MarcusRunge.Mopr.Workbench.Contracts.Enums
 {
     /// <summary>
     /// Defines the result status of a machine-wide setup-completion operation.

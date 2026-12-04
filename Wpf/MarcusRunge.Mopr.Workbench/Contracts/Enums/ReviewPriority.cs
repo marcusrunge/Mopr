@@ -2,7 +2,7 @@
 using MarcusRunge.Toolbox.Localization.Core;
 using System.ComponentModel;
 
-namespace MarcusRunge.Mopr.Workbench.Contracts.Review.Enums
+namespace MarcusRunge.Mopr.Workbench.Contracts.Enums
 {
     [TypeConverter(typeof(EnumDescriptionTypeConverter))]
     public enum ReviewPriority

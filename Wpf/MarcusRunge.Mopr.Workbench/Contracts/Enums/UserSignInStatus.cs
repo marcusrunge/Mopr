@@ -2,7 +2,7 @@
 using MarcusRunge.Toolbox.Localization.Core;
 using System.ComponentModel;
 
-namespace MarcusRunge.Mopr.Workbench.Contracts.Application.Identity
+namespace MarcusRunge.Mopr.Workbench.Contracts.Enums
 {
     /// <summary>
     /// Describes the result of resolving the current operating-system identity to a persistent MOPR user.

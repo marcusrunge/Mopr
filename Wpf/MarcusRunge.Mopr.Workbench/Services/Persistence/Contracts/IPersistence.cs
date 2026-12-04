@@ -1,4 +1,4 @@
-namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts
+﻿namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts
 {
     /// <summary>
     /// Defines the public contract of the Persistence module.
@@ -44,6 +44,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts
         /// Gets the measurement repository.
         /// </summary>
         IMeasurementRepository? Measurement { get; }
+
+        /// <summary>Gets the review persistence store.</summary>
+        IReviewRepository? Review { get; }
 
         /// <summary>
         /// Gets the transactional imaging-session persistence service.

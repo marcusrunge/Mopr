@@ -1,8 +1,5 @@
-﻿namespace MarcusRunge.Mopr.Workbench.Services.Review.Contracts
+namespace MarcusRunge.Mopr.Workbench.Services.Review.Contracts
 {
-    /// <summary>
-    /// Defines the public contract of the assembly.
-    /// </summary>
     public interface IReview
     {
         /// <summary>
@@ -11,13 +8,8 @@
         event Action<Exception> ExceptionThrown;
 
         /// <summary>
-        /// Gets the IServiceA instance exposed by the assembly, if available.
-        /// </summary>
-        IServiceA? ServiceA { get; }
-
-        /// <summary>
-        /// Gets the IServiceB instance exposed by the assembly, if available.
-        /// </summary>
-        IServiceB? ServiceB { get; }
+        /// Gets the review service.
+        /// </summary> 
+        IReviewService? ReviewService { get; }
     }
 }

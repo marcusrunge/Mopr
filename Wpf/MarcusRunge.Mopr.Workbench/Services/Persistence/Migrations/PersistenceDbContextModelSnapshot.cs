@@ -16,7 +16,7 @@ partial class PersistenceDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261128162712_AddMeasurementFrameIndex";
+    public override string LastMigrationId => "20261204222942_AddReviewPersistence";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -201,6 +201,181 @@ partial class PersistenceDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("RepositoryLocations");
+            });
+
+        modelBuilder.Entity("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.ReviewCommentEntity", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("AuthorUserId")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<Guid>("EntityId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int>("ReviewThreadId")
+                    .HasColumnType("int");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(4000)
+                    .HasColumnType("nvarchar(4000)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AuthorUserId");
+
+                b.HasIndex("EntityId")
+                    .IsUnique();
+
+                b.HasIndex("ReviewThreadId");
+
+                b.ToTable("ReviewComments");
+            });
+
+        modelBuilder.Entity("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.ReviewEventEntity", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("ActorUserId")
+                    .HasColumnType("int");
+
+                b.Property<string>("DataJson")
+                    .HasMaxLength(4000)
+                    .HasColumnType("nvarchar(4000)");
+
+                b.Property<Guid>("EntityId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("EventType")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.Property<DateTime>("OccurredAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("ReviewThreadId")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ActorUserId");
+
+                b.HasIndex("EntityId")
+                    .IsUnique();
+
+                b.HasIndex("ReviewThreadId");
+
+                b.ToTable("ReviewEvents");
+            });
+
+        modelBuilder.Entity("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.ReviewThreadEntity", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int?>("AssignedToUserId")
+                    .HasColumnType("int");
+
+                b.Property<DateTime?>("ClosedAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("ClosedByUserId")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("CreatedByUserId")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("EntityId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int>("FrameIndex")
+                    .HasColumnType("int");
+
+                b.Property<int>("Priority")
+                    .HasColumnType("int");
+
+                b.Property<DateTime?>("ResolvedAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("ResolvedByUserId")
+                    .HasColumnType("int");
+
+                b.Property<DateTime?>("ResponseDueAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("ResponseRequiredFromUserId")
+                    .HasColumnType("int");
+
+                b.Property<string>("SeriesInstanceUid")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<string>("SopInstanceUid")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<int>("State")
+                    .HasColumnType("int");
+
+                b.Property<string>("StudyInstanceUid")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<string>("SubjectDisplayTextSnapshot")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<Guid>("SubjectEntityId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int>("SubjectType")
+                    .HasColumnType("int");
+
+                b.Property<int>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AssignedToUserId");
+
+                b.HasIndex("ClosedByUserId");
+
+                b.HasIndex("CreatedByUserId");
+
+                b.HasIndex("EntityId")
+                    .IsUnique();
+
+                b.HasIndex("ResolvedByUserId");
+
+                b.HasIndex("ResponseRequiredFromUserId", "State");
+
+                b.HasIndex("SubjectType", "SubjectEntityId", "StudyInstanceUid", "SeriesInstanceUid", "SopInstanceUid", "FrameIndex");
+
+                b.ToTable("ReviewThreads");
             });
 
         modelBuilder.Entity("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.Series", b =>
@@ -528,6 +703,69 @@ partial class PersistenceDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("ModifiedByUser");
             });
 
+        modelBuilder.Entity("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.ReviewCommentEntity", b =>
+            {
+                b.HasOne("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.User", null)
+                    .WithMany()
+                    .HasForeignKey("AuthorUserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.ReviewThreadEntity", "ReviewThread")
+                    .WithMany("Comments")
+                    .HasForeignKey("ReviewThreadId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("ReviewThread");
+            });
+
+        modelBuilder.Entity("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.ReviewEventEntity", b =>
+            {
+                b.HasOne("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.User", null)
+                    .WithMany()
+                    .HasForeignKey("ActorUserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.ReviewThreadEntity", "ReviewThread")
+                    .WithMany("Events")
+                    .HasForeignKey("ReviewThreadId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("ReviewThread");
+            });
+
+        modelBuilder.Entity("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.ReviewThreadEntity", b =>
+            {
+                b.HasOne("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.User", null)
+                    .WithMany()
+                    .HasForeignKey("AssignedToUserId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.User", null)
+                    .WithMany()
+                    .HasForeignKey("ClosedByUserId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.User", null)
+                    .WithMany()
+                    .HasForeignKey("CreatedByUserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.User", null)
+                    .WithMany()
+                    .HasForeignKey("ResolvedByUserId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.User", null)
+                    .WithMany()
+                    .HasForeignKey("ResponseRequiredFromUserId")
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
         modelBuilder.Entity("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.Series", b =>
             {
                 b.HasOne("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.User", "CreatedByUser")
@@ -608,6 +846,13 @@ partial class PersistenceDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.RepositoryLocation", b =>
             {
                 b.Navigation("Instances");
+            });
+
+        modelBuilder.Entity("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.ReviewThreadEntity", b =>
+            {
+                b.Navigation("Comments");
+
+                b.Navigation("Events");
             });
 
         modelBuilder.Entity("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.Series", b =>

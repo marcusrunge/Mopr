@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Services.Persistence.Contexts;
 using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
 using Microsoft.Data.SqlClient;
@@ -20,6 +20,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Bases
         protected IImagingSessionPersistenceService? _imagingSession;
         protected IPersistenceIntegrityService? _integrity;
         protected IMeasurementRepository? _measurement;
+        protected IReviewRepository? _review;
         protected IRepositoryLocationRepository? _repositoryLocation;
         protected ISeriesRepository? _series;
         protected IStudyRepository? _study;
@@ -102,6 +103,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Bases
 
         /// <inheritdoc/>
         public IMeasurementRepository? Measurement => _measurement;
+        public IReviewRepository? Review => _review;
 
         /// <inheritdoc/>
         public IRepositoryLocationRepository? RepositoryLocation => _repositoryLocation;
