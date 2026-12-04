@@ -17,6 +17,7 @@ using MarcusRunge.Mopr.Workbench.Modules.Identity;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging;
 using MarcusRunge.Mopr.Workbench.Modules.Import;
 using MarcusRunge.Mopr.Workbench.Modules.Miras;
+using MarcusRunge.Mopr.Workbench.Modules.Review;
 using MarcusRunge.Mopr.Workbench.Modules.Setup;
 using MarcusRunge.Mopr.Workbench.Modules.Studies;
 using MarcusRunge.Mopr.Workbench.Services.Application;
@@ -31,6 +32,8 @@ using MarcusRunge.Mopr.Workbench.Services.Miras.Models;
 using MarcusRunge.Mopr.Workbench.Services.Persistence;
 using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Repository;
+using MarcusRunge.Mopr.Workbench.Services.Review;
+using MarcusRunge.Mopr.Workbench.Services.Review.Contracts;
 using MarcusRunge.Mopr.Workbench.Views;
 using Prism.Events;
 using Prism.Ioc;
@@ -62,8 +65,9 @@ namespace MarcusRunge.Mopr.Workbench
         {
             moduleCatalog.AddModule<IdentityModule>();
             moduleCatalog.AddModule<ImagingModule>();
-            moduleCatalog.AddModule<MirasModule>();
             moduleCatalog.AddModule<ImportModule>();
+            moduleCatalog.AddModule<MirasModule>();
+            moduleCatalog.AddModule<ReviewModule>();
             moduleCatalog.AddModule<SetupModule>();
             moduleCatalog.AddModule<StudiesModule>();
         }
@@ -208,6 +212,9 @@ namespace MarcusRunge.Mopr.Workbench
             containerRegistry.RegisterSingleton<IApplication>(provider => provider.Resolve<IApplicationFactory>().Create());
 
             containerRegistry.RegisterSingleton<IUserStartupRouteService, UserStartupRouteService>();
+
+            containerRegistry.RegisterSingleton<IReviewFactory>(provider => new ReviewFactory(provider.Resolve<IApplication>(), provider.Resolve<ILifetimeService>(), provider.Resolve<IPersistence>(), provider.Resolve<RepositoryContract>()));
+            containerRegistry.RegisterSingleton<IReview>(provider => provider.Resolve<IReviewFactory>().Create());
         }
 
         private static string ResolveMirasNavigationTarget(MirasOperationResult result) => MirasImagingReleasePolicy.CanOpenImaging(result) ? NavigationNames.Imaging : NavigationNames.MirasActionRequired;

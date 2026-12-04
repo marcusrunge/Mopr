@@ -1,0 +1,21 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows</TargetFramework>    
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  <RootNamespace>MarcusRunge.Mopr.Workbench.Services.Review</RootNamespace><AssemblyName>MarcusRunge.Mopr.Workbench.Services.Review</AssemblyName></PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MarcusRunge.Base" Version="1.1.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Contracts\MarcusRunge.Mopr.Workbench.Contracts.csproj" />
+    <ProjectReference Include="..\Application\MarcusRunge.Mopr.Workbench.Services.Application.csproj" />
+    <ProjectReference Include="..\Persistence\MarcusRunge.Mopr.Workbench.Services.Persistence.csproj" />
+    <ProjectReference Include="..\Repository\MarcusRunge.Mopr.Workbench.Services.Repository.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -24,6 +24,7 @@
 		<ProjectReference Include="..\Modules\Identity\MarcusRunge.Mopr.Workbench.Modules.Identity.csproj" />
 		<ProjectReference Include="..\Modules\Import\MarcusRunge.Mopr.Workbench.Modules.Import.csproj" />
 		<ProjectReference Include="..\Modules\Miras\MarcusRunge.Mopr.Workbench.Modules.Miras.csproj" />
+		<ProjectReference Include="..\Modules\Review\MarcusRunge.Mopr.Workbench.Modules.Review.csproj" />
 		<ProjectReference Include="..\Modules\Setup\MarcusRunge.Mopr.Workbench.Modules.Setup.csproj" />
 		<ProjectReference Include="..\Modules\Studies\MarcusRunge.Mopr.Workbench.Modules.Studies.csproj" />
 		<ProjectReference Include="..\Services\Application\MarcusRunge.Mopr.Workbench.Services.Application.csproj" />
@@ -34,6 +35,7 @@
 		<ProjectReference Include="..\Services\Core\MarcusRunge.Mopr.Workbench.Services.Core.csproj" />
 		<ProjectReference Include="..\Services\Dicom\MarcusRunge.Mopr.Workbench.Services.Dicom.csproj" />
 		<ProjectReference Include="..\Services\Repository\MarcusRunge.Mopr.Workbench.Services.Repository.csproj" />
+		<ProjectReference Include="..\Services\Review\MarcusRunge.Mopr.Workbench.Services.Review.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

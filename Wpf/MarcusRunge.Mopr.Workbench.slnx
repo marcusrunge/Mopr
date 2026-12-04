@@ -3,6 +3,7 @@
     <Project Path="MarcusRunge.Mopr.Workbench/Modules/Identity/MarcusRunge.Mopr.Workbench.Modules.Identity.csproj" Id="2b830457-5b3d-42cd-877d-284ab4c4d07e" />
     <Project Path="MarcusRunge.Mopr.Workbench/Modules/Imaging/MarcusRunge.Mopr.Workbench.Modules.Imaging.csproj" />
     <Project Path="MarcusRunge.Mopr.Workbench/Modules/Import/MarcusRunge.Mopr.Workbench.Modules.Import.csproj" Id="f458409e-b7d4-46d6-a10d-10af3f035753" />
+    <Project Path="MarcusRunge.Mopr.Workbench/Modules/Review/MarcusRunge.Mopr.Workbench.Modules.Review.csproj" Id="c7a3a7ee-90fd-4580-ac58-91c0add00747" />
     <Project Path="MarcusRunge.Mopr.Workbench/Modules/Miras/MarcusRunge.Mopr.Workbench.Modules.Miras.csproj" Id="7a1b900b-4f27-4138-aed3-f08873128cec" />
     <Project Path="MarcusRunge.Mopr.Workbench/Modules/Setup/MarcusRunge.Mopr.Workbench.Modules.Setup.csproj" Id="7308fff7-7534-4e64-8ed6-13acaed97523" />
     <Project Path="MarcusRunge.Mopr.Workbench/Modules/Studies/MarcusRunge.Mopr.Workbench.Modules.Studies.csproj" Id="5f83d533-3fc7-4112-9baf-b730cdbf0a96" />
@@ -24,8 +25,11 @@
     <Project Path="MarcusRunge.Mopr.Workbench/Services/Miras/MarcusRunge.Mopr.Workbench.Services.Miras.csproj" Id="ae8056c9-8960-40b9-8703-0712c54825d5" />
     <Project Path="MarcusRunge.Mopr.Workbench/Services/Persistence/MarcusRunge.Mopr.Workbench.Services.Persistence.csproj" Id="c974e841-20d0-427c-8838-c0a2b2f3ee3b" />
     <Project Path="MarcusRunge.Mopr.Workbench/Services/Repository/MarcusRunge.Mopr.Workbench.Services.Repository.csproj" Id="a06b9358-8f85-426b-be5e-d5ed03d7fc12" />
+    <Project Path="MarcusRunge.Mopr.Workbench/Services/Review/MarcusRunge.Mopr.Workbench.Services.Review.csproj" Id="e38aca73-912a-4243-80a2-6e0aaa95ffd7" />
   </Folder>
   <Folder Name="/Tests/">
+    <Project Path="MarcusRunge.Mopr.Workbench/Tests/Modules.Review.Test/MarcusRunge.Mopr.Workbench.Modules.Review.Test.csproj" Id="2de96802-0195-4af4-bf8b-0fa1ee7188ed" />
+    <Project Path="MarcusRunge.Mopr.Workbench/Tests/Services.Review.Test/MarcusRunge.Mopr.Workbench.Services.Review.Test.csproj" Id="82bcb89f-9087-4f3f-b1c0-089684d20001" />
     <Project Path="MarcusRunge.Mopr.Workbench/Tests/Desktop.Test/MarcusRunge.Mopr.Workbench.Test.csproj" Id="1da94cd5-83e8-4c6c-9ea3-df1e25c7847c" />
     <Project Path="MarcusRunge.Mopr.Workbench/Tests/Modules.Identity.Test/MarcusRunge.Mopr.Workbench.Modules.Identity.Test.csproj" Id="aff5aa45-3509-4a5c-ac49-d6f98dac9c13" />
     <Project Path="MarcusRunge.Mopr.Workbench/Tests/Modules.Imaging.Test/MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.csproj" />
