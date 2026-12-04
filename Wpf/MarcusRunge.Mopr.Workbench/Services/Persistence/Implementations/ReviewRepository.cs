@@ -58,7 +58,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
             Apply(thread, entity);
             HashSet<Guid> persistedCommentIds = [.. entity.Comments.Select(value => value.EntityId)];
             foreach (ReviewComment comment in thread.Comments.Where(value => !persistedCommentIds.Contains(value.Id))) entity.Comments.Add(Map(comment));
-            int actorUserId = thread.Comments.Count > 0 ? thread.Comments[^1].AuthorUserId : thread.ClosedByUserId ?? thread.ResolvedByUserId ?? thread.CreatedByUserId;
+            int actorUserId = thread.ClosedByUserId ?? thread.ResolvedByUserId ?? (thread.Comments.Count > 0 ? thread.Comments[^1].AuthorUserId : thread.CreatedByUserId);
             entity.Events.Add(CreateEvent(actorUserId, "Updated", thread));
             context.Entry(entity).Property(value => value.Version).OriginalValue = expectedVersion;
             await context.SaveChangesAsync(cancellationToken);
