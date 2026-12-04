@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 namespace MarcusRunge.Mopr.Workbench.Contracts.Models.Review
 {
@@ -6,7 +6,7 @@ namespace MarcusRunge.Mopr.Workbench.Contracts.Models.Review
     /// Represents the base class for all review requests.
     /// </summary>
     /// <seealso cref="ReviewData"/>
-    public abstract class ReviewRequestsData : ReviewData
+    public abstract record ReviewRequestsData : ReviewData
     {
         /// <summary>
         /// Gets or sets the expected version of the review.

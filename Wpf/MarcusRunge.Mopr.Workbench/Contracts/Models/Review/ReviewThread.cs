@@ -8,7 +8,7 @@ namespace MarcusRunge.Mopr.Workbench.Contracts.Models.Review
     /// Represents a review thread, which contains comments and metadata related to a specific review subject.
     /// </summary>
     /// <seealso cref="ReviewData" />
-    public sealed class ReviewThread : ReviewData
+    public sealed record ReviewThread : ReviewData
     {
         /// <summary>
         /// Gets or sets the ID of the user to whom the review thread is assigned.

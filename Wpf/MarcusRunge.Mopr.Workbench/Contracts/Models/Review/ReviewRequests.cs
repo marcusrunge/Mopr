@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using System;
 
 namespace MarcusRunge.Mopr.Workbench.Contracts.Models.Review
@@ -7,7 +7,7 @@ namespace MarcusRunge.Mopr.Workbench.Contracts.Models.Review
     /// Represents a request to add a comment to a review.
     /// </summary>
     /// <seealso cref="ReviewRequestsData"/>
-    public sealed class AddReviewCommentRequest : ReviewRequestsData
+    public sealed record AddReviewCommentRequest : ReviewRequestsData
     {
         /// <summary>
         /// Gets or sets the text of the comment.
@@ -19,7 +19,7 @@ namespace MarcusRunge.Mopr.Workbench.Contracts.Models.Review
     /// Represents a request to assign a review to a user.
     /// </summary>
     /// <seealso cref="ReviewRequestsData"/>
-    public sealed class AssignReviewRequest : ReviewRequestsData
+    public sealed record AssignReviewRequest : ReviewRequestsData
     {
         /// <summary>
         /// Gets or sets the user ID of the user to whom the review is assigned.
@@ -31,7 +31,7 @@ namespace MarcusRunge.Mopr.Workbench.Contracts.Models.Review
     /// Represents a request to change the state of a review.
     /// </summary>
     /// <seealso cref="ReviewRequestsData"/>
-    public sealed class ChangeReviewStateRequest : ReviewRequestsData
+    public sealed record ChangeReviewStateRequest : ReviewRequestsData
     {
         /// <summary>
         /// Gets or sets the new state of the review.
@@ -43,7 +43,7 @@ namespace MarcusRunge.Mopr.Workbench.Contracts.Models.Review
     /// Represents a request to create a new review thread.
     /// </summary>
     /// <seealso cref="ReviewData"/>
-    public sealed class CreateReviewThreadRequest : ReviewData
+    public sealed record CreateReviewThreadRequest : ReviewData
     {
         /// <summary>
         /// Gets or sets the user ID of the user to whom the review thread is assigned.
@@ -85,7 +85,7 @@ namespace MarcusRunge.Mopr.Workbench.Contracts.Models.Review
     /// Represents a request to request a review response.
     /// </summary>
     /// <seealso cref="ReviewRequestsData"/>
-    public sealed class RequestReviewResponseRequest : ReviewRequestsData
+    public sealed record RequestReviewResponseRequest : ReviewRequestsData
     {
         /// <summary>
         /// Gets or sets the user ID of the user who requested the review response.

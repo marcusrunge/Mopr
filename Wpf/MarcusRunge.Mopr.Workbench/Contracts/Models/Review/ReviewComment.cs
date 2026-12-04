@@ -1,12 +1,12 @@
-using System;
+﻿using System;
 
 namespace MarcusRunge.Mopr.Workbench.Contracts.Models.Review
 {
     /// <summary>
     /// Represents a comment in the review process.
     /// </summary>
-    /// seealso cref="ReviewData"/>
-    public sealed class ReviewComment : ReviewData
+    /// <seealso cref="ReviewData"/>
+    public sealed record ReviewComment : ReviewData
     {
         /// <summary>
         /// Gets or sets the user ID of the author.

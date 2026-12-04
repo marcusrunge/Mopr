@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using System;
 
 namespace MarcusRunge.Mopr.Workbench.Contracts.Models.Review
@@ -6,7 +6,7 @@ namespace MarcusRunge.Mopr.Workbench.Contracts.Models.Review
     /// <summary>
     /// Represents a reference to the subject of a review.
     /// </summary>
-    public sealed class ReviewSubjectReference
+    public sealed record ReviewSubjectReference
     {
         /// <summary>
         /// Gets or sets the index of the frame.
