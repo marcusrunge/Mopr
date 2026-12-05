@@ -1,6 +1,5 @@
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Models;
 using MarcusRunge.Mopr.Workbench.Services.Dicom.Models;
-using System;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
 {

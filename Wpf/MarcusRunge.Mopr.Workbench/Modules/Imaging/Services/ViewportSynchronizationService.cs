@@ -1,8 +1,5 @@
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Enums;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Models;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
 {
@@ -13,6 +10,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
     {
         // Replacing immutable groups under one gate keeps each membership update atomic to concurrent readers.
         private readonly object _gate = new();
+
         private readonly Dictionary<Guid, ViewportSynchronizationGroup> _groups = [];
 
         /// <inheritdoc/>

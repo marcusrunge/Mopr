@@ -5,11 +5,7 @@ using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Services.Application.Models.Imaging;
-using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
 {

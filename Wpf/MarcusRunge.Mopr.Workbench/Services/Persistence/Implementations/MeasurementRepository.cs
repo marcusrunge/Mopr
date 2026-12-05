@@ -83,6 +83,14 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
             await context.SaveChangesAsync(cancellationToken);
         }
 
+        /// <inheritdoc/>
+        public async Task<Measurement?> GetByEntityIdAsync(Guid entityId, CancellationToken cancellationToken = default)
+        {
+            if (entityId == Guid.Empty) throw new ArgumentException("The measurement entity ID must not be empty.", nameof(entityId));
+            await using var context = Base.CreateDbContext();
+            return await context.Measurements.AsNoTracking().Include(value => value.Instance).ThenInclude(value => value!.Series).ThenInclude(value => value!.Study).SingleOrDefaultAsync(value => value.EntityId == entityId, cancellationToken);
+        }
+
         protected override void OnCreate(IPersistenceBase @base) => _base = @base;
 
         protected override Task OnCreateAsync(IPersistenceBase @base, CancellationToken cancellationToken) => Task.CompletedTask;

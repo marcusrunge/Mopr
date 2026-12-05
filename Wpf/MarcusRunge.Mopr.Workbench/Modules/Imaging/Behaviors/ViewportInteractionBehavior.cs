@@ -4,7 +4,6 @@ using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports;
 using MarcusRunge.Mopr.Workbench.Services.Dicom.Models;
 using Microsoft.Xaml.Behaviors;
-using System;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;

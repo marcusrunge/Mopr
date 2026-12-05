@@ -3,7 +3,6 @@ using MarcusRunge.Mopr.Workbench.Core.Mvvm;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts.Imaging;
-using Prism.Commands;
 using System.Windows;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels

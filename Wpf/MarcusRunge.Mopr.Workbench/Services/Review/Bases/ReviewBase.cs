@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Repository.Contracts;
@@ -11,6 +11,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Bases
     internal abstract class ReviewBase(ILogger? logger, IApplication application, ILifetimeService? lifetimeService, IPersistence persistence, IRepository repository) : IReviewBase, IReview
     {
         protected IReviewService? _reviewService;
+        protected IReviewWorkspaceService? _reviewWorkspaceService;
         private readonly Lock _exceptionThrownLock = new();
         private Action<Exception>? _exceptionThrown;
 
@@ -26,6 +27,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Bases
         IPersistence IReviewBase.Persistence => persistence;
         IRepository IReviewBase.Repository => repository;
         public IReviewService? ReviewService => _reviewService;
+        public IReviewWorkspaceService? WorkspaceService => _reviewWorkspaceService;
 
         void IReviewBase.OnExceptionThrown(Exception exception)
         {

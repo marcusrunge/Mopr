@@ -4,7 +4,6 @@ using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts.Imaging;
-using System;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
 {

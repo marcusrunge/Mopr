@@ -1,6 +1,5 @@
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Enums;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
-using System;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Models
 {
@@ -44,12 +43,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Models
     public sealed class ViewportZoomChange : ViewportStateChange
     {
         public ViewportZoomChange(string sourceViewportId, double zoomFactor, ViewportStateChangeOrigin origin) : base(sourceViewportId, ViewportSynchronizationFlags.Zoom, origin) => ZoomFactor = ValidateFinite(zoomFactor, nameof(zoomFactor));
+
         public double ZoomFactor { get; }
     }
 
     public sealed class ViewportPanChange : ViewportStateChange
     {
         public ViewportPanChange(string sourceViewportId, double panOffsetX, double panOffsetY, ViewportStateChangeOrigin origin) : base(sourceViewportId, ViewportSynchronizationFlags.Pan, origin) => (PanOffsetX, PanOffsetY) = (ValidateFinite(panOffsetX, nameof(panOffsetX)), ValidateFinite(panOffsetY, nameof(panOffsetY)));
+
         public double PanOffsetX { get; }
         public double PanOffsetY { get; }
     }
@@ -61,18 +62,21 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Models
             if (!Enum.IsDefined(rotation)) throw new ArgumentOutOfRangeException(nameof(rotation), rotation, "The viewport rotation is not defined.");
             Rotation = rotation;
         }
+
         public ViewportRotation Rotation { get; }
     }
 
     public sealed class ViewportHorizontalFlipChange : ViewportStateChange
     {
         public ViewportHorizontalFlipChange(string sourceViewportId, bool isFlippedHorizontally, ViewportStateChangeOrigin origin) : base(sourceViewportId, ViewportSynchronizationFlags.HorizontalFlip, origin) => IsFlippedHorizontally = isFlippedHorizontally;
+
         public bool IsFlippedHorizontally { get; }
     }
 
     public sealed class ViewportVerticalFlipChange : ViewportStateChange
     {
         public ViewportVerticalFlipChange(string sourceViewportId, bool isFlippedVertically, ViewportStateChangeOrigin origin) : base(sourceViewportId, ViewportSynchronizationFlags.VerticalFlip, origin) => IsFlippedVertically = isFlippedVertically;
+
         public bool IsFlippedVertically { get; }
     }
 

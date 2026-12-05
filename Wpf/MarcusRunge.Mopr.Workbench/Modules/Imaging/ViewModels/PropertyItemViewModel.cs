@@ -1,5 +1,3 @@
-using Prism.Mvvm;
-
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 {
     public sealed class PropertyItemViewModel(string name, string value, bool isSection = false) : BindableBase

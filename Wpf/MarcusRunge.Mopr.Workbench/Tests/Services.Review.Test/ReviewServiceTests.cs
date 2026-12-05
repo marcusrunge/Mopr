@@ -1,8 +1,13 @@
+﻿using MarcusRunge.Mopr.Workbench.Services.Review.Contracts;
+using MarcusRunge.Mopr.Workbench.Services.Application.Contracts.Identity;
+using MarcusRunge.Mopr.Workbench.Services.Application.Contracts;
+using MarcusRunge.Base;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Review;
 using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
+using MarcusRunge.Mopr.Workbench.Services.Persistence.Entities;
 using MarcusRunge.Mopr.Workbench.Services.Review.Implementations;
 using Moq;
 
@@ -65,6 +70,57 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Test
             context.Repository.Verify(repository => repository.GetResponseRequiredForUserAsync(42, cancellationToken), Times.Once);
         }
 
+        [Theory]
+        [InlineData("wrong-study", "series", "instance", 3)]
+        [InlineData("study", "wrong-series", "instance", 3)]
+        [InlineData("study", "series", "wrong-instance", 3)]
+        [InlineData("study", "series", "instance", 4)]
+        public async Task CreateThreadAsync_Should_Reject_Mismatched_Dicom_Context(string studyUid, string seriesUid, string sopUid, int frameIndex)
+        {
+            var context = new ReviewServiceTestContext();
+            var request = new CreateReviewThreadRequest { Subject = ReviewServiceTestContext.Subject with { StudyInstanceUid = studyUid, SeriesInstanceUid = seriesUid, SopInstanceUid = sopUid, FrameIndex = frameIndex }, SubjectDisplayTextSnapshot = "Measurement", InitialComment = "Please verify." };
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => context.Service.CreateThreadAsync(request, Xunit.TestContext.Current.CancellationToken));
+
+            context.Repository.Verify(repository => repository.AddAsync(It.IsAny<ReviewThread>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task CreateThreadAsync_Should_Reject_Inactive_Response_User()
+        {
+            var context = new ReviewServiceTestContext();
+            context.Users.Setup(repository => repository.GetByIdAsync(2, It.IsAny<CancellationToken>())).ReturnsAsync(new User { Id = 2, IsActive = false });
+            var request = new CreateReviewThreadRequest { Subject = ReviewServiceTestContext.Subject, SubjectDisplayTextSnapshot = "Measurement", InitialComment = "Please verify.", ResponseRequiredFromUserId = 2 };
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => context.Service.CreateThreadAsync(request, Xunit.TestContext.Current.CancellationToken));
+        }
+
+        [Fact]
+        public async Task RequestResponseAsync_Should_Reject_Missing_User()
+        {
+            var context = new ReviewServiceTestContext();
+            context.Users.Setup(repository => repository.GetByIdAsync(99, It.IsAny<CancellationToken>())).ReturnsAsync((User?)null);
+            var request = new RequestReviewResponseRequest { ThreadId = Guid.NewGuid(), RequestedUserId = 99, ExpectedVersion = 1 };
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => context.Service.RequestResponseAsync(request, Xunit.TestContext.Current.CancellationToken));
+
+            context.Repository.Verify(repository => repository.UpdateAsync(It.IsAny<ReviewThread>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task AssignAsync_Should_Allow_Removing_Assignment()
+        {
+            var context = new ReviewServiceTestContext();
+            ReviewThread existing = ReviewServiceTestContext.CreateThread();
+            existing.AssignedToUserId = 2;
+            context.Repository.Setup(repository => repository.GetAsync(existing.Id, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
+            context.Repository.Setup(repository => repository.UpdateAsync(It.IsAny<ReviewThread>(), existing.Version, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+
+            ReviewThread result = await context.Service.AssignAsync(new AssignReviewRequest { ThreadId = existing.Id, AssignedToUserId = null, ExpectedVersion = existing.Version }, Xunit.TestContext.Current.CancellationToken);
+
+            Assert.Null(result.AssignedToUserId);
+        }
+
         private sealed class ReviewServiceTestContext
         {
             internal static readonly ReviewSubjectReference Subject = new() { SubjectType = ReviewSubjectType.Measurement, SubjectEntityId = Guid.NewGuid(), StudyInstanceUid = "study", SeriesInstanceUid = "series", SopInstanceUid = "instance", FrameIndex = 3 };
@@ -73,13 +129,35 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Test
             {
                 var userContext = new Mock<ICurrentUserContext>();
                 userContext.Setup(value => value.GetCurrentUserAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new CurrentUser(userId, $"user{userId}", "Test", "User", $"TU{userId}", true));
+                Measurements = new Mock<IMeasurementRepository>(MockBehavior.Strict);
+                Users = new Mock<IUserRepository>(MockBehavior.Strict);
                 Repository = new Mock<IReviewRepository>(MockBehavior.Strict);
+                Measurements.Setup(repository => repository.GetByEntityIdAsync(Subject.SubjectEntityId, It.IsAny<CancellationToken>())).ReturnsAsync(CreateMeasurement());
+                Users.Setup(repository => repository.GetByIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync((int id, CancellationToken _) => new User { Id = id, IsActive = true });
                 Repository.Setup(repository => repository.AddAsync(It.IsAny<ReviewThread>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-                Service = new ReviewService(userContext.Object, Repository.Object);
+                var identityService = new Mock<IIdentityService>();
+                identityService.SetupGet(value => value.CurrentUserContext).Returns(userContext.Object);
+                var application = new Mock<IApplication>();
+                application.SetupGet(value => value.IdentityService).Returns(identityService.Object);
+                var persistence = new Mock<IPersistence>();
+                persistence.SetupGet(value => value.Review).Returns(Repository.Object);
+                persistence.SetupGet(value => value.Measurement).Returns(Measurements.Object);
+                persistence.SetupGet(value => value.User).Returns(Users.Object);
+                var reviewBase = new Mock<IReviewBase>();
+                reviewBase.SetupGet(value => value.Application).Returns(application.Object);
+                reviewBase.SetupGet(value => value.Persistence).Returns(persistence.Object);
+                Service = ReviewService.Create(reviewBase.Object, CreationLifetime.Scoped) ?? throw new InvalidOperationException("The review service could not be created for the test.");
             }
 
+            internal Mock<IMeasurementRepository> Measurements { get; }
             internal Mock<IReviewRepository> Repository { get; }
-            internal ReviewService Service { get; }
+            internal IReviewService Service { get; }
+            internal Mock<IUserRepository> Users { get; }
+
+            private static Measurement CreateMeasurement() => new()
+            {
+                EntityId = Subject.SubjectEntityId, FrameIndex = 3, Instance = new Instance { SopInstanceUid = "instance", Series = new Series { SeriesInstanceUid = "series", Study = new Study { StudyInstanceUid = "study" } } }
+            };
 
             internal static ReviewThread CreateThread(int? responseRequiredFromUserId = null)
             {

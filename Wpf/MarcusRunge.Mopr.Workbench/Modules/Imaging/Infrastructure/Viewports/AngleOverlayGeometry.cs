@@ -1,5 +1,4 @@
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
-using System;
 using System.Windows;
 using System.Windows.Media;
 

@@ -398,6 +398,24 @@
                                            Margin="0,12,0,8" />
 
                                 <StackPanel IsEnabled="{Binding HasSelectedMeasurement}">
+                                    <Border Margin="0,0,0,10" Padding="12" Background="#111A20" BorderBrush="#26333D" BorderThickness="1" CornerRadius="4">
+                                        <StackPanel>
+                                            <DockPanel LastChildFill="True">
+                                                <Border DockPanel.Dock="Right" Padding="7,2" Background="#17262D" CornerRadius="10">
+                                                    <TextBlock Foreground="#9FB0BC" FontSize="11">
+                                                        <Run Text="{Binding OpenReviewCount, Mode=OneWay}" />
+                                                        <Run Text=" " />
+                                                        <Run Text="{x:Static properties:Resources.Review_OpenCountSuffix}" />
+                                                    </TextBlock>
+                                                </Border>
+                                                <TextBlock Text="{x:Static properties:Resources.Review_Title}" Foreground="#7FDDE8" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                            <TextBlock Margin="0,7,0,0" Text="{Binding ReviewErrorMessage}" Foreground="#FF8A80" FontSize="11" TextWrapping="Wrap" />
+                                            <Button Margin="0,10,0,0" Padding="10,7" HorizontalAlignment="Stretch" Command="{Binding CreateReviewCommand}" Content="{x:Static properties:Resources.Review_Create}" />
+                                            <Button Margin="0,6,0,0" Padding="10,6" HorizontalAlignment="Stretch" Command="{Binding OpenReviewCenterCommand}" Content="{x:Static properties:Resources.Review_Open}" />
+                                        </StackPanel>
+                                    </Border>
+
                                     <Border Margin="0,0,0,10" Padding="10" Background="#111A20" BorderBrush="#26333D" BorderThickness="1" CornerRadius="4" Visibility="{Binding HasSelectedAnnotationMeasurement, Converter={StaticResource BooleanToVisibilityConverter}}">
                                         <TextBlock Text="{Binding SelectedMeasurement.AnnotationText}" Foreground="#DDE5EC" FontSize="12" TextWrapping="Wrap" />
                                     </Border>

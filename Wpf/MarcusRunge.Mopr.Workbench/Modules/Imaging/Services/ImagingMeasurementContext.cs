@@ -1,6 +1,4 @@
 ﻿using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
-using Prism.Mvvm;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
@@ -15,6 +13,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
         private ObservableCollection<ViewportMeasurementViewModel>? _observedMeasurements;
 
         public ObservableCollection<ViewportMeasurementViewModel> ActiveMeasurements => _activeViewport?.Measurements ?? _emptyMeasurements;
+        public ImagingMeasurementInstanceKey? ActiveInstanceKey => _activeViewport?.ActiveMeasurementInstanceKey;
 
         public bool HasSelectedMeasurement => SelectedMeasurement != null;
 
@@ -142,6 +141,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
         private void RaiseMeasurementContextChanged()
         {
             RaisePropertyChanged(nameof(ActiveMeasurements));
+            RaisePropertyChanged(nameof(ActiveInstanceKey));
             RaisePropertyChanged(nameof(SelectedMeasurement));
             RaisePropertyChanged(nameof(HasSelectedMeasurement));
         }

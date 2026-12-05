@@ -1,3 +1,5 @@
+﻿using MarcusRunge.Mopr.Workbench.Services.Review.Contracts;
+using MarcusRunge.Mopr.Workbench.Modules.Review.Contracts;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Administration.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Core.Events;
@@ -151,7 +153,9 @@ namespace MarcusRunge.Mopr.Workbench.Test.ViewModels
                 ImagingService.SetupGet(service => service.ImagingSessionService).Returns(ImagingSessionService.Object);
                 ImagingSessionService.SetupGet(service => service.HasUnsavedChanges).Returns(hasUnsavedChanges);
                 LifetimeService.SetupGet(service => service.ApplicationStopping).Returns(CancellationToken.None);
-                ViewModel = new MainWindowViewModel(Application.Object, Core.Object, LifetimeService.Object, AdministrativeAuthorizationService.Object, RegionManager.Object, DialogService.Object, EventAggregator);
+                Review.SetupGet(value => value.WorkspaceService).Returns(ReviewWorkspaceService.Object);
+                ReviewWorkspaceService.Setup(value => value.LoadForCurrentUserAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new MarcusRunge.Mopr.Workbench.Contracts.Models.Review.ReviewWorkspace());
+                ViewModel = new MainWindowViewModel(Application.Object, Core.Object, LifetimeService.Object, AdministrativeAuthorizationService.Object, RegionManager.Object, DialogService.Object, EventAggregator, Review.Object, ReviewWindowService.Object);
             }
 
             internal Mock<IAdministrativeAuthorizationService> AdministrativeAuthorizationService { get; } = new();
@@ -163,6 +167,9 @@ namespace MarcusRunge.Mopr.Workbench.Test.ViewModels
             internal Mock<IImagingSessionService> ImagingSessionService { get; } = new();
             internal Mock<ILifetimeService> LifetimeService { get; } = new();
             internal Mock<IRegionManager> RegionManager { get; } = new();
+            internal Mock<IReview> Review { get; } = new();
+            internal Mock<IReviewWindowService> ReviewWindowService { get; } = new();
+            internal Mock<IReviewWorkspaceService> ReviewWorkspaceService { get; } = new();
             internal EventAggregator EventAggregator { get; } = new();
             internal MainWindowViewModel ViewModel { get; }
 

@@ -1,5 +1,3 @@
-using System;
-
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
 {
     /// <summary>

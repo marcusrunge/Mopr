@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts;
+﻿using MarcusRunge.Mopr.Workbench.Contracts;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Administration.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity.Services;
@@ -8,10 +8,12 @@ using MarcusRunge.Mopr.Workbench.Core.Events;
 using MarcusRunge.Mopr.Workbench.Core.Mvvm;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Models;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
+using MarcusRunge.Mopr.Workbench.Modules.Review.Contracts;
 using MarcusRunge.Mopr.Workbench.Properties;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts.Imaging;
+using MarcusRunge.Mopr.Workbench.Services.Review.Contracts;
 using Prism.Commands;
 using Prism.Dialogs;
 using Prism.Events;
@@ -31,13 +33,16 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
     {
         private readonly IAdministrativeAuthorizationService _administrativeAuthorizationService;
         private readonly CancellationToken _applicationStopping;
+        private readonly IApplication _application;
         private readonly ICurrentUserContext? _currentUserContext;
         private readonly Prism.Dialogs.IDialogService _dialogService;
-        private readonly IImagingSessionService _imagingSessionService;
-        private readonly IApplication _application;
         private readonly IEventAggregator _eventAggregator;
-        private readonly IRegionManager _regionManager;
         private readonly SubscriptionToken _globalStatusSubscription;
+        private readonly IImagingSessionService _imagingSessionService;
+        private readonly IRegionManager _regionManager;
+        private readonly IReviewWindowService _reviewWindowService;
+        private readonly IReviewWorkspaceService _reviewWorkspaceService;
+
         private DelegateCommand? _closeNavigationMenuCommand;
         private string _currentUserDetails = string.Empty;
         private string _currentUserDisplayName = string.Empty;
@@ -45,13 +50,34 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
         private bool _hasCurrentUser;
         private bool _isNavigationMenuOpen;
         private DelegateCommand? _openAdministrationCommand;
+        private DelegateCommand? _openReviewsCommand;
+        private int _reviewActionCount;
+        private int _reviewOverdueCount;
         private string _title = Resources.MainWindowTitle;
         private DelegateCommand? _toggleNavigationMenuCommand;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="MainWindowViewModel"/> class.
         /// </summary>
-        public MainWindowViewModel(IApplication application, ICore core, ILifetimeService lifetimeService, IAdministrativeAuthorizationService administrativeAuthorizationService, IRegionManager regionManager, Prism.Dialogs.IDialogService dialogService, IEventAggregator eventAggregator)
+        /// <param name="application">The application service facade.</param>
+        /// <param name="core">The core service facade.</param>
+        /// <param name="lifetimeService">The application lifetime service.</param>
+        /// <param name="administrativeAuthorizationService">The administrative authorization service.</param>
+        /// <param name="regionManager">The Prism region manager.</param>
+        /// <param name="dialogService">The Prism dialog service.</param>
+        /// <param name="eventAggregator">The Prism event aggregator.</param>
+        /// <param name="review">The review service facade.</param>
+        /// <param name="reviewWindowService">The review tool-window service.</param>
+        public MainWindowViewModel(
+            IApplication application,
+            ICore core,
+            ILifetimeService lifetimeService,
+            IAdministrativeAuthorizationService administrativeAuthorizationService,
+            IRegionManager regionManager,
+            Prism.Dialogs.IDialogService dialogService,
+            IEventAggregator eventAggregator,
+            IReview review,
+            IReviewWindowService reviewWindowService)
         {
             ArgumentNullException.ThrowIfNull(application);
             ArgumentNullException.ThrowIfNull(core);
@@ -60,16 +86,25 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
             ArgumentNullException.ThrowIfNull(regionManager);
             ArgumentNullException.ThrowIfNull(dialogService);
             ArgumentNullException.ThrowIfNull(eventAggregator);
+            ArgumentNullException.ThrowIfNull(review);
+            ArgumentNullException.ThrowIfNull(reviewWindowService);
 
             _application = application;
             _eventAggregator = eventAggregator;
             _administrativeAuthorizationService = administrativeAuthorizationService;
             _dialogService = dialogService;
-            _imagingSessionService = core.ImagingService?.ImagingSessionService ?? throw new InvalidOperationException("The imaging session service is not available.");
+            _imagingSessionService = core.ImagingService?.ImagingSessionService
+                ?? throw new InvalidOperationException("The imaging session service is not available.");
             _applicationStopping = lifetimeService.ApplicationStopping;
             _currentUserContext = application.IdentityService?.CurrentUserContext;
             _regionManager = regionManager;
-            _globalStatusSubscription = eventAggregator.GetEvent<GlobalStatusChangedEvent>().Subscribe(OnGlobalStatusChanged, ThreadOption.PublisherThread);
+            _reviewWindowService = reviewWindowService;
+            _reviewWorkspaceService = review.WorkspaceService
+                ?? throw new InvalidOperationException("The review workspace service is not available.");
+
+            _globalStatusSubscription = eventAggregator
+                .GetEvent<GlobalStatusChangedEvent>()
+                .Subscribe(OnGlobalStatusChanged, ThreadOption.PublisherThread);
 
             if (_currentUserContext is null)
             {
@@ -79,38 +114,140 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
             // Subscribe before reading the initial snapshot so a sign-in occurring
             // during shell construction cannot be missed.
             _currentUserContext.CurrentUserChanged += OnCurrentUserChanged;
+
             _ = LoadCurrentUserAsync(_applicationStopping);
+            _ = RefreshReviewStatusAsync();
         }
 
-        public bool CanOpenAdministration => HasCurrentUser && _administrativeAuthorizationService.IsElevatedAdministrator;
-        public DelegateCommand CloseNavigationMenuCommand => _closeNavigationMenuCommand ??= new DelegateCommand(() => IsNavigationMenuOpen = false);
-        public string CurrentUserDetails { get => _currentUserDetails; private set => SetProperty(ref _currentUserDetails, value); }
-        public string CurrentUserDisplayName { get => _currentUserDisplayName; private set => SetProperty(ref _currentUserDisplayName, value); }
-        public string GlobalStatusText { get => _globalStatusText; private set { if (SetProperty(ref _globalStatusText, value)) RaisePropertyChanged(nameof(HasGlobalStatusText)); } }
-        public bool HasCurrentUser { get => _hasCurrentUser; private set => SetProperty(ref _hasCurrentUser, value); }
-        public bool HasGlobalStatusText => !string.IsNullOrWhiteSpace(GlobalStatusText);
-        public bool IsNavigationMenuOpen { get => _isNavigationMenuOpen; set => SetProperty(ref _isNavigationMenuOpen, value); }
-        public string NavigationAdministrationText => Resources.ShellNavigationAdministration;
-        public string NavigationCloseText => Resources.ShellNavigationClose;
-        public string NavigationMenuText => Resources.ShellNavigationMenu;
-        public DelegateCommand OpenAdministrationCommand => _openAdministrationCommand ??= new DelegateCommand(ExecuteOpenAdministration, () => CanOpenAdministration);
-        public DelegateCommand ToggleNavigationMenuCommand => _toggleNavigationMenuCommand ??= new DelegateCommand(() => IsNavigationMenuOpen = !IsNavigationMenuOpen);
-        public string Title { get => _title; set => SetProperty(ref _title, value); }
+        public bool CanOpenAdministration =>
+            HasCurrentUser &&
+            _administrativeAuthorizationService.IsElevatedAdministrator;
+
+        public DelegateCommand CloseNavigationMenuCommand =>
+            _closeNavigationMenuCommand ??=
+                new DelegateCommand(() => IsNavigationMenuOpen = false);
+
+        public string CurrentUserDetails
+        {
+            get => _currentUserDetails;
+            private set => SetProperty(ref _currentUserDetails, value);
+        }
+
+        public string CurrentUserDisplayName
+        {
+            get => _currentUserDisplayName;
+            private set => SetProperty(ref _currentUserDisplayName, value);
+        }
+
+        public string GlobalStatusText
+        {
+            get => _globalStatusText;
+            private set
+            {
+                if (SetProperty(ref _globalStatusText, value))
+                {
+                    RaisePropertyChanged(nameof(HasGlobalStatusText));
+                }
+            }
+        }
+
+        public bool HasCurrentUser
+        {
+            get => _hasCurrentUser;
+            private set => SetProperty(ref _hasCurrentUser, value);
+        }
+
+        public bool HasGlobalStatusText =>
+            !string.IsNullOrWhiteSpace(GlobalStatusText);
+
+        public bool IsNavigationMenuOpen
+        {
+            get => _isNavigationMenuOpen;
+            set => SetProperty(ref _isNavigationMenuOpen, value);
+        }
+
+        public string NavigationAdministrationText =>
+            Resources.ShellNavigationAdministration;
+
+        public string NavigationCloseText =>
+            Resources.ShellNavigationClose;
+
+        public string NavigationMenuText =>
+            Resources.ShellNavigationMenu;
+
+        public DelegateCommand OpenAdministrationCommand =>
+            _openAdministrationCommand ??=
+                new DelegateCommand(
+                    ExecuteOpenAdministration,
+                    () => CanOpenAdministration);
+
+        public DelegateCommand OpenReviewsCommand =>
+            _openReviewsCommand ??=
+                new DelegateCommand(() => _reviewWindowService.Show());
+
+        public int ReviewActionCount
+        {
+            get => _reviewActionCount;
+            private set => SetProperty(ref _reviewActionCount, value);
+        }
+
+        public int ReviewOverdueCount
+        {
+            get => _reviewOverdueCount;
+            private set => SetProperty(ref _reviewOverdueCount, value);
+        }
+
+        public string ReviewStatusText =>
+            ReviewOverdueCount > 0
+                ? $"Reviews {ReviewActionCount} · {ReviewOverdueCount} überfällig"
+                : $"Reviews {ReviewActionCount}";
+
+        public DelegateCommand ToggleNavigationMenuCommand =>
+            _toggleNavigationMenuCommand ??=
+                new DelegateCommand(
+                    () => IsNavigationMenuOpen = !IsNavigationMenuOpen);
+
+        public string Title
+        {
+            get => _title;
+            set => SetProperty(ref _title, value);
+        }
 
         /// <inheritdoc/>
-        public async Task<bool> CanCloseWindowAsync(CancellationToken cancellationToken = default)
+        public async Task<bool> CanCloseWindowAsync(
+            CancellationToken cancellationToken = default)
         {
-            if (!_imagingSessionService.HasUnsavedChanges) return true;
-
-            var completionSource = new TaskCompletionSource<UnsavedChangesDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
-            _dialogService.ShowDialog("UnsavedChangesDialogView", result =>
+            if (!_imagingSessionService.HasUnsavedChanges)
             {
-                UnsavedChangesDecision decision = result.Parameters.TryGetValue(UnsavedChangesDialogViewModel.DecisionParameterName, out UnsavedChangesDecision selectedDecision) ? selectedDecision : UnsavedChangesDecision.Cancel;
-                completionSource.TrySetResult(decision);
-            });
-            UnsavedChangesDecision decision = await completionSource.Task.WaitAsync(cancellationToken);
+                return true;
+            }
 
-            if (decision == UnsavedChangesDecision.Cancel) return false;
+            var completionSource =
+                new TaskCompletionSource<UnsavedChangesDecision>(
+                    TaskCreationOptions.RunContinuationsAsynchronously);
+
+            _dialogService.ShowDialog(
+                "UnsavedChangesDialogView",
+                result =>
+                {
+                    UnsavedChangesDecision decision =
+                        result.Parameters.TryGetValue(
+                            UnsavedChangesDialogViewModel.DecisionParameterName,
+                            out UnsavedChangesDecision selectedDecision)
+                            ? selectedDecision
+                            : UnsavedChangesDecision.Cancel;
+
+                    completionSource.TrySetResult(decision);
+                });
+
+            UnsavedChangesDecision decision =
+                await completionSource.Task.WaitAsync(cancellationToken);
+
+            if (decision == UnsavedChangesDecision.Cancel)
+            {
+                return false;
+            }
+
             if (decision == UnsavedChangesDecision.Discard)
             {
                 _imagingSessionService.DiscardChangesAndClear();
@@ -119,10 +256,16 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
 
             try
             {
-                await (_application.ImagingSession ?? throw new InvalidOperationException("The imaging session application service is not available.")).SaveAsync(cancellationToken);
+                await (
+                    _application.ImagingSession
+                    ?? throw new InvalidOperationException(
+                        "The imaging session application service is not available."))
+                    .SaveAsync(cancellationToken);
+
                 return !_imagingSessionService.HasUnsavedChanges;
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            catch (OperationCanceledException)
+                when (cancellationToken.IsCancellationRequested)
             {
                 return false;
             }
@@ -137,57 +280,156 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
         public override void Destroy()
         {
             _currentUserContext?.CurrentUserChanged -= OnCurrentUserChanged;
-            _eventAggregator.GetEvent<GlobalStatusChangedEvent>().Unsubscribe(_globalStatusSubscription);
+
+            _eventAggregator
+                .GetEvent<GlobalStatusChangedEvent>()
+                .Unsubscribe(_globalStatusSubscription);
+
             base.Destroy();
         }
 
         private void ApplyCurrentUser(CurrentUser? currentUser)
         {
-            var activeUser = currentUser is { Id: > 0, IsActive: true } ? currentUser : null;
-            CurrentUserDisplayName = activeUser?.DisplayName ?? string.Empty;
-            CurrentUserDetails = activeUser is null ? string.Empty : $"{activeUser.ShortName} · {activeUser.LoginName}";
+            CurrentUser? activeUser =
+                currentUser is { Id: > 0, IsActive: true }
+                    ? currentUser
+                    : null;
+
+            CurrentUserDisplayName =
+                activeUser?.DisplayName ?? string.Empty;
+
+            CurrentUserDetails =
+                activeUser is null
+                    ? string.Empty
+                    : $"{activeUser.ShortName} · {activeUser.LoginName}";
+
             HasCurrentUser = activeUser is not null;
+
             RaisePropertyChanged(nameof(CanOpenAdministration));
             _openAdministrationCommand?.RaiseCanExecuteChanged();
+        }
+
+        private void ApplyReviewStatus(
+            int actionCount,
+            int overdueCount)
+        {
+            ReviewActionCount = actionCount;
+            ReviewOverdueCount = overdueCount;
+
+            RaisePropertyChanged(nameof(ReviewStatusText));
         }
 
         private void DispatchCurrentUser(CurrentUser? currentUser)
         {
             var dispatcher = WpfApplication.Current?.Dispatcher;
+
             if (dispatcher is null || dispatcher.CheckAccess())
             {
                 ApplyCurrentUser(currentUser);
                 return;
             }
 
-            _ = dispatcher.InvokeAsync(() => ApplyCurrentUser(currentUser));
+            _ = dispatcher.InvokeAsync(
+                () => ApplyCurrentUser(currentUser));
+        }
+
+        private void DispatchReviewStatus(
+            int actionCount,
+            int overdueCount)
+        {
+            var dispatcher = WpfApplication.Current?.Dispatcher;
+
+            if (dispatcher is null || dispatcher.CheckAccess())
+            {
+                ApplyReviewStatus(actionCount, overdueCount);
+                return;
+            }
+
+            _ = dispatcher.InvokeAsync(
+                () => ApplyReviewStatus(
+                    actionCount,
+                    overdueCount));
         }
 
         private void ExecuteOpenAdministration()
         {
             // Menu visibility is only a usability feature. The Setup target performs
             // an independent authorization check for every Administration request.
-            _administrativeAuthorizationService.DemandElevatedAdministrator();
-            var parameters = new NavigationParameters { { SetupNavigation.OperatingModeParameter, SetupOperatingMode.Administration.ToString() } };
+            _administrativeAuthorizationService
+                .DemandElevatedAdministrator();
+
+            var parameters = new NavigationParameters
+            {
+                {
+                    SetupNavigation.OperatingModeParameter,
+                    SetupOperatingMode.Administration.ToString()
+                }
+            };
+
             IsNavigationMenuOpen = false;
-            _regionManager.RequestNavigate(RegionNames.ContentRegion, NavigationNames.Setup, parameters);
+
+            _regionManager.RequestNavigate(
+                RegionNames.ContentRegion,
+                NavigationNames.Setup,
+                parameters);
         }
 
-        private async Task LoadCurrentUserAsync(CancellationToken cancellationToken)
+        private async Task LoadCurrentUserAsync(
+            CancellationToken cancellationToken)
         {
             try
             {
-                var currentUser = await _currentUserContext!.GetCurrentUserAsync(cancellationToken).ConfigureAwait(false);
+                CurrentUser? currentUser =
+                    await _currentUserContext!
+                        .GetCurrentUserAsync(cancellationToken)
+                        .ConfigureAwait(false);
+
                 DispatchCurrentUser(currentUser);
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            catch (OperationCanceledException)
+                when (cancellationToken.IsCancellationRequested)
             {
                 // Application shutdown does not require a final shell update.
             }
         }
 
-        private void OnCurrentUserChanged(CurrentUser? currentUser) => DispatchCurrentUser(currentUser);
+        private void OnCurrentUserChanged(CurrentUser? currentUser)
+        {
+            DispatchCurrentUser(currentUser);
 
-        private void OnGlobalStatusChanged(string statusText) => GlobalStatusText = statusText;
+            // Personal review counters must be refreshed whenever the persistent
+            // MOPR user changes so the shell never shows another user's work queue.
+            _ = RefreshReviewStatusAsync();
+        }
+
+        private void OnGlobalStatusChanged(string statusText) =>
+            GlobalStatusText = statusText;
+
+        private async Task RefreshReviewStatusAsync()
+        {
+            try
+            {
+                var workspace =
+                    await _reviewWorkspaceService
+                        .LoadForCurrentUserAsync(_applicationStopping)
+                        .ConfigureAwait(false);
+
+                DispatchReviewStatus(
+                    workspace.ResponseRequiredFromMe.Count,
+                    workspace.OverdueResponses.Count);
+            }
+            catch (OperationCanceledException)
+                when (_applicationStopping.IsCancellationRequested)
+            {
+                // Application shutdown does not require a final review status update.
+            }
+            catch (Exception exception)
+            {
+                // Review status is supplemental shell information. A refresh failure
+                // must not prevent the user from continuing to work in MOPR.
+                _application.ReportException(exception);
+                DispatchReviewStatus(0, 0);
+            }
+        }
     }
 }

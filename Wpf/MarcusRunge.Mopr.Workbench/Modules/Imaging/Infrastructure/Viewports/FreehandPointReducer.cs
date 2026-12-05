@@ -1,7 +1,4 @@
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports
 {
@@ -83,8 +80,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports
         }
 
         private static bool AreEqual(Point2D left, Point2D right) => left.X.Equals(right.X) && left.Y.Equals(right.Y);
+
         private static Point2D Clone(Point2D point) => new() { X = point.X, Y = point.Y };
+
         private static List<Point2D> Clone(IEnumerable<Point2D> points) => [.. points.Select(Clone)];
-        private static double SquaredDistance(Point2D left, Point2D right) { double deltaX = left.X - right.X, deltaY = left.Y - right.Y; return deltaX * deltaX + deltaY * deltaY; }
+
+        private static double SquaredDistance(Point2D left, Point2D right)
+        { double deltaX = left.X - right.X, deltaY = left.Y - right.Y; return deltaX * deltaX + deltaY * deltaY; }
     }
 }

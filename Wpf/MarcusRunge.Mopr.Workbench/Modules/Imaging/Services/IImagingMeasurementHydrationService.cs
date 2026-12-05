@@ -1,6 +1,3 @@
-using System.Threading;
-using System.Threading.Tasks;
-
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
 {
     /// <summary>

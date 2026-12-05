@@ -4,10 +4,7 @@ using MarcusRunge.Mopr.Workbench.Modules.Imaging.Models;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Services;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts.Imaging;
-using Prism.Commands;
-using System;
 using System.Collections.ObjectModel;
-using System.Linq;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 {
@@ -78,7 +75,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         }
 
         private bool CanAddActiveViewport() => SelectedGroup != null && !string.IsNullOrWhiteSpace(_selectionService.ActiveViewportId) && !SelectedGroup.Group.ViewportIds.Contains(_selectionService.ActiveViewportId, StringComparer.Ordinal);
+
         private bool CanCreateGroup() => !string.IsNullOrWhiteSpace(NewGroupName) && !string.IsNullOrWhiteSpace(_selectionService.ActiveViewportId);
+
         private bool CanRemoveActiveViewport() => SelectedGroup != null && SelectedGroup.Group.ViewportIds.Contains(_selectionService.ActiveViewportId, StringComparer.Ordinal);
 
         private void CreateGroup()
@@ -90,6 +89,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         }
 
         private bool HasFlag(ViewportSynchronizationFlags flag) => SelectedGroup?.Group.Flags.HasFlag(flag) == true;
+
         private void OnActiveViewportChanged(object? sender, ImagingViewportSelectionChangedEventArgs e) => RaiseCommandStates();
 
         private void RefreshGroups(Guid? selectedGroupId = null)

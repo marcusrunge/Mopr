@@ -3,10 +3,7 @@ using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
 using MarcusRunge.Mopr.Workbench.Services.Dicom.Models;
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 {
@@ -110,6 +107,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         }
 
         private static Point2D CloneFreehandPoint(Point2D point) => new() { X = point.X, Y = point.Y };
+
         private static string FormatFreehandStatistic(double? value) => value.HasValue ? value.Value.ToString("0.##", CultureInfo.CurrentCulture) : "-";
     }
 }

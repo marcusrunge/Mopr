@@ -1,5 +1,4 @@
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
-using Prism.Mvvm;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 {
@@ -23,8 +22,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public ViewportTransformSnapshot Snapshot => new(ZoomFactor, PanOffsetX, PanOffsetY, Rotation, IsFlippedHorizontally, IsFlippedVertically);
 
         public bool AddPan(double horizontalDelta, double verticalDelta) => double.IsFinite(horizontalDelta) && double.IsFinite(verticalDelta) && SetPan(PanOffsetX + horizontalDelta, PanOffsetY + verticalDelta);
+
         public bool FlipHorizontal() => SetHorizontalFlip(!IsFlippedHorizontally);
+
         public bool FlipVertical() => SetVerticalFlip(!IsFlippedVertically);
+
         public void Reset()
         {
             SetRotation(ViewportRotation.None);
@@ -40,8 +42,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         }
 
         public bool ResetPan() => SetPan(0.0, 0.0);
+
         public bool ResetRotation() => SetRotation(ViewportRotation.None);
+
         public bool RotateLeft() => SetRotation((ViewportRotation)(((int)Rotation + 270) % 360));
+
         public bool RotateRight() => SetRotation((ViewportRotation)(((int)Rotation + 90) % 360));
 
         public bool SetHorizontalFlip(bool value)
@@ -95,9 +100,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         }
 
         public (bool ZoomChanged, bool PanChanged) SetZoomAndPan(double zoomFactor, double panOffsetX, double panOffsetY) => (SetZoom(zoomFactor), SetPan(panOffsetX, panOffsetY));
+
         public bool ZoomIn(double zoomStep = DefaultZoomStep) => IsValidZoomStep(zoomStep) && SetZoom(ZoomFactor * zoomStep);
+
         public bool ZoomOut(double zoomStep = DefaultZoomStep) => IsValidZoomStep(zoomStep) && SetZoom(ZoomFactor / zoomStep);
+
         private static bool IsValidZoomStep(double zoomStep) => double.IsFinite(zoomStep) && zoomStep > 1.0;
+
         private static double NormalizeFiniteValue(double value) => double.IsFinite(value) ? value : 0.0;
     }
 }

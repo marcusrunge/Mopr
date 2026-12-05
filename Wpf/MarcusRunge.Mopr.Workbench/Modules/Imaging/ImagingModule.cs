@@ -2,10 +2,6 @@
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Services;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Views;
-using Prism.Ioc;
-using Prism.Modularity;
-using Prism.Navigation.Regions;
-using System;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging
 {
@@ -41,6 +37,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging
             containerRegistry.RegisterSingleton<IViewportSliceSynchronizationCompatibilityService, ViewportSliceSynchronizationCompatibilityService>();
             containerRegistry.RegisterDialog<UnsavedChangesDialogView, UnsavedChangesDialogViewModel>();
             containerRegistry.RegisterDialog<AnnotationEditorDialogView, AnnotationEditorDialogViewModel>();
+            containerRegistry.RegisterDialog<ReviewCreateDialogView, ReviewCreateDialogViewModel>();
             containerRegistry.RegisterForNavigation<ImageViewerView>();
             containerRegistry.RegisterForNavigation<ImagingCommandBarView>();
             containerRegistry.RegisterForNavigation<ImagingWorkbenchView>(NavigationNames.Imaging);

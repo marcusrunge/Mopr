@@ -1,8 +1,5 @@
 ﻿using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties;
-using Prism.Commands;
-using Prism.Dialogs;
-using Prism.Mvvm;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 {
@@ -24,8 +21,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         }
 
         public string Title => Resources.AnnotationEditor_Title;
+
         public bool CanCloseDialog() => true;
-        public void OnDialogClosed() { }
+
+        public void OnDialogClosed()
+        { }
+
         public void OnDialogOpened(IDialogParameters parameters) => Text = parameters.TryGetValue(TextParameterName, out string? text) ? text ?? string.Empty : string.Empty;
 
         private bool CanSave() => !string.IsNullOrWhiteSpace(Text) && Text.Trim().Length <= MaximumTextLength;

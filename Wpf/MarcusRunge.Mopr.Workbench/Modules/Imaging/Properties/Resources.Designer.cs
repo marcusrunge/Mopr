@@ -61,6 +61,60 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         }
         
         /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Cancel ähnelt.
+        /// </summary>
+        public static string AnnotationEditor_Cancel {
+            get {
+                return ResourceManager.GetString("AnnotationEditor_Cancel", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Edit annotation ähnelt.
+        /// </summary>
+        public static string AnnotationEditor_Edit {
+            get {
+                return ResourceManager.GetString("AnnotationEditor_Edit", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Edit text ähnelt.
+        /// </summary>
+        public static string AnnotationEditor_EditText {
+            get {
+                return ResourceManager.GetString("AnnotationEditor_EditText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Enter the annotation text. Line breaks are preserved. ähnelt.
+        /// </summary>
+        public static string AnnotationEditor_Instruction {
+            get {
+                return ResourceManager.GetString("AnnotationEditor_Instruction", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Create annotation ähnelt.
+        /// </summary>
+        public static string AnnotationEditor_Save {
+            get {
+                return ResourceManager.GetString("AnnotationEditor_Save", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Annotation ähnelt.
+        /// </summary>
+        public static string AnnotationEditor_Title {
+            get {
+                return ResourceManager.GetString("AnnotationEditor_Title", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die MOPR ähnelt.
         /// </summary>
         public static string App_Title {
@@ -547,6 +601,33 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         }
         
         /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Image position X ähnelt.
+        /// </summary>
+        public static string Measurement_AnnotationPositionX {
+            get {
+                return ResourceManager.GetString("Measurement_AnnotationPositionX", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Image position Y ähnelt.
+        /// </summary>
+        public static string Measurement_AnnotationPositionY {
+            get {
+                return ResourceManager.GetString("Measurement_AnnotationPositionY", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Text ähnelt.
+        /// </summary>
+        public static string Measurement_AnnotationText {
+            get {
+                return ResourceManager.GetString("Measurement_AnnotationText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Clear measurements ähnelt.
         /// </summary>
         public static string Measurement_ClearAll {
@@ -745,6 +826,15 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         }
         
         /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Circle-equivalent Ø ähnelt.
+        /// </summary>
+        public static string Measurement_EquivalentCircularDiameter {
+            get {
+                return ResourceManager.GetString("Measurement_EquivalentCircularDiameter", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Frame index ähnelt.
         /// </summary>
         public static string Measurement_FrameIndex {
@@ -786,6 +876,33 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         public static string Measurement_ListTitle {
             get {
                 return ResourceManager.GetString("Measurement_ListTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Diameter max. ähnelt.
+        /// </summary>
+        public static string Measurement_MaximumDiameter {
+            get {
+                return ResourceManager.GetString("Measurement_MaximumDiameter", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Diameter mean ähnelt.
+        /// </summary>
+        public static string Measurement_MeanDiameter {
+            get {
+                return ResourceManager.GetString("Measurement_MeanDiameter", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Diameter min. ähnelt.
+        /// </summary>
+        public static string Measurement_MinimumDiameter {
+            get {
+                return ResourceManager.GetString("Measurement_MinimumDiameter", resourceCulture);
             }
         }
         
@@ -1344,6 +1461,69 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         public static string PropertiesPanel_Tab_Measurements {
             get {
                 return ResourceManager.GetString("PropertiesPanel_Tab_Measurements", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Create review ähnelt.
+        /// </summary>
+        public static string Review_Create {
+            get {
+                return ResourceManager.GetString("Review_Create", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Open review center ähnelt.
+        /// </summary>
+        public static string Review_Open {
+            get {
+                return ResourceManager.GetString("Review_Open", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die open ähnelt.
+        /// </summary>
+        public static string Review_OpenCountSuffix {
+            get {
+                return ResourceManager.GetString("Review_OpenCountSuffix", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Refresh ähnelt.
+        /// </summary>
+        public static string Review_Refresh {
+            get {
+                return ResourceManager.GetString("Review_Refresh", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Review ähnelt.
+        /// </summary>
+        public static string Review_Title {
+            get {
+                return ResourceManager.GetString("Review_Title", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Describe the question or point that should be reviewed. ähnelt.
+        /// </summary>
+        public static string ReviewCreate_Instruction {
+            get {
+                return ResourceManager.GetString("ReviewCreate_Instruction", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Create review ähnelt.
+        /// </summary>
+        public static string ReviewCreate_Title {
+            get {
+                return ResourceManager.GetString("ReviewCreate_Title", resourceCulture);
             }
         }
         
@@ -2156,46 +2336,20 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
                 return ResourceManager.GetString("Workbench_Study_None", resourceCulture);
             }
         }
-        public static string AnnotationEditor_Title {
-            get {
-                return ResourceManager.GetString("AnnotationEditor_Title", resourceCulture);
-            }
+        public static string ReviewCreate_Action {
+            get { return ResourceManager.GetString("ReviewCreate_Action", resourceCulture); }
         }
-
-        public static string AnnotationEditor_Instruction {
-            get {
-                return ResourceManager.GetString("AnnotationEditor_Instruction", resourceCulture);
-            }
+        public static string ReviewCreate_Context {
+            get { return ResourceManager.GetString("ReviewCreate_Context", resourceCulture); }
         }
-
-        public static string AnnotationEditor_Save {
-            get {
-                return ResourceManager.GetString("AnnotationEditor_Save", resourceCulture);
-            }
+        public static string ReviewCreate_Position {
+            get { return ResourceManager.GetString("ReviewCreate_Position", resourceCulture); }
         }
-
-        public static string AnnotationEditor_Cancel {
-            get {
-                return ResourceManager.GetString("AnnotationEditor_Cancel", resourceCulture);
-            }
+        public static string ReviewCreate_Task {
+            get { return ResourceManager.GetString("ReviewCreate_Task", resourceCulture); }
         }
-        public static string AnnotationEditor_Edit {
-            get { return ResourceManager.GetString("AnnotationEditor_Edit", resourceCulture); }
-        }
-
-        public static string Measurement_AnnotationText {
-            get { return ResourceManager.GetString("Measurement_AnnotationText", resourceCulture); }
-        }
-
-        public static string Measurement_AnnotationPositionX {
-            get { return ResourceManager.GetString("Measurement_AnnotationPositionX", resourceCulture); }
-        }
-
-        public static string Measurement_AnnotationPositionY {
-            get { return ResourceManager.GetString("Measurement_AnnotationPositionY", resourceCulture); }
-        }
-        public static string AnnotationEditor_EditText {
-            get { return ResourceManager.GetString("AnnotationEditor_EditText", resourceCulture); }
+        public static string ReviewCreate_Frame {
+            get { return ResourceManager.GetString("ReviewCreate_Frame", resourceCulture); }
         }
     }
 }

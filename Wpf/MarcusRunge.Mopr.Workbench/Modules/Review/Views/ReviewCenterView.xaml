@@ -1,0 +1,41 @@
+﻿<UserControl x:Class="MarcusRunge.Mopr.Workbench.Modules.Review.Views.ReviewCenterView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:prism="http://prismlibrary.com/"
+             xmlns:properties="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Review.Properties"
+             xmlns:converters="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Review.Converters"
+             prism:ViewModelLocator.AutoWireViewModel="True" Background="#0D1318" Foreground="#E5EDF2">
+    <UserControl.Resources><converters:LocalizedEnumConverter x:Key="LocalizedEnumConverter" /></UserControl.Resources>
+    <Grid Margin="14">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,12">
+            <Button DockPanel.Dock="Right" Width="120" Height="36" Command="{Binding RefreshCommand}" Content="{x:Static properties:Resources.ReviewCenter_Refresh}"/>
+            <StackPanel><TextBlock Text="{Binding Title}" FontSize="22" FontWeight="SemiBold"/><TextBlock Text="{x:Static properties:Resources.ReviewCenter_Subtitle}" Foreground="#91A2AE"/></StackPanel>
+        </DockPanel>
+        <UniformGrid Grid.Row="1" Columns="5" Margin="0,0,0,12">
+            <Button Height="50" Margin="0,0,5,0" Command="{Binding SelectQueueCommand}" CommandParameter="ResponseRequired"><StackPanel><TextBlock Text="{x:Static properties:Resources.ReviewCenter_ResponseRequired}"/><TextBlock Text="{Binding ResponseRequiredFromMe.Count}" Foreground="#7FDDE8" HorizontalAlignment="Center"/></StackPanel></Button>
+            <Button Height="50" Margin="0,0,5,0" Command="{Binding SelectQueueCommand}" CommandParameter="Assigned"><StackPanel><TextBlock Text="{x:Static properties:Resources.ReviewCenter_Assigned}"/><TextBlock Text="{Binding AssignedToMe.Count}" Foreground="#7FDDE8" HorizontalAlignment="Center"/></StackPanel></Button>
+            <Button Height="50" Margin="0,0,5,0" Command="{Binding SelectQueueCommand}" CommandParameter="Created"><StackPanel><TextBlock Text="{x:Static properties:Resources.ReviewCenter_Created}"/><TextBlock Text="{Binding CreatedByMe.Count}" Foreground="#7FDDE8" HorizontalAlignment="Center"/></StackPanel></Button>
+            <Button Height="50" Margin="0,0,5,0" Command="{Binding SelectQueueCommand}" CommandParameter="Overdue"><StackPanel><TextBlock Text="{x:Static properties:Resources.ReviewCenter_Overdue}"/><TextBlock Text="{Binding OverdueResponses.Count}" Foreground="#FFB65C" HorizontalAlignment="Center"/></StackPanel></Button>
+            <Button Height="50" Command="{Binding SelectQueueCommand}" CommandParameter="Closed"><StackPanel><TextBlock Text="{x:Static properties:Resources.ReviewCenter_Closed}"/><TextBlock Text="{Binding RecentlyClosed.Count}" Foreground="#91A2AE" HorizontalAlignment="Center"/></StackPanel></Button>
+        </UniformGrid>
+        <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="300"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Border Background="#10181E" BorderBrush="#26333D" BorderThickness="1" CornerRadius="5">
+                <Grid><Grid.RowDefinitions><RowDefinition Height="44"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <Border Background="#131E25" Padding="12"><TextBlock Text="{Binding CurrentQueueTitle}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/></Border>
+                    <ListBox Grid.Row="1" ItemsSource="{Binding CurrentQueue}" SelectedItem="{Binding SelectedReview}" Background="Transparent" BorderThickness="0">
+                        <ListBox.ItemTemplate><DataTemplate><Border Padding="10" Margin="4" Background="#162129" CornerRadius="4"><StackPanel><TextBlock Text="{Binding SubjectDisplayTextSnapshot}" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Margin="0,5,0,0" Foreground="#91A2AE" FontSize="11" TextTrimming="CharacterEllipsis"><Run Text="{x:Static properties:Resources.ReviewCenter_Series}"/><Run Text=" "/><Run Text="{Binding Subject.SeriesInstanceUid, Mode=OneWay}"/></TextBlock><TextBlock Foreground="#91A2AE" FontSize="11"><Run Text="{x:Static properties:Resources.ReviewCenter_Frame}"/><Run Text=" "/><Run Text="{Binding Subject.FrameIndex, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding State, Mode=OneWay, Converter={StaticResource LocalizedEnumConverter}}"/><Run Text=" · "/><Run Text="{Binding Comments.Count, Mode=OneWay}"/><Run Text=" "/><Run Text="{x:Static properties:Resources.ReviewCenter_Contributions}"/></TextBlock></StackPanel></Border></DataTemplate></ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+            <Border Grid.Column="2" Background="#10181E" BorderBrush="#26333D" BorderThickness="1" CornerRadius="5" Padding="14">
+                <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <StackPanel><TextBlock Text="{Binding SelectedReview.SubjectDisplayTextSnapshot, TargetNullValue={x:Static properties:Resources.ReviewCenter_NoSelection}}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Margin="0,4,0,0" Foreground="#91A2AE"><Run Text="{Binding SelectedReview.State, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding SelectedReview.Priority, Mode=OneWay}"/></TextBlock></StackPanel>
+                    <Border Grid.Row="1" Margin="0,12,0,8" Padding="10" Background="#131E25" CornerRadius="4"><StackPanel><TextBlock Text="{x:Static properties:Resources.ReviewCenter_Context}" Foreground="#7FDDE8" FontSize="10"/><TextBlock Margin="0,4,0,0" Text="{Binding SelectedReview.Subject.StudyInstanceUid}" TextTrimming="CharacterEllipsis" ToolTip="{Binding SelectedReview.Subject.StudyInstanceUid}"/><TextBlock Text="{Binding SelectedReview.Subject.SeriesInstanceUid}" TextTrimming="CharacterEllipsis" ToolTip="{Binding SelectedReview.Subject.SeriesInstanceUid}"/><TextBlock><Run Text="{x:Static properties:Resources.ReviewCenter_Frame}"/><Run Text=" "/><Run Text="{Binding SelectedReview.Subject.FrameIndex, Mode=OneWay}"/></TextBlock></StackPanel></Border>
+                    <ListBox Grid.Row="2" ItemsSource="{Binding SelectedReview.Comments}" Background="Transparent" BorderThickness="0"><ListBox.ItemTemplate><DataTemplate><Border Margin="0,0,0,7" Padding="10" Background="#162129" CornerRadius="4"><StackPanel><TextBlock Foreground="#91A2AE" FontSize="11"><Run Text="{x:Static properties:Resources.ReviewCenter_User}"/><Run Text=" #"/><Run Text="{Binding AuthorUserId, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding CreatedAtUtc, Mode=OneWay}"/></TextBlock><TextBlock Margin="0,4,0,0" Text="{Binding Text}" TextWrapping="Wrap"/></StackPanel></Border></DataTemplate></ListBox.ItemTemplate></ListBox>
+                    <Grid Grid.Row="3" Margin="0,8,0,0"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions><TextBox MinHeight="70" AcceptsReturn="True" TextWrapping="Wrap" Text="{Binding CommentText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/><Grid Grid.Row="1" Margin="0,8,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><Button Width="125" Height="36" Command="{Binding SendCommentCommand}" Content="{x:Static properties:Resources.ReviewCenter_Send}"/><Button Grid.Column="1" MinWidth="120" Height="36" Margin="6,0,0,0" Command="{Binding ResolveCommand}" Content="{x:Static properties:Resources.ReviewCenter_Resolve}"/><Button Grid.Column="2" Width="90" Height="36" Margin="6,0,0,0" Command="{Binding CloseCommand}" Content="{x:Static properties:Resources.ReviewCenter_Close}"/><Button Grid.Column="3" MinWidth="110" Height="36" Margin="6,0,0,0" Command="{Binding ReopenCommand}" Content="{x:Static properties:Resources.ReviewCenter_Reopen}"/></Grid></Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

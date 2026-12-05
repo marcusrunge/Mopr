@@ -11,6 +11,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Contexts
         internal DbSet<ReviewThreadEntity> ReviewThreads => Set<ReviewThreadEntity>();
         internal DbSet<ReviewCommentEntity> ReviewComments => Set<ReviewCommentEntity>();
         internal DbSet<ReviewEventEntity> ReviewEvents => Set<ReviewEventEntity>();
+        internal DbSet<ReviewParticipantEntity> ReviewParticipants => Set<ReviewParticipantEntity>();
         internal DbSet<Series> Series => Set<Series>();
         internal DbSet<Study> Studies => Set<Study>();
         internal DbSet<UnrealObject> UnrealObjects => Set<UnrealObject>();

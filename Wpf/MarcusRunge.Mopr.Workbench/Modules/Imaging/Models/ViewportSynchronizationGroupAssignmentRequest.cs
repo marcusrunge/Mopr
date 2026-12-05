@@ -1,5 +1,3 @@
-using System;
-
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Models
 {
     public sealed record ViewportSynchronizationGroupAssignmentRequest(string ViewportId, Guid GroupId)

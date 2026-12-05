@@ -38,6 +38,15 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
             return [.. entities.Select(Map)];
         }
 
+        public async Task<IReadOnlyList<ReviewThread>> GetWorkspaceForUserAsync(int userId, DateTime recentlyClosedSinceUtc, CancellationToken cancellationToken)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(userId);
+            DateTime normalizedSinceUtc = recentlyClosedSinceUtc.Kind == DateTimeKind.Utc ? recentlyClosedSinceUtc : recentlyClosedSinceUtc.ToUniversalTime();
+            await using var context = Base.CreateDbContext();
+            List<ReviewThreadEntity> entities = await Query(context).Where(value => value.ResponseRequiredFromUserId == userId || value.AssignedToUserId == userId || value.CreatedByUserId == userId || value.State == ReviewState.Closed && value.ClosedAtUtc >= normalizedSinceUtc && (value.ClosedByUserId == userId || value.AssignedToUserId == userId || value.CreatedByUserId == userId)).OrderByDescending(value => value.Priority).ThenBy(value => value.ResponseDueAtUtc == null).ThenBy(value => value.ResponseDueAtUtc).ThenByDescending(value => value.CreatedAtUtc).ToListAsync(cancellationToken);
+            return [.. entities.Select(Map)];
+        }
+
         public async Task AddAsync(ReviewThread thread, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(thread);
@@ -56,6 +65,13 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
             ReviewThreadEntity entity = await context.ReviewThreads.Include(value => value.Comments).Include(value => value.Events).SingleOrDefaultAsync(value => value.EntityId == thread.Id, cancellationToken) ?? throw new KeyNotFoundException($"Review thread '{thread.Id}' was not found.");
             if (entity.Version != expectedVersion) throw new DbUpdateConcurrencyException($"Review thread '{thread.Id}' changed concurrently. Expected version {expectedVersion}, current version {entity.Version}.");
             Apply(thread, entity);
+            HashSet<Guid> persistedParticipantIds = [.. entity.Participants.Select(value => value.EntityId)];
+            foreach (ReviewParticipant participant in thread.Participants.Where(value => !persistedParticipantIds.Contains(value.Id))) entity.Participants.Add(Map(participant));
+            foreach (ReviewParticipantEntity participant in entity.Participants)
+            {
+                ReviewParticipant? source = thread.Participants.FirstOrDefault(value => value.Id == participant.EntityId);
+                if (source is not null) { participant.Role = source.Role; participant.IncludeInMyReviews = source.IncludeInMyReviews; }
+            }
             HashSet<Guid> persistedCommentIds = [.. entity.Comments.Select(value => value.EntityId)];
             foreach (ReviewComment comment in thread.Comments.Where(value => !persistedCommentIds.Contains(value.Id))) entity.Comments.Add(Map(comment));
             int actorUserId = thread.ClosedByUserId ?? thread.ResolvedByUserId ?? (thread.Comments.Count > 0 ? thread.Comments[^1].AuthorUserId : thread.CreatedByUserId);
@@ -67,16 +83,18 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         protected override void OnCreate(IPersistenceBase @base) => _base = @base;
         protected override Task OnCreateAsync(IPersistenceBase @base, CancellationToken cancellationToken) => Task.CompletedTask;
 
-        private static IQueryable<ReviewThreadEntity> Query(Contexts.PersistenceDbContext context) => context.ReviewThreads.AsNoTracking().Include(value => value.Comments.OrderBy(comment => comment.CreatedAtUtc));
+        private static IQueryable<ReviewThreadEntity> Query(Contexts.PersistenceDbContext context) => context.ReviewThreads.AsNoTracking().Include(value => value.Comments.OrderBy(comment => comment.CreatedAtUtc)).Include(value => value.Participants);
         private static ReviewThread Map(ReviewThreadEntity value) => new()
         {
             Id = value.EntityId,
             Subject = new ReviewSubjectReference { SubjectType = value.SubjectType, SubjectEntityId = value.SubjectEntityId, StudyInstanceUid = value.StudyInstanceUid, SeriesInstanceUid = value.SeriesInstanceUid, SopInstanceUid = value.SopInstanceUid, FrameIndex = value.FrameIndex },
             SubjectDisplayTextSnapshot = value.SubjectDisplayTextSnapshot, State = value.State, Priority = value.Priority, CreatedByUserId = value.CreatedByUserId, CreatedAtUtc = value.CreatedAtUtc, AssignedToUserId = value.AssignedToUserId, ResponseRequiredFromUserId = value.ResponseRequiredFromUserId, ResponseDueAtUtc = value.ResponseDueAtUtc, ResolvedByUserId = value.ResolvedByUserId, ResolvedAtUtc = value.ResolvedAtUtc, ClosedByUserId = value.ClosedByUserId, ClosedAtUtc = value.ClosedAtUtc, Version = value.Version,
-            Comments = [.. value.Comments.OrderBy(comment => comment.CreatedAtUtc).Select(comment => new ReviewComment { Id = comment.EntityId, ThreadId = value.EntityId, AuthorUserId = comment.AuthorUserId, CreatedAtUtc = comment.CreatedAtUtc, Text = comment.Text })]
+            Comments = [.. value.Comments.OrderBy(comment => comment.CreatedAtUtc).Select(comment => new ReviewComment { Id = comment.EntityId, ThreadId = value.EntityId, AuthorUserId = comment.AuthorUserId, CreatedAtUtc = comment.CreatedAtUtc, Text = comment.Text })],
+            Participants = [.. value.Participants.Select(participant => new ReviewParticipant { Id = participant.EntityId, UserId = participant.UserId, Role = participant.Role, IncludeInMyReviews = participant.IncludeInMyReviews, AddedAtUtc = participant.AddedAtUtc, AddedByUserId = participant.AddedByUserId })]
         };
-        private static ReviewThreadEntity Map(ReviewThread value) { var entity = new ReviewThreadEntity { EntityId = value.Id, Comments = [.. value.Comments.Select(Map)] }; Apply(value, entity); return entity; }
+        private static ReviewThreadEntity Map(ReviewThread value) { var entity = new ReviewThreadEntity { EntityId = value.Id, Comments = [.. value.Comments.Select(Map)], Participants = [.. value.Participants.Select(Map)] }; Apply(value, entity); return entity; }
         private static ReviewCommentEntity Map(ReviewComment value) => new() { EntityId = value.Id, AuthorUserId = value.AuthorUserId, CreatedAtUtc = value.CreatedAtUtc, Text = value.Text };
+        private static ReviewParticipantEntity Map(ReviewParticipant value) => new() { EntityId = value.Id, UserId = value.UserId, Role = value.Role, IncludeInMyReviews = value.IncludeInMyReviews, AddedAtUtc = value.AddedAtUtc, AddedByUserId = value.AddedByUserId };
         private static void Apply(ReviewThread source, ReviewThreadEntity target) { target.SubjectType = source.Subject.SubjectType; target.SubjectEntityId = source.Subject.SubjectEntityId; target.StudyInstanceUid = source.Subject.StudyInstanceUid; target.SeriesInstanceUid = source.Subject.SeriesInstanceUid; target.SopInstanceUid = source.Subject.SopInstanceUid; target.FrameIndex = source.Subject.FrameIndex; target.SubjectDisplayTextSnapshot = source.SubjectDisplayTextSnapshot; target.State = source.State; target.Priority = source.Priority; target.CreatedByUserId = source.CreatedByUserId; target.CreatedAtUtc = source.CreatedAtUtc; target.AssignedToUserId = source.AssignedToUserId; target.ResponseRequiredFromUserId = source.ResponseRequiredFromUserId; target.ResponseDueAtUtc = source.ResponseDueAtUtc; target.ResolvedByUserId = source.ResolvedByUserId; target.ResolvedAtUtc = source.ResolvedAtUtc; target.ClosedByUserId = source.ClosedByUserId; target.ClosedAtUtc = source.ClosedAtUtc; target.Version = source.Version; }
         private static ReviewEventEntity CreateEvent(int actorUserId, string eventType, ReviewThread thread) => new() { EntityId = Guid.NewGuid(), ActorUserId = actorUserId, OccurredAtUtc = DateTime.UtcNow, EventType = eventType, DataJson = JsonSerializer.Serialize(new { thread.State, thread.Priority, thread.AssignedToUserId, thread.ResponseRequiredFromUserId, thread.Version }) };
     }

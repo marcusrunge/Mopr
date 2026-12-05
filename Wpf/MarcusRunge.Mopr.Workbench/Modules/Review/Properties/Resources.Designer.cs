@@ -59,5 +59,143 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.Properties {
                 resourceCulture = value;
             }
         }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Assigned to me ähnelt.
+        /// </summary>
+        public static string ReviewCenter_Assigned {
+            get {
+                return ResourceManager.GetString("ReviewCenter_Assigned", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Close ähnelt.
+        /// </summary>
+        public static string ReviewCenter_Close {
+            get {
+                return ResourceManager.GetString("ReviewCenter_Close", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Recently closed ähnelt.
+        /// </summary>
+        public static string ReviewCenter_Closed {
+            get {
+                return ResourceManager.GetString("ReviewCenter_Closed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Created by me ähnelt.
+        /// </summary>
+        public static string ReviewCenter_Created {
+            get {
+                return ResourceManager.GetString("ReviewCenter_Created", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Frame ähnelt.
+        /// </summary>
+        public static string ReviewCenter_Frame {
+            get {
+                return ResourceManager.GetString("ReviewCenter_Frame", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Select a review to view its discussion. ähnelt.
+        /// </summary>
+        public static string ReviewCenter_NoSelection {
+            get {
+                return ResourceManager.GetString("ReviewCenter_NoSelection", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Overdue ähnelt.
+        /// </summary>
+        public static string ReviewCenter_Overdue {
+            get {
+                return ResourceManager.GetString("ReviewCenter_Overdue", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Refresh ähnelt.
+        /// </summary>
+        public static string ReviewCenter_Refresh {
+            get {
+                return ResourceManager.GetString("ReviewCenter_Refresh", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Reopen ähnelt.
+        /// </summary>
+        public static string ReviewCenter_Reopen {
+            get {
+                return ResourceManager.GetString("ReviewCenter_Reopen", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Mark resolved ähnelt.
+        /// </summary>
+        public static string ReviewCenter_Resolve {
+            get {
+                return ResourceManager.GetString("ReviewCenter_Resolve", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Response required ähnelt.
+        /// </summary>
+        public static string ReviewCenter_ResponseRequired {
+            get {
+                return ResourceManager.GetString("ReviewCenter_ResponseRequired", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Send response ähnelt.
+        /// </summary>
+        public static string ReviewCenter_Send {
+            get {
+                return ResourceManager.GetString("ReviewCenter_Send", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Personal reviews, response requirements, and discussions ähnelt.
+        /// </summary>
+        public static string ReviewCenter_Subtitle {
+            get {
+                return ResourceManager.GetString("ReviewCenter_Subtitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Review center ähnelt.
+        /// </summary>
+        public static string ReviewCenter_Title {
+            get {
+                return ResourceManager.GetString("ReviewCenter_Title", resourceCulture);
+            }
+        }
+        public static string ReviewCenter_Context {
+            get { return ResourceManager.GetString("ReviewCenter_Context", resourceCulture); }
+        }
+        public static string ReviewCenter_Series {
+            get { return ResourceManager.GetString("ReviewCenter_Series", resourceCulture); }
+        }
+        public static string ReviewCenter_Contributions {
+            get { return ResourceManager.GetString("ReviewCenter_Contributions", resourceCulture); }
+        }
+        public static string ReviewCenter_User {
+            get { return ResourceManager.GetString("ReviewCenter_User", resourceCulture); }
+        }
     }
 }

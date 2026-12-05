@@ -16,7 +16,7 @@ partial class PersistenceDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204222942_AddReviewPersistence";
+    public override string LastMigrationId => "20261205165031_AddReviewParticipants";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -279,6 +279,50 @@ partial class PersistenceDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ReviewThreadId");
 
                 b.ToTable("ReviewEvents");
+            });
+
+        modelBuilder.Entity("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.ReviewParticipantEntity", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("AddedAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("AddedByUserId")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("EntityId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<bool>("IncludeInMyReviews")
+                    .HasColumnType("bit");
+
+                b.Property<int>("ReviewThreadId")
+                    .HasColumnType("int");
+
+                b.Property<int>("Role")
+                    .HasColumnType("int");
+
+                b.Property<int>("UserId")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AddedByUserId");
+
+                b.HasIndex("EntityId")
+                    .IsUnique();
+
+                b.HasIndex("ReviewThreadId", "UserId")
+                    .IsUnique();
+
+                b.HasIndex("UserId", "IncludeInMyReviews");
+
+                b.ToTable("ReviewParticipants");
             });
 
         modelBuilder.Entity("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.ReviewThreadEntity", b =>
@@ -737,6 +781,29 @@ partial class PersistenceDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("ReviewThread");
             });
 
+        modelBuilder.Entity("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.ReviewParticipantEntity", b =>
+            {
+                b.HasOne("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.User", null)
+                    .WithMany()
+                    .HasForeignKey("AddedByUserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.ReviewThreadEntity", "ReviewThread")
+                    .WithMany("Participants")
+                    .HasForeignKey("ReviewThreadId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("ReviewThread");
+            });
+
         modelBuilder.Entity("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.ReviewThreadEntity", b =>
             {
                 b.HasOne("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.User", null)
@@ -853,6 +920,8 @@ partial class PersistenceDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Comments");
 
                 b.Navigation("Events");
+
+                b.Navigation("Participants");
             });
 
         modelBuilder.Entity("MarcusRunge.Mopr.Workbench.Services.Persistence.Entities.Series", b =>

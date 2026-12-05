@@ -1,14 +1,13 @@
 ﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
-using System;
-using System.Linq;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 {
     public sealed partial class ViewportMeasurementViewModel
     {
         private AnnotationMeasurementData? _annotationEditSnapshot;
+
         /// <summary>Gets the annotation anchor X coordinate in image space.</summary>
         public double AnnotationImageX => _annotationData?.Location.X ?? 0;
 

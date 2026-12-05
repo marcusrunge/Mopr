@@ -1,4 +1,4 @@
-namespace MarcusRunge.Mopr.Workbench.Services.Review.Contracts
+﻿namespace MarcusRunge.Mopr.Workbench.Services.Review.Contracts
 {
     public interface IReview
     {
@@ -11,5 +11,8 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Contracts
         /// Gets the review service.
         /// </summary> 
         IReviewService? ReviewService { get; }
+
+        /// <summary>Gets the personal review workspace query service.</summary>
+        IReviewWorkspaceService? WorkspaceService { get; }
     }
 }

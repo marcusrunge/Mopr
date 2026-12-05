@@ -1,5 +1,4 @@
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Models;
-using System;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;

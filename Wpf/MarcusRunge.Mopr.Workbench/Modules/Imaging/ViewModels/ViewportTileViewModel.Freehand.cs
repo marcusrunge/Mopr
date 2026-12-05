@@ -1,7 +1,6 @@
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Services;
-using System;
 using System.Collections.ObjectModel;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels

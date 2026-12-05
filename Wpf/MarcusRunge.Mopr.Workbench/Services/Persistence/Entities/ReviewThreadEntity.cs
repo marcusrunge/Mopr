@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 
 namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Entities
 {
@@ -27,5 +27,6 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Entities
         public int Version { get; set; }
         public ICollection<ReviewCommentEntity> Comments { get; set; } = [];
         public ICollection<ReviewEventEntity> Events { get; set; } = [];
+        public ICollection<ReviewParticipantEntity> Participants { get; set; } = [];
     }
 }

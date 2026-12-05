@@ -785,5 +785,14 @@ namespace MarcusRunge.Mopr.Workbench.Contracts.Properties {
         public static string ReviewSubjectType_Measurement {
             get { return ResourceManager.GetString("ReviewSubjectType_Measurement", resourceCulture); }
         }
+        public static string ReviewParticipantRole_Creator {
+            get { return ResourceManager.GetString("ReviewParticipantRole_Creator", resourceCulture); }
+        }
+        public static string ReviewParticipantRole_Assignee {
+            get { return ResourceManager.GetString("ReviewParticipantRole_Assignee", resourceCulture); }
+        }
+        public static string ReviewParticipantRole_Contributor {
+            get { return ResourceManager.GetString("ReviewParticipantRole_Contributor", resourceCulture); }
+        }
     }
 }

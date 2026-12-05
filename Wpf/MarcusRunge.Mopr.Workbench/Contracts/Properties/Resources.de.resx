@@ -316,4 +316,13 @@
   <data name="ReviewSubjectType_Measurement" xml:space="preserve">
     <value>Messung</value>
   </data>
+  <data name="ReviewParticipantRole_Creator" xml:space="preserve">
+    <value>Ersteller</value>
+  </data>
+  <data name="ReviewParticipantRole_Assignee" xml:space="preserve">
+    <value>Zugewiesener</value>
+  </data>
+  <data name="ReviewParticipantRole_Contributor" xml:space="preserve">
+    <value>Beteiligter</value>
+  </data>
 </root>

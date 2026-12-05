@@ -14,5 +14,8 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>A list of measurements for the specified instance.</returns>
         Task<IList<Measurement>> GetByInstanceIdAsync(int instanceId, CancellationToken cancellationToken = default);
+
+        /// <summary>Gets a measurement and its complete DICOM parent context by stable entity ID.</summary>
+        Task<Measurement?> GetByEntityIdAsync(Guid entityId, CancellationToken cancellationToken = default);
     }
 }

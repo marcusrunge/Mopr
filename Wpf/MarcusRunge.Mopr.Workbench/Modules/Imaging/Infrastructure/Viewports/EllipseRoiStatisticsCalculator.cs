@@ -1,6 +1,5 @@
 ﻿using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Services.Dicom.Models;
-using System;
 using System.Windows;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports

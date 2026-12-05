@@ -796,4 +796,40 @@
   <data name="AnnotationEditor_EditText" xml:space="preserve">
     <value>Edit text</value>
   </data>
+  <data name="Review_Title" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="Review_OpenCountSuffix" xml:space="preserve">
+    <value>open</value>
+  </data>
+  <data name="Review_Create" xml:space="preserve">
+    <value>Create review</value>
+  </data>
+  <data name="Review_Open" xml:space="preserve">
+    <value>Open review center</value>
+  </data>
+  <data name="Review_Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="ReviewCreate_Title" xml:space="preserve">
+    <value>Create review</value>
+  </data>
+  <data name="ReviewCreate_Instruction" xml:space="preserve">
+    <value>Describe the question or point that should be reviewed.</value>
+  </data>
+  <data name="ReviewCreate_Action" xml:space="preserve">
+    <value>Open review</value>
+  </data>
+  <data name="ReviewCreate_Context" xml:space="preserve">
+    <value>DICOM context</value>
+  </data>
+  <data name="ReviewCreate_Position" xml:space="preserve">
+    <value>Position</value>
+  </data>
+  <data name="ReviewCreate_Task" xml:space="preserve">
+    <value>Review request</value>
+  </data>
+  <data name="ReviewCreate_Frame" xml:space="preserve">
+    <value>Frame</value>
+  </data>
 </root>

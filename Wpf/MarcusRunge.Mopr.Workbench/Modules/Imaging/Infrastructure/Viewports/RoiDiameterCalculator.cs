@@ -1,11 +1,9 @@
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports
 {
-    internal enum RoiDiameterUnit { Pixels, Millimeters }
+    internal enum RoiDiameterUnit
+    { Pixels, Millimeters }
 
     internal readonly record struct RoiDiameterStatistics(double MinimumFeret, double MaximumFeret, double MeanFeret, double EquivalentCircular, RoiDiameterUnit Unit)
     {
@@ -102,7 +100,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports
         }
 
         private static double Cross(Point2D origin, Point2D left, Point2D right) => (left.X - origin.X) * (right.Y - origin.Y) - (left.Y - origin.Y) * (right.X - origin.X);
+
         private static RoiDiameterUnit GetUnit(double? x, double? y) => HasPixelSpacing(x, y) ? RoiDiameterUnit.Millimeters : RoiDiameterUnit.Pixels;
+
         private static bool HasPixelSpacing(double? x, double? y) => x.HasValue && y.HasValue && double.IsFinite(x.Value) && double.IsFinite(y.Value) && x.Value > 0 && y.Value > 0;
     }
 }

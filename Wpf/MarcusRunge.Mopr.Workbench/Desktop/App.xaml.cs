@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Application.Administration;
+﻿using MarcusRunge.Mopr.Workbench.Application.Administration;
 using MarcusRunge.Mopr.Workbench.Application.Configuration;
 using MarcusRunge.Mopr.Workbench.Application.Diagnostics;
 using MarcusRunge.Mopr.Workbench.Application.Identity;
@@ -18,6 +18,8 @@ using MarcusRunge.Mopr.Workbench.Modules.Imaging;
 using MarcusRunge.Mopr.Workbench.Modules.Import;
 using MarcusRunge.Mopr.Workbench.Modules.Miras;
 using MarcusRunge.Mopr.Workbench.Modules.Review;
+using MarcusRunge.Mopr.Workbench.Modules.Review.Contracts;
+using MarcusRunge.Mopr.Workbench.Modules.Review.Services;
 using MarcusRunge.Mopr.Workbench.Modules.Setup;
 using MarcusRunge.Mopr.Workbench.Modules.Studies;
 using MarcusRunge.Mopr.Workbench.Services.Application;
@@ -147,6 +149,10 @@ namespace MarcusRunge.Mopr.Workbench
 
         protected override void RegisterTypes(IContainerRegistry containerRegistry)
         {
+            // The shell resolves MainWindowViewModel before Prism initializes modules.
+            // Register the review tool-window service at the application boundary.
+            containerRegistry.RegisterSingleton<IReviewWindowService, ReviewWindowService>();
+
             ArgumentNullException.ThrowIfNull(containerRegistry);
 
             // Application-wide infrastructure is registered first because all

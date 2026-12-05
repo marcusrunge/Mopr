@@ -39,6 +39,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts
         /// <returns>A task representing the asynchronous operation.</returns>
         Task<IReadOnlyList<ReviewThread>> GetResponseRequiredForUserAsync(int userId, CancellationToken cancellationToken);
 
+        /// <summary>Gets all review threads relevant to the personal workspace of one persistent user.</summary>
+        Task<IReadOnlyList<ReviewThread>> GetWorkspaceForUserAsync(int userId, DateTime recentlyClosedSinceUtc, CancellationToken cancellationToken);
+
         /// <summary>
         /// Updates a review thread in the repository.
         /// </summary>

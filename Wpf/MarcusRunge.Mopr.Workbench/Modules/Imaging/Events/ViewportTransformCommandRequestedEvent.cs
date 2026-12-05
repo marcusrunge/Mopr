@@ -1,5 +1,3 @@
-using Prism.Events;
-
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Events
 {
     public enum ViewportTransformCommand

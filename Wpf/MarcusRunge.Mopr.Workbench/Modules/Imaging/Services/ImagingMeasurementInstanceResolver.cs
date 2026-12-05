@@ -2,8 +2,6 @@ using MarcusRunge.Mopr.Workbench.Contracts.Models;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Services.Dicom.Models;
-using System;
-using System.Linq;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
 {

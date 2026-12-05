@@ -1,7 +1,5 @@
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Models;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties;
-using Prism.Commands;
-using Prism.Dialogs;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 {

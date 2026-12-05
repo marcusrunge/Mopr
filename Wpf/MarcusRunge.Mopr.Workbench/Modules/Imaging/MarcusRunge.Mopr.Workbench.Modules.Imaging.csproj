@@ -1,8 +1,9 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net11.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
+	<ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Infrastructure\Converters\**" />
@@ -18,6 +19,8 @@
     <ProjectReference Include="..\..\Core\MarcusRunge.Mopr.Workbench.Core.csproj" />
     <ProjectReference Include="..\..\Services\Application\MarcusRunge.Mopr.Workbench.Services.Application.csproj" />
     <ProjectReference Include="..\..\Services\Core\MarcusRunge.Mopr.Workbench.Services.Core.csproj" />
+    <ProjectReference Include="..\..\Services\Review\MarcusRunge.Mopr.Workbench.Services.Review.csproj" />
+    <ProjectReference Include="..\Review\MarcusRunge.Mopr.Workbench.Modules.Review.csproj" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Update="Properties\Resources.resx">

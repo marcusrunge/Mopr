@@ -6,10 +6,7 @@ using MarcusRunge.Mopr.Workbench.Core.Mvvm;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties;
 using MarcusRunge.Mopr.Workbench.Services.Dicom.Models;
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 {
@@ -288,6 +285,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         /// Gets a validated snapshot of the rectangle's canonical image-coordinate geometry.
         /// </summary>
         public PolygonMeasurementData? PolygonData => _polygonData?.CreateValidatedCopy();
+
         public IReadOnlyList<Point2D> PolygonDraftPoints => [.. _polygonDraftPoints.Select(point => new Point2D { X = point.X, Y = point.Y })];
         public bool CanCompletePolygon => MeasurementType == MeasurementType.Polygon && _polygonDraftPoints.Count >= 3;
         public bool IsPolygonEditing => _isPolygonEditing;
@@ -679,7 +677,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             (MeasurementType.Ellipse, EllipseMeasurementData ellipse) => CreateLoadedEllipse(entityId, ellipse, title, description, createdAtUtc, modifiedAtUtc),
             (MeasurementType.Rectangle, RectangleMeasurementData rectangle) => CreateLoadedRectangle(entityId, rectangle, title, description, createdAtUtc, modifiedAtUtc),
             (MeasurementType.Polygon, PolygonMeasurementData polygon) => CreateLoadedPolygon(entityId, polygon, title, description, createdAtUtc, modifiedAtUtc),
-                (MeasurementType.Freehand, FreehandMeasurementData freehand) => CreateLoadedFreehand(entityId, freehand, title, description, createdAtUtc, modifiedAtUtc),
+            (MeasurementType.Freehand, FreehandMeasurementData freehand) => CreateLoadedFreehand(entityId, freehand, title, description, createdAtUtc, modifiedAtUtc),
             (MeasurementType.Annotation, AnnotationMeasurementData annotation) => CreateLoadedAnnotation(entityId, annotation, title, description, createdAtUtc, modifiedAtUtc),
             _ => throw new NotSupportedException($"Measurement type '{measurementType}' does not match a supported measurement data type.")
         };

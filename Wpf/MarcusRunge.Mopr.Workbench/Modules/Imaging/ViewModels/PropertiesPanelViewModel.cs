@@ -1,16 +1,17 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
+using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Models.Review;
+using MarcusRunge.Mopr.Workbench.Core;
 using MarcusRunge.Mopr.Workbench.Core.Mvvm;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties;
+using MarcusRunge.Mopr.Workbench.Modules.Review.Contracts;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Services;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Services.Dicom.Models;
-using Prism.Commands;
-using Prism.Dialogs;
-using System;
+using MarcusRunge.Mopr.Workbench.Services.Review.Contracts;
 using System.Collections;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
@@ -20,12 +21,19 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
     public sealed class PropertiesPanelViewModel : ViewModelBase
     {
         private const string AnnotationEditorDialogName = "AnnotationEditorDialogView";
+        private const string ReviewCreateDialogName = "ReviewCreateDialogView";
         private readonly ICore _core;
         private readonly IDialogService _dialogService;
         private readonly IImagingMeasurementContext _measurementContext;
+        private readonly IReviewService _reviewService;
+        private readonly IReviewWindowService _reviewWindowService;
+        private readonly CancellationToken _applicationStopping;
         private int _currentSlice = 1;
         private DelegateCommand<IList?>? _deleteSelectedMeasurementsCommand;
-        private DelegateCommand? _editAnnotationCommand;
+        private DelegateCommand? _createReviewCommand, _editAnnotationCommand, _openReviewCenterCommand, _refreshReviewsCommand;
+        private IReadOnlyList<ReviewThread> _selectedMeasurementReviews = [];
+        private string _reviewErrorMessage = string.Empty;
+        private bool _isReviewBusy;
         private PropertyItemViewModel? _ellipseAverageProperty, _ellipseMajorAxisProperty, _ellipseMaximumProperty, _ellipseMinimumProperty, _ellipseMinorAxisProperty, _ellipseOrientationProperty, _ellipsePixelCountProperty;
         private PropertyItemViewModel? _freehandAreaProperty, _freehandAverageProperty, _freehandMaximumProperty, _freehandMinimumProperty, _freehandPerimeterProperty, _freehandPixelCountProperty;
         private PropertyItemViewModel? _minimumDiameterProperty, _maximumDiameterProperty, _meanDiameterProperty, _equivalentCircularDiameterProperty;
@@ -43,11 +51,15 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private SeriesInfo? _selectedSeries;
         private StudyInfo? _selectedStudy;
         private int _selectedTabIndex;
-        public PropertiesPanelViewModel(ICore core, IImagingMeasurementContext measurementContext, IDialogService dialogService)
+
+        public PropertiesPanelViewModel(ICore core, IImagingMeasurementContext measurementContext, IDialogService dialogService, IReview review, IReviewWindowService reviewWindowService, ILifetimeService lifetimeService)
         {
             _core = core;
             _measurementContext = measurementContext;
             _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
+            _reviewService = review?.ReviewService ?? throw new InvalidOperationException("The review service is not available.");
+            _reviewWindowService = reviewWindowService ?? throw new ArgumentNullException(nameof(reviewWindowService));
+            _applicationStopping = (lifetimeService ?? throw new ArgumentNullException(nameof(lifetimeService))).ApplicationStopping;
 
             Properties = [];
             SelectedMeasurementProperties = [];
@@ -70,6 +82,17 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public DelegateCommand EditAnnotationCommand => _editAnnotationCommand ??= new DelegateCommand(EditSelectedAnnotation, CanEditSelectedAnnotation);
 
+        public DelegateCommand CreateReviewCommand => _createReviewCommand ??= new DelegateCommand(CreateReview, CanCreateReview);
+        public DelegateCommand OpenReviewCenterCommand => _openReviewCenterCommand ??= new DelegateCommand(() => _reviewWindowService.Show(SelectedMeasurementReviews.FirstOrDefault()?.Id));
+        public DelegateCommand RefreshReviewsCommand => _refreshReviewsCommand ??= new DelegateCommand(async () => await LoadSelectedMeasurementReviewsAsync(), () => !IsReviewBusy && HasSelectedMeasurement);
+        public IReadOnlyList<ReviewThread> SelectedMeasurementReviews
+        { get => _selectedMeasurementReviews; private set { if (SetProperty(ref _selectedMeasurementReviews, value)) { RaisePropertyChanged(nameof(HasSelectedMeasurementReviews)); RaisePropertyChanged(nameof(OpenReviewCount));  } } }
+        public bool HasSelectedMeasurementReviews => SelectedMeasurementReviews.Count > 0;
+        public int OpenReviewCount => SelectedMeasurementReviews.Count(value => value.State != ReviewState.Closed);
+        public string ReviewErrorMessage { get => _reviewErrorMessage; private set => SetProperty(ref _reviewErrorMessage, value); }
+        public bool IsReviewBusy
+        { get => _isReviewBusy; private set { if (SetProperty(ref _isReviewBusy, value)) RaiseReviewCommandStates(); } }
+
         public DelegateCommand<IList?> DeleteSelectedMeasurementsCommand => _deleteSelectedMeasurementsCommand ??= new DelegateCommand<IList?>(DeleteSelectedMeasurements);
 
         public bool HasSelectedAnnotationMeasurement => SelectedMeasurement?.MeasurementType == MeasurementType.Annotation;
@@ -88,6 +111,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
                 RaisePropertyChanged(nameof(SelectedMeasurement));
                 RaisePropertyChanged(nameof(HasSelectedMeasurement));
+                _ = LoadSelectedMeasurementReviewsAsync();
+                RaiseReviewCommandStates();
                 RaisePropertyChanged(nameof(HasSelectedAngleMeasurement));
                 RaisePropertyChanged(nameof(HasSelectedAnnotationMeasurement));
                 RaisePropertyChanged(nameof(HasSelectedNonAnnotationMeasurement));
@@ -246,6 +271,63 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 }
                 RebuildSelectedMeasurementProperties();
             });
+        }
+
+        private bool CanCreateReview() => !IsReviewBusy && SelectedMeasurement is not null && _measurementContext.ActiveInstanceKey is not null;
+
+        private void CreateReview()
+        {
+            if (!CanCreateReview()) return;
+            var measurement = SelectedMeasurement!;
+            var key = _measurementContext.ActiveInstanceKey!;
+            var parameters = new DialogParameters
+            {
+                { ReviewCreateDialogViewModel.SubjectParameterName, measurement.DisplayTitle },
+                { ReviewCreateDialogViewModel.StudyParameterName, key.StudyInstanceUid },
+                { ReviewCreateDialogViewModel.SeriesParameterName, key.SeriesInstanceUid },
+                { ReviewCreateDialogViewModel.FrameParameterName, key.FrameIndex }
+            };
+            _dialogService.ShowDialog(ReviewCreateDialogName, parameters, result =>
+            {
+                if (result.Result != ButtonResult.OK || !result.Parameters.TryGetValue(ReviewCreateDialogViewModel.CommentParameterName, out string? comment) || string.IsNullOrWhiteSpace(comment)) return;
+                _ = CreateReviewAsync(comment);
+            });
+        }
+
+        private async Task CreateReviewAsync(string comment)
+        {
+            if (SelectedMeasurement is not { } measurement || _measurementContext.ActiveInstanceKey is not { } key) return;
+            IsReviewBusy = true; ReviewErrorMessage = string.Empty;
+            try
+            {
+                var subject = new ReviewSubjectReference { SubjectType = ReviewSubjectType.Measurement, SubjectEntityId = measurement.Id, StudyInstanceUid = key.StudyInstanceUid, SeriesInstanceUid = key.SeriesInstanceUid, SopInstanceUid = key.SopInstanceUid, FrameIndex = key.FrameIndex };
+                ReviewThread createdReview = await _reviewService.CreateThreadAsync(new CreateReviewThreadRequest { Subject = subject, SubjectDisplayTextSnapshot = measurement.DisplayTitle, InitialComment = comment }, _applicationStopping);
+                await LoadSelectedMeasurementReviewsCoreAsync(measurement, key);
+                _reviewWindowService.Show(createdReview.Id);
+            }
+            catch (Exception exception) { ReviewErrorMessage = exception.Message; }
+            finally { IsReviewBusy = false; }
+        }
+
+        private async Task LoadSelectedMeasurementReviewsAsync()
+        {
+            if (IsReviewBusy) return;
+            if (SelectedMeasurement is not { } measurement || _measurementContext.ActiveInstanceKey is not { } key) { SelectedMeasurementReviews = []; ReviewErrorMessage = string.Empty; return; }
+            IsReviewBusy = true; ReviewErrorMessage = string.Empty;
+            try { await LoadSelectedMeasurementReviewsCoreAsync(measurement, key); }
+            catch (Exception exception) { SelectedMeasurementReviews = []; ReviewErrorMessage = exception.Message; }
+            finally { IsReviewBusy = false; }
+        }
+
+        private async Task LoadSelectedMeasurementReviewsCoreAsync(ViewportMeasurementViewModel measurement, ImagingMeasurementInstanceKey key)
+        {
+            var subject = new ReviewSubjectReference { SubjectType = ReviewSubjectType.Measurement, SubjectEntityId = measurement.Id, StudyInstanceUid = key.StudyInstanceUid, SeriesInstanceUid = key.SeriesInstanceUid, SopInstanceUid = key.SopInstanceUid, FrameIndex = key.FrameIndex };
+            SelectedMeasurementReviews = await _reviewService.GetThreadsForSubjectAsync(subject, _applicationStopping);
+        }
+
+        private void RaiseReviewCommandStates()
+        {
+            CreateReviewCommand.RaiseCanExecuteChanged(); RefreshReviewsCommand.RaiseCanExecuteChanged(); 
         }
 
         private void DeleteSelectedMeasurements(IList? selectedItems)
@@ -417,9 +499,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             RaisePropertyChanged(nameof(SelectedMeasurement));
             RaisePropertyChanged(nameof(HasSelectedMeasurement));
             RaisePropertyChanged(nameof(HasSelectedAngleMeasurement));
-                RaisePropertyChanged(nameof(HasSelectedAnnotationMeasurement));
-                RaisePropertyChanged(nameof(HasSelectedNonAnnotationMeasurement));
-                EditAnnotationCommand.RaiseCanExecuteChanged();
+            RaisePropertyChanged(nameof(HasSelectedAnnotationMeasurement));
+            RaisePropertyChanged(nameof(HasSelectedNonAnnotationMeasurement));
+            EditAnnotationCommand.RaiseCanExecuteChanged();
         }
 
         private void RebuildProperties()

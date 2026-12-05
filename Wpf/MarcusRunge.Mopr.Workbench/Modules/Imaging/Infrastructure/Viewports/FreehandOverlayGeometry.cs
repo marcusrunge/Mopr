@@ -1,8 +1,5 @@
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Windows;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports

@@ -2,7 +2,8 @@ using System.Windows.Input;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports
 {
-    internal enum PolygonInteractionMode { None, Move, Vertex }
+    internal enum PolygonInteractionMode
+    { None, Move, Vertex }
 
     internal sealed class PolygonInteractionCursorResolver : RoiInteractionCursorResolverBase
     {

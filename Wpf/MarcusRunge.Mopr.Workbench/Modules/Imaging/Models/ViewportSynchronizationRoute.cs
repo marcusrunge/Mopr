@@ -1,5 +1,4 @@
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Enums;
-using System;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Models
 {

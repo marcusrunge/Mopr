@@ -1,6 +1,5 @@
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties;
 using MarcusRunge.Toolbox.Localization.Core;
-using System;
 using System.ComponentModel;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Enums
