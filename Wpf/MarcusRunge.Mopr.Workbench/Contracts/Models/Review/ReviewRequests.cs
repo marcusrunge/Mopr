@@ -96,10 +96,19 @@ namespace MarcusRunge.Mopr.Workbench.Contracts.Models.Review
         /// Gets or sets the UTC date and time when a response is due.
         /// </summary>
         public DateTime? ResponseDueAtUtc { get; set; }
+    }
+    /// <summary>
+    /// Represents a request to set the following status for a review.
+    /// </summary>
+    /// <seealso cref="ReviewRequestsData" />
+    /// <seealso cref="IEquatable&lt;ReviewData&gt;" />
+    /// <seealso cref="IEquatable&lt;ReviewRequestsData&gt;" />
+    /// <seealso cref="IEquatable&lt;SetReviewFollowingRequest&gt;" />
     public sealed record SetReviewFollowingRequest : ReviewRequestsData
     {
+        /// <summary>
+        /// Gets or sets a value indicating whether the review should be included in the user's reviews.
+        /// </summary>
         public bool IncludeInMyReviews { get; set; }
-    }
-
     }
 }

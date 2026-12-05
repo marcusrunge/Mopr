@@ -69,5 +69,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Contracts
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>The updated review thread.</returns>
         Task<ReviewThread> RequestResponseAsync(RequestReviewResponseRequest request, CancellationToken cancellationToken);
+        Task<IReadOnlyList<ReviewUserOption>> GetActiveUsersAsync(CancellationToken cancellationToken);
+        Task<ReviewThread> SetFollowingAsync(SetReviewFollowingRequest request, CancellationToken cancellationToken);
     }
 }

@@ -289,19 +289,19 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             };
             _dialogService.ShowDialog(ReviewCreateDialogName, parameters, result =>
             {
-                if (result.Result != ButtonResult.OK || !result.Parameters.TryGetValue(ReviewCreateDialogViewModel.CommentParameterName, out string? comment) || string.IsNullOrWhiteSpace(comment)) return;
-                _ = CreateReviewAsync(comment);
+                if (result.Result != ButtonResult.OK || !result.Parameters.TryGetValue(ReviewCreateDialogViewModel.CommentParameterName, out string? comment) || string.IsNullOrWhiteSpace(comment) || !result.Parameters.TryGetValue(ReviewCreateDialogViewModel.AssignedUserIdParameterName, out int assignedUserId)) return;
+                _ = CreateReviewAsync(comment, assignedUserId);
             });
         }
 
-        private async Task CreateReviewAsync(string comment)
+        private async Task CreateReviewAsync(string comment, int assignedUserId)
         {
             if (SelectedMeasurement is not { } measurement || _measurementContext.ActiveInstanceKey is not { } key) return;
             IsReviewBusy = true; ReviewErrorMessage = string.Empty;
             try
             {
                 var subject = new ReviewSubjectReference { SubjectType = ReviewSubjectType.Measurement, SubjectEntityId = measurement.Id, StudyInstanceUid = key.StudyInstanceUid, SeriesInstanceUid = key.SeriesInstanceUid, SopInstanceUid = key.SopInstanceUid, FrameIndex = key.FrameIndex };
-                ReviewThread createdReview = await _reviewService.CreateThreadAsync(new CreateReviewThreadRequest { Subject = subject, SubjectDisplayTextSnapshot = measurement.DisplayTitle, InitialComment = comment }, _applicationStopping);
+                ReviewThread createdReview = await _reviewService.CreateThreadAsync(new CreateReviewThreadRequest { Subject = subject, SubjectDisplayTextSnapshot = measurement.DisplayTitle, InitialComment = comment, AssignedToUserId = assignedUserId }, _applicationStopping);
                 await LoadSelectedMeasurementReviewsCoreAsync(measurement, key);
                 _reviewWindowService.Show(createdReview.Id);
             }

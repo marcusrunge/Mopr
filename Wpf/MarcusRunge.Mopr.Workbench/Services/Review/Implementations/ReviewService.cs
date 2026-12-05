@@ -22,13 +22,14 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Implementations
         {
             ArgumentNullException.ThrowIfNull(request);
             await ValidateMeasurementSubjectAsync(request.Subject, cancellationToken);
-            await ValidateOptionalActiveUserAsync(request.AssignedToUserId, cancellationToken);
+            if (!request.AssignedToUserId.HasValue) throw new InvalidOperationException("A review must be assigned to an active MOPR user.");
+            await ValidateActiveUserAsync(request.AssignedToUserId.Value, cancellationToken);
             await ValidateOptionalActiveUserAsync(request.ResponseRequiredFromUserId, cancellationToken);
             int userId = await GetCurrentUserIdAsync(cancellationToken);
             DateTime now = DateTime.UtcNow;
             Guid threadId = Guid.NewGuid();
             var comment = new ReviewComment { Id = Guid.NewGuid(), ThreadId = threadId, AuthorUserId = userId, CreatedAtUtc = now, Text = ValidateComment(request.InitialComment) };
-            var thread = new ReviewThread { Id = threadId, Subject = request.Subject, SubjectDisplayTextSnapshot = ValidateSnapshot(request.SubjectDisplayTextSnapshot), State = ReviewState.Open, Priority = request.Priority, CreatedByUserId = userId, CreatedAtUtc = now, AssignedToUserId = request.AssignedToUserId, ResponseRequiredFromUserId = request.ResponseRequiredFromUserId, ResponseDueAtUtc = NormalizeUtc(request.ResponseDueAtUtc), Version = 1, Comments = [comment] };
+            var thread = new ReviewThread { Id = threadId, Subject = request.Subject, SubjectDisplayTextSnapshot = ValidateSnapshot(request.SubjectDisplayTextSnapshot), State = ReviewState.Open, Priority = request.Priority, CreatedByUserId = userId, CreatedAtUtc = now, AssignedToUserId = request.AssignedToUserId, ResponseRequiredFromUserId = request.ResponseRequiredFromUserId, ResponseDueAtUtc = NormalizeUtc(request.ResponseDueAtUtc), Version = 1, Comments = [comment], Participants = CreateInitialParticipants(userId, request.AssignedToUserId.Value, request.ResponseRequiredFromUserId, now) };
             await ReviewRepository.AddAsync(thread, cancellationToken);
             return thread;
         }
@@ -41,7 +42,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Implementations
             if (current.State == ReviewState.Closed) throw new InvalidOperationException("A closed review thread cannot receive comments.");
             int userId = await GetCurrentUserIdAsync(cancellationToken);
             var comment = new ReviewComment { Id = Guid.NewGuid(), ThreadId = current.Id, AuthorUserId = userId, CreatedAtUtc = DateTime.UtcNow, Text = ValidateComment(request.Text) };
-            ReviewThread updated = Clone(current); updated.State = current.State == ReviewState.Resolved ? ReviewState.InProgress : current.State; updated.ResponseRequiredFromUserId = current.ResponseRequiredFromUserId == userId ? current.CreatedByUserId : current.ResponseRequiredFromUserId; updated.Version++; updated.Comments = [.. current.Comments, comment];
+            ReviewThread updated = Clone(current);
+            if (!updated.Participants.Any(value => value.UserId == userId)) updated.Participants = [.. updated.Participants, new ReviewParticipant { Id = Guid.NewGuid(), UserId = userId, Role = ReviewParticipantRole.Contributor, IncludeInMyReviews = true, AddedAtUtc = DateTime.UtcNow, AddedByUserId = userId }];
+            updated.State = current.State == ReviewState.Resolved ? ReviewState.InProgress : current.State; updated.ResponseRequiredFromUserId = current.ResponseRequiredFromUserId == userId ? current.CreatedByUserId : current.ResponseRequiredFromUserId; updated.Version++; updated.Comments = [.. current.Comments, comment];
             await ReviewRepository.UpdateAsync(updated, request.ExpectedVersion, cancellationToken);
             return updated;
         }
@@ -49,12 +52,33 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Implementations
         public async Task<ReviewThread> RequestResponseAsync(RequestReviewResponseRequest request, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(request);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(request.RequestedUserId);
             await ValidateActiveUserAsync(request.RequestedUserId, cancellationToken);
-            if (request.RequestedUserId <= 0) throw new ArgumentOutOfRangeException(nameof(request), request.RequestedUserId, "The requested persistent user identifier must be positive.");
             ReviewThread current = await GetRequiredThreadAsync(request.ThreadId, cancellationToken);
             EnsureVersion(current, request.ExpectedVersion);
             if (current.State == ReviewState.Closed) throw new InvalidOperationException("A closed review thread cannot request a response.");
-            ReviewThread updated = Clone(current); updated.State = ReviewState.InProgress; updated.ResponseRequiredFromUserId = request.RequestedUserId; updated.ResponseDueAtUtc = NormalizeUtc(request.ResponseDueAtUtc); updated.Version++;
+            int currentUserId = await GetCurrentUserIdAsync(cancellationToken);
+            ReviewThread updated = Clone(current);
+            if (!updated.Participants.Any(value => value.UserId == request.RequestedUserId))
+            {
+                updated.Participants =
+                [
+                    .. updated.Participants,
+                    new ReviewParticipant
+                    {
+                        Id = Guid.NewGuid(),
+                        UserId = request.RequestedUserId,
+                        Role = ReviewParticipantRole.Contributor,
+                        IncludeInMyReviews = true,
+                        AddedAtUtc = DateTime.UtcNow,
+                        AddedByUserId = currentUserId
+                    }
+                ];
+            }
+            updated.State = ReviewState.InProgress;
+            updated.ResponseRequiredFromUserId = request.RequestedUserId;
+            updated.ResponseDueAtUtc = NormalizeUtc(request.ResponseDueAtUtc);
+            updated.Version++;
             await ReviewRepository.UpdateAsync(updated, request.ExpectedVersion, cancellationToken);
             return updated;
         }
@@ -62,11 +86,33 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Implementations
         public async Task<ReviewThread> AssignAsync(AssignReviewRequest request, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(request);
-            await ValidateOptionalActiveUserAsync(request.AssignedToUserId, cancellationToken);
-            if (request.AssignedToUserId is <= 0) throw new ArgumentOutOfRangeException(nameof(request), request.AssignedToUserId, "The assigned persistent user identifier must be positive when supplied.");
+            if (request.AssignedToUserId.HasValue)
+            {
+                ArgumentOutOfRangeException.ThrowIfNegativeOrZero(request.AssignedToUserId.Value);
+                await ValidateActiveUserAsync(request.AssignedToUserId.Value, cancellationToken);
+            }
             ReviewThread current = await GetRequiredThreadAsync(request.ThreadId, cancellationToken);
             EnsureVersion(current, request.ExpectedVersion);
-            ReviewThread updated = Clone(current); updated.AssignedToUserId = request.AssignedToUserId; updated.Version++;
+            int currentUserId = await GetCurrentUserIdAsync(cancellationToken);
+            ReviewThread updated = Clone(current);
+            updated.AssignedToUserId = request.AssignedToUserId;
+            if (request.AssignedToUserId.HasValue && !updated.Participants.Any(value => value.UserId == request.AssignedToUserId.Value))
+            {
+                updated.Participants =
+                [
+                    .. updated.Participants,
+                    new ReviewParticipant
+                    {
+                        Id = Guid.NewGuid(),
+                        UserId = request.AssignedToUserId.Value,
+                        Role = ReviewParticipantRole.Assignee,
+                        IncludeInMyReviews = true,
+                        AddedAtUtc = DateTime.UtcNow,
+                        AddedByUserId = currentUserId
+                    }
+                ];
+            }
+            updated.Version++;
             await ReviewRepository.UpdateAsync(updated, request.ExpectedVersion, cancellationToken);
             return updated;
         }
@@ -95,6 +141,25 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Implementations
         public async Task<IReadOnlyList<ReviewThread>> GetThreadsForSubjectAsync(ReviewSubjectReference subject, CancellationToken cancellationToken) { await ValidateMeasurementSubjectAsync(subject, cancellationToken); return await ReviewRepository.GetForSubjectAsync(subject, cancellationToken); }
         public async Task<IReadOnlyList<ReviewThread>> GetResponseRequiredForCurrentUserAsync(CancellationToken cancellationToken) => await ReviewRepository.GetResponseRequiredForUserAsync(await GetCurrentUserIdAsync(cancellationToken), cancellationToken);
 
+        public async Task<IReadOnlyList<ReviewUserOption>> GetActiveUsersAsync(CancellationToken cancellationToken) => [.. (await UserRepository.GetAllAsync(cancellationToken)).Where(value => value.IsActive).OrderBy(value => value.LastName).ThenBy(value => value.FirstName).ThenBy(value => value.ShortName).Select(value => new ReviewUserOption { UserId = value.Id, DisplayName = CreateUserDisplayName(value) })];
+
+        public async Task<ReviewThread> SetFollowingAsync(SetReviewFollowingRequest request, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            ReviewThread current = await GetRequiredThreadAsync(request.ThreadId, cancellationToken);
+            EnsureVersion(current, request.ExpectedVersion);
+            int userId = await GetCurrentUserIdAsync(cancellationToken);
+            ReviewParticipant? participant = current.Participants.FirstOrDefault(value => value.UserId == userId);
+            if (participant is null) throw new InvalidOperationException("Only review participants can change personal tracking.");
+            bool mandatory = current.CreatedByUserId == userId || current.AssignedToUserId == userId || current.ResponseRequiredFromUserId == userId;
+            if (mandatory && !request.IncludeInMyReviews) throw new InvalidOperationException("Creator, assignee, and response-required participants must remain in My Reviews.");
+            ReviewThread updated = Clone(current);
+            updated.Participants = [.. updated.Participants.Select(value => value.UserId == userId ? value with { IncludeInMyReviews = request.IncludeInMyReviews } : value)];
+            updated.Version++;
+            await ReviewRepository.UpdateAsync(updated, request.ExpectedVersion, cancellationToken);
+            return updated;
+        }
+
         protected override void OnCreate(IReviewBase @base) => _base = @base ?? throw new ArgumentNullException(nameof(@base));
 
         protected override Task OnCreateAsync(IReviewBase @base, CancellationToken cancellationToken)
@@ -122,14 +187,31 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Implementations
 
         private async Task ValidateActiveUserAsync(int userId, CancellationToken cancellationToken)
         {
-            if (userId <= 0) throw new ArgumentOutOfRangeException(nameof(userId));
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(userId);
             User user = await UserRepository.GetByIdAsync(userId, cancellationToken) ?? throw new InvalidOperationException($"MOPR user '{userId}' does not exist.");
             if (!user.IsActive) throw new InvalidOperationException($"MOPR user '{userId}' is inactive and cannot participate in reviews.");
         }
 
+        private static string CreateUserDisplayName(User user)
+        {
+            string fullName = $"{user.FirstName} {user.LastName}".Trim();
+            return !string.IsNullOrWhiteSpace(fullName) ? fullName : !string.IsNullOrWhiteSpace(user.ShortName) ? user.ShortName : user.LoginName;
+        }
+
+        private static IReadOnlyList<ReviewParticipant> CreateInitialParticipants(int creatorUserId, int assigneeUserId, int? responseUserId, DateTime addedAtUtc)
+        {
+            var participants = new Dictionary<int, ReviewParticipant>
+            {
+                [creatorUserId] = new() { Id = Guid.NewGuid(), UserId = creatorUserId, Role = ReviewParticipantRole.Creator, IncludeInMyReviews = true, AddedAtUtc = addedAtUtc, AddedByUserId = creatorUserId },
+                [assigneeUserId] = new() { Id = Guid.NewGuid(), UserId = assigneeUserId, Role = assigneeUserId == creatorUserId ? ReviewParticipantRole.Creator : ReviewParticipantRole.Assignee, IncludeInMyReviews = true, AddedAtUtc = addedAtUtc, AddedByUserId = creatorUserId }
+            };
+            if (responseUserId.HasValue && !participants.ContainsKey(responseUserId.Value)) participants[responseUserId.Value] = new() { Id = Guid.NewGuid(), UserId = responseUserId.Value, Role = ReviewParticipantRole.Contributor, IncludeInMyReviews = true, AddedAtUtc = addedAtUtc, AddedByUserId = creatorUserId };
+            return [.. participants.Values];
+        }
+
         private static ReviewThread Clone(ReviewThread source) => new()
         {
-            Id = source.Id, Subject = source.Subject, SubjectDisplayTextSnapshot = source.SubjectDisplayTextSnapshot, State = source.State, Priority = source.Priority, CreatedByUserId = source.CreatedByUserId, CreatedAtUtc = source.CreatedAtUtc, AssignedToUserId = source.AssignedToUserId, ResponseRequiredFromUserId = source.ResponseRequiredFromUserId, ResponseDueAtUtc = source.ResponseDueAtUtc, ResolvedByUserId = source.ResolvedByUserId, ResolvedAtUtc = source.ResolvedAtUtc, ClosedByUserId = source.ClosedByUserId, ClosedAtUtc = source.ClosedAtUtc, Version = source.Version, Comments = [.. source.Comments]
+            Id = source.Id, Subject = source.Subject, SubjectDisplayTextSnapshot = source.SubjectDisplayTextSnapshot, State = source.State, Priority = source.Priority, CreatedByUserId = source.CreatedByUserId, CreatedAtUtc = source.CreatedAtUtc, AssignedToUserId = source.AssignedToUserId, ResponseRequiredFromUserId = source.ResponseRequiredFromUserId, ResponseDueAtUtc = source.ResponseDueAtUtc, ResolvedByUserId = source.ResolvedByUserId, ResolvedAtUtc = source.ResolvedAtUtc, ClosedByUserId = source.ClosedByUserId, ClosedAtUtc = source.ClosedAtUtc, Version = source.Version, Comments = [.. source.Comments], Participants = [.. source.Participants]
         };
 
         private async Task<int> GetCurrentUserIdAsync(CancellationToken cancellationToken) { var user = await CurrentUserContext.GetCurrentUserAsync(cancellationToken); if (user is null || !user.IsActive) throw new InvalidOperationException("An active persistent MOPR user is required for review operations."); return user.Id; }

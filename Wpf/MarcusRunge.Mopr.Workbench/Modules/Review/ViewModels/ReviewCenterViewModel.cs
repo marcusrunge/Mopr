@@ -1,24 +1,31 @@
 ﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Review;
+using System.Globalization;
+using WpfApplication = System.Windows.Application;
 using MarcusRunge.Mopr.Workbench.Modules.Review.Properties;
 using MarcusRunge.Mopr.Workbench.Services.Review.Contracts;
 using System.Collections.ObjectModel;
+using MarcusRunge.Mopr.Workbench.Services.Core.Contracts;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
 {
-    public sealed class ReviewCenterViewModel(IReview review, ILifetimeService lifetimeService) : BindableBase
+    public sealed class ReviewCenterViewModel(IReview review, ILifetimeService lifetimeService, ICore core) : BindableBase
     {
         private readonly CancellationToken _applicationStopping = (lifetimeService ?? throw new ArgumentNullException(nameof(lifetimeService))).ApplicationStopping;
+        private readonly ICore _core = core ?? throw new ArgumentNullException(nameof(core));
         private readonly IReviewService _reviewService = review?.ReviewService ?? throw new InvalidOperationException("The review service is not available.");
         private readonly IReviewWorkspaceService _workspaceService = review.WorkspaceService ?? throw new InvalidOperationException("The review workspace service is not available.");
         private readonly HashSet<string> _activeFilters = [];
-        private DelegateCommand? _closeCommand, _refreshCommand, _reopenCommand, _resolveCommand, _sendCommentCommand;
+        private DelegateCommand? _activateImagingCommand, _assignCommand, _closeCommand, _followCommand, _refreshCommand, _reopenCommand, _resolveCommand, _sendCommentCommand, _unfollowCommand;
+        private ReviewUserOption? _selectedAssignee;
         private DelegateCommand<string?>? _toggleFilterCommand;
         private string _commentText = string.Empty, _errorMessage = string.Empty;
         private bool _isBusy;
         private ReviewThread? _selectedReview;
 
+        public ObservableCollection<ReviewCommentDisplayItem> CommentItems { get; } = [];
+        public ObservableCollection<ReviewUserOption> ActiveUsers { get; } = [];
         public ObservableCollection<ReviewThread> AllReviews { get; } = [];
         public ObservableCollection<ReviewThread> AssignedToMe { get; } = [];
         public ObservableCollection<ReviewThread> CreatedByMe { get; } = [];
@@ -26,13 +33,18 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
         public ObservableCollection<ReviewThread> OverdueResponses { get; } = [];
         public ObservableCollection<ReviewThread> RecentlyClosed { get; } = [];
         public ObservableCollection<ReviewThread> ResponseRequiredFromMe { get; } = [];
+        public DelegateCommand ActivateImagingCommand => _activateImagingCommand ??= new DelegateCommand(ActivateImaging, () => SelectedReview is not null);
+        public DelegateCommand AssignCommand => _assignCommand ??= new DelegateCommand(async () => await AssignAsync(), () => !IsBusy && SelectedReview is not null && SelectedAssignee is not null);
+        public DelegateCommand FollowCommand => _followCommand ??= new DelegateCommand(async () => await SetFollowingAsync(true), () => CanSetFollowing(true));
+        public DelegateCommand UnfollowCommand => _unfollowCommand ??= new DelegateCommand(async () => await SetFollowingAsync(false), () => CanSetFollowing(false));
+        public ReviewUserOption? SelectedAssignee { get => _selectedAssignee; set { if (SetProperty(ref _selectedAssignee, value)) AssignCommand.RaiseCanExecuteChanged(); } }
         public DelegateCommand CloseCommand => _closeCommand ??= new DelegateCommand(async () => await ChangeStateAsync(ReviewState.Closed), () => CanChangeState(ReviewState.Closed));
         public DelegateCommand RefreshCommand => _refreshCommand ??= new DelegateCommand(async () => await LoadAsync(), () => !IsBusy);
         public DelegateCommand ReopenCommand => _reopenCommand ??= new DelegateCommand(async () => await ChangeStateAsync(ReviewState.Open), () => CanChangeState(ReviewState.Open));
         public DelegateCommand ResolveCommand => _resolveCommand ??= new DelegateCommand(async () => await ChangeStateAsync(ReviewState.Resolved), () => CanChangeState(ReviewState.Resolved));
         public DelegateCommand SendCommentCommand => _sendCommentCommand ??= new DelegateCommand(async () => await SendCommentAsync(), CanSendComment);
         public DelegateCommand<string?> ToggleFilterCommand => _toggleFilterCommand ??= new DelegateCommand<string?>(ToggleFilter);
-        public string Title => Resources.ReviewCenter_Title;
+        public static string Title => Resources.ReviewCenter_Title;
         public bool IsAllFilterActive => _activeFilters.Count == 0;
         public bool IsResponseRequiredFilterActive => _activeFilters.Contains("ResponseRequired");
         public bool IsAssignedFilterActive => _activeFilters.Contains("Assigned");
@@ -42,9 +54,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
         public string CommentText { get => _commentText; set { if (SetProperty(ref _commentText, value ?? string.Empty)) SendCommentCommand.RaiseCanExecuteChanged(); } }
         public string ErrorMessage { get => _errorMessage; private set => SetProperty(ref _errorMessage, value); }
         public bool IsBusy { get => _isBusy; private set { if (SetProperty(ref _isBusy, value)) RaiseCommandStates(); } }
-        public ReviewThread? SelectedReview { get => _selectedReview; set { if (SetProperty(ref _selectedReview, value)) RaiseCommandStates(); } }
+        public ReviewThread? SelectedReview { get => _selectedReview; set { if (SetProperty(ref _selectedReview, value)) { RebuildCommentItems(); RaiseCommandStates(); } } }
 
-        public async void SetRequestedReview(Guid? reviewThreadId) => await ExecuteAsync(token => LoadCoreAsync(token, reviewThreadId));
+        public async void SetRequestedReview(Guid? reviewThreadId) => await ExecuteAsync(token => LoadCoreAsync(reviewThreadId, token));
 
         private bool CanChangeState(ReviewState target) => !IsBusy && SelectedReview is { } review && (target switch
         {
@@ -59,14 +71,16 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
         private async Task ChangeStateAsync(ReviewState state)
         {
             if (SelectedReview is not { } selected) return;
-            await ExecuteAsync(async token => { ReviewThread updated = await _reviewService.ChangeStateAsync(new ChangeReviewStateRequest { ThreadId = selected.Id, ExpectedVersion = selected.Version, NewState = state }, token); await LoadCoreAsync(token, updated.Id); });
+            await ExecuteAsync(async token => { ReviewThread updated = await _reviewService.ChangeStateAsync(new ChangeReviewStateRequest { ThreadId = selected.Id, ExpectedVersion = selected.Version, NewState = state }, token); await LoadCoreAsync(updated.Id, token); });
         }
 
-        private async Task LoadAsync() => await ExecuteAsync(token => LoadCoreAsync(token, SelectedReview?.Id));
+        private async Task LoadAsync() => await ExecuteAsync(token => LoadCoreAsync(SelectedReview?.Id, token));
 
-        private async Task LoadCoreAsync(CancellationToken token, Guid? selectedId)
+        private async Task LoadCoreAsync(Guid? selectedId, CancellationToken token)
         {
             ReviewWorkspace workspace = await _workspaceService.LoadForCurrentUserAsync(token);
+            Replace(ActiveUsers, await _reviewService.GetActiveUsersAsync(token));
+            RebuildCommentItems();
             Replace(AllReviews, workspace.All); Replace(ResponseRequiredFromMe, workspace.ResponseRequiredFromMe); Replace(AssignedToMe, workspace.AssignedToMe); Replace(CreatedByMe, workspace.CreatedByMe); Replace(OverdueResponses, workspace.OverdueResponses); Replace(RecentlyClosed, workspace.RecentlyClosed);
             ApplyFilters();
             SelectedReview = selectedId.HasValue ? FilteredReviews.FirstOrDefault(value => value.Id == selectedId.Value) ?? AllReviews.FirstOrDefault(value => value.Id == selectedId.Value) : FilteredReviews.FirstOrDefault();
@@ -87,16 +101,56 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
             Replace(FilteredReviews, source);
         }
 
+        private void ActivateImaging()
+        {
+            if (SelectedReview is not { } review) return;
+            var series = _core.ImagingService?.ImagingStudyService?.CurrentSeries.FirstOrDefault(value => string.Equals(value.Id, review.Subject.SeriesInstanceUid, StringComparison.Ordinal));
+            if (series is not null) _core.ImagingService?.ImagingSelectionService?.SelectSeries(series);
+            WpfApplication.Current.MainWindow?.Activate();
+        }
+
+        private void RebuildCommentItems()
+        {
+            CommentItems.Clear();
+            if (SelectedReview is null) return;
+            var users = ActiveUsers.ToDictionary(value => value.UserId);
+            foreach (ReviewComment comment in SelectedReview.Comments)
+            {
+                string author = users.TryGetValue(comment.AuthorUserId, out ReviewUserOption? user) ? user.DisplayName : $"Benutzer #{comment.AuthorUserId}";
+                CommentItems.Add(new ReviewCommentDisplayItem(comment, author, comment.CreatedAtUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)));
+            }
+        }
+
+        private async Task AssignAsync()
+        {
+            if (SelectedReview is not { } selected || SelectedAssignee is null) return;
+            await ExecuteAsync(async token => { ReviewThread updated = await _reviewService.AssignAsync(new AssignReviewRequest { ThreadId = selected.Id, ExpectedVersion = selected.Version, AssignedToUserId = SelectedAssignee.UserId }, token); await LoadCoreAsync(updated.Id, token); });
+        }
+
+        private bool CanSetFollowing(bool include)
+        {
+            if (IsBusy || SelectedReview is not { } selected) return false;
+            ReviewParticipant? participant = selected.Participants.FirstOrDefault(value => ActiveUsers.Any(user => user.UserId == value.UserId));
+            return participant is not null && participant.IncludeInMyReviews != include;
+        }
+
+        private async Task SetFollowingAsync(bool include)
+        {
+            if (SelectedReview is not { } selected) return;
+            await ExecuteAsync(async token => { ReviewThread updated = await _reviewService.SetFollowingAsync(new SetReviewFollowingRequest { ThreadId = selected.Id, ExpectedVersion = selected.Version, IncludeInMyReviews = include }, token); await LoadCoreAsync(updated.Id, token); });
+        }
+
         private async Task SendCommentAsync()
         {
             if (SelectedReview is not { } selected) return;
             string text = CommentText;
-            await ExecuteAsync(async token => { ReviewThread updated = await _reviewService.AddCommentAsync(new AddReviewCommentRequest { ThreadId = selected.Id, ExpectedVersion = selected.Version, Text = text }, token); CommentText = string.Empty; await LoadCoreAsync(token, updated.Id); });
+            await ExecuteAsync(async token => { ReviewThread updated = await _reviewService.AddCommentAsync(new AddReviewCommentRequest { ThreadId = selected.Id, ExpectedVersion = selected.Version, Text = text }, token); CommentText = string.Empty; await LoadCoreAsync(updated.Id, token); });
         }
 
         private async Task ExecuteAsync(Func<CancellationToken, Task> operation) { if (IsBusy) return; IsBusy = true; ErrorMessage = string.Empty; try { await operation(_applicationStopping); } catch (Exception exception) { ErrorMessage = exception.Message; } finally { IsBusy = false; } }
-        private void RaiseCommandStates() { RefreshCommand.RaiseCanExecuteChanged(); SendCommentCommand.RaiseCanExecuteChanged(); ResolveCommand.RaiseCanExecuteChanged(); CloseCommand.RaiseCanExecuteChanged(); ReopenCommand.RaiseCanExecuteChanged(); }
+        private void RaiseCommandStates() { RefreshCommand.RaiseCanExecuteChanged(); ActivateImagingCommand.RaiseCanExecuteChanged(); AssignCommand.RaiseCanExecuteChanged(); FollowCommand.RaiseCanExecuteChanged(); UnfollowCommand.RaiseCanExecuteChanged(); SendCommentCommand.RaiseCanExecuteChanged(); ResolveCommand.RaiseCanExecuteChanged(); CloseCommand.RaiseCanExecuteChanged(); ReopenCommand.RaiseCanExecuteChanged(); }
         private void RaiseFilterProperties() { RaisePropertyChanged(nameof(IsAllFilterActive)); RaisePropertyChanged(nameof(IsResponseRequiredFilterActive)); RaisePropertyChanged(nameof(IsAssignedFilterActive)); RaisePropertyChanged(nameof(IsCreatedFilterActive)); RaisePropertyChanged(nameof(IsOverdueFilterActive)); RaisePropertyChanged(nameof(IsClosedFilterActive)); }
-        private static void Replace(ObservableCollection<ReviewThread> target, IEnumerable<ReviewThread> values) { target.Clear(); foreach (ReviewThread value in values) target.Add(value); }
+        private static void Replace<T>(ObservableCollection<T> target, IEnumerable<T> values) { target.Clear(); foreach (T value in values) target.Add(value); }
+        public sealed record ReviewCommentDisplayItem(ReviewComment Comment, string AuthorDisplayName, string CreatedAtDisplayText);
     }
 }
