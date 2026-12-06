@@ -37,7 +37,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.Services
         private static void ConstrainToWorkArea(Window window)
         {
             Rect workArea = SystemParameters.WorkArea;
-            window.MaxWidth = workArea.Width; window.MaxHeight = workArea.Height;
+            if (window.WindowState != WindowState.Normal) return;
             window.Width = Math.Min(window.Width, workArea.Width); window.Height = Math.Min(window.Height, workArea.Height);
             window.Left = Math.Max(workArea.Left, Math.Min(window.Left, workArea.Right - window.Width));
             window.Top = Math.Max(workArea.Top, Math.Min(window.Top, workArea.Bottom - window.Height));
