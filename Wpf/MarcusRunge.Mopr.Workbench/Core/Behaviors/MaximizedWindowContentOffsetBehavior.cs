@@ -5,18 +5,18 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
 
-namespace MarcusRunge.Mopr.Workbench.Behaviors;
+namespace MarcusRunge.Mopr.Workbench.Core.Behaviors;
 
 /// <summary>
 /// Compensates for the invisible upper window-frame inset that Windows applies
 /// to a maximized native window.
 /// </summary>
-public static partial class MainWindowContentOffsetBehavior
+public static partial class MaximizedWindowContentOffsetBehavior
 {
     /// <summary>
     /// Identifies the attached property that enables maximized content compensation.
     /// </summary>
-    public static readonly DependencyProperty IsEnabledProperty = DependencyProperty.RegisterAttached("IsEnabled", typeof(bool), typeof(MainWindowContentOffsetBehavior), new PropertyMetadata(false, OnIsEnabledChanged));
+    public static readonly DependencyProperty IsEnabledProperty = DependencyProperty.RegisterAttached("IsEnabled", typeof(bool), typeof(MaximizedWindowContentOffsetBehavior), new PropertyMetadata(false, OnIsEnabledChanged));
 
     private const uint DefaultDpi = 96;
     private const int DwmwaExtendedFrameBounds = 9;
@@ -192,7 +192,7 @@ public static partial class MainWindowContentOffsetBehavior
     {
         if (dependencyObject is not FrameworkElement element)
         {
-            throw new InvalidOperationException($"{nameof(MainWindowContentOffsetBehavior)} can only be attached to a {nameof(FrameworkElement)}.");
+            throw new InvalidOperationException($"{nameof(MaximizedWindowContentOffsetBehavior)} can only be attached to a {nameof(FrameworkElement)}.");
         }
 
         if ((bool)eventArgs.NewValue)

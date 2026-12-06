@@ -4,20 +4,22 @@ using MarcusRunge.Mopr.Workbench.Contracts.Models.Review;
 using System.Globalization;
 using WpfApplication = System.Windows.Application;
 using MarcusRunge.Mopr.Workbench.Modules.Review.Properties;
+using MarcusRunge.Mopr.Workbench.Modules.Review.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Review.Contracts;
 using System.Collections.ObjectModel;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
 {
-    public sealed class ReviewCenterViewModel(IReview review, ILifetimeService lifetimeService, ICore core) : BindableBase
+    public sealed class ReviewCenterViewModel(IReview review, ILifetimeService lifetimeService, ICore core, IReviewWindowService reviewWindowService) : BindableBase
     {
         private readonly CancellationToken _applicationStopping = (lifetimeService ?? throw new ArgumentNullException(nameof(lifetimeService))).ApplicationStopping;
         private readonly ICore _core = core ?? throw new ArgumentNullException(nameof(core));
+        private readonly IReviewWindowService _reviewWindowService = reviewWindowService ?? throw new ArgumentNullException(nameof(reviewWindowService));
         private readonly IReviewService _reviewService = review?.ReviewService ?? throw new InvalidOperationException("The review service is not available.");
         private readonly IReviewWorkspaceService _workspaceService = review.WorkspaceService ?? throw new InvalidOperationException("The review workspace service is not available.");
         private readonly HashSet<string> _activeFilters = [];
-        private DelegateCommand? _activateImagingCommand, _assignCommand, _closeCommand, _followCommand, _refreshCommand, _reopenCommand, _resolveCommand, _sendCommentCommand, _unfollowCommand;
+        private DelegateCommand? _activateImagingCommand, _backToImagingCommand, _assignCommand, _closeCommand, _followCommand, _refreshCommand, _reopenCommand, _resolveCommand, _sendCommentCommand, _unfollowCommand;
         private ReviewUserOption? _selectedAssignee;
         private DelegateCommand<string?>? _toggleFilterCommand;
         private string _commentText = string.Empty, _errorMessage = string.Empty;
@@ -33,6 +35,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
         public ObservableCollection<ReviewThread> OverdueResponses { get; } = [];
         public ObservableCollection<ReviewThread> RecentlyClosed { get; } = [];
         public ObservableCollection<ReviewThread> ResponseRequiredFromMe { get; } = [];
+        public DelegateCommand BackToImagingCommand => _backToImagingCommand ??= new DelegateCommand(() => _reviewWindowService.CloseAndActivateImaging());
         public DelegateCommand ActivateImagingCommand => _activateImagingCommand ??= new DelegateCommand(ActivateImaging, () => SelectedReview is not null);
         public DelegateCommand AssignCommand => _assignCommand ??= new DelegateCommand(async () => await AssignAsync(), () => !IsBusy && SelectedReview is not null && SelectedAssignee is not null);
         public DelegateCommand FollowCommand => _followCommand ??= new DelegateCommand(async () => await SetFollowingAsync(true), () => CanSetFollowing(true));
@@ -51,10 +54,15 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
         public bool IsCreatedFilterActive => _activeFilters.Contains("Created");
         public bool IsOverdueFilterActive => _activeFilters.Contains("Overdue");
         public bool IsClosedFilterActive => _activeFilters.Contains("Closed");
-        public string CommentText { get => _commentText; set { if (SetProperty(ref _commentText, value ?? string.Empty)) SendCommentCommand.RaiseCanExecuteChanged(); } }
+        public string CommentText { get => _commentText; set { if (SetProperty(ref _commentText, value ?? string.Empty)) { RaisePropertyChanged(nameof(HasUnsavedDraft)); SendCommentCommand.RaiseCanExecuteChanged(); } } }
+        public bool HasUnsavedDraft => !string.IsNullOrWhiteSpace(CommentText);
         public string ErrorMessage { get => _errorMessage; private set => SetProperty(ref _errorMessage, value); }
+        public string AssigneeDisplayText => ResolveUserDisplayName(SelectedReview?.AssignedToUserId);
+        public string CreatorDisplayText => ResolveUserDisplayName(SelectedReview?.CreatedByUserId);
+        public string CreatedAtDisplayText => SelectedReview is null ? string.Empty : SelectedReview.CreatedAtUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+
         public bool IsBusy { get => _isBusy; private set { if (SetProperty(ref _isBusy, value)) RaiseCommandStates(); } }
-        public ReviewThread? SelectedReview { get => _selectedReview; set { if (SetProperty(ref _selectedReview, value)) { RebuildCommentItems(); RaiseCommandStates(); } } }
+        public ReviewThread? SelectedReview { get => _selectedReview; set { if (SetProperty(ref _selectedReview, value)) { SynchronizeSelectedAssignee(); RebuildCommentItems(); RaisePropertyChanged(nameof(AssigneeDisplayText)); RaisePropertyChanged(nameof(CreatorDisplayText)); RaisePropertyChanged(nameof(CreatedAtDisplayText)); RaiseCommandStates(); } } }
 
         public async void SetRequestedReview(Guid? reviewThreadId) => await ExecuteAsync(token => LoadCoreAsync(reviewThreadId, token));
 
@@ -84,6 +92,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
             Replace(AllReviews, workspace.All); Replace(ResponseRequiredFromMe, workspace.ResponseRequiredFromMe); Replace(AssignedToMe, workspace.AssignedToMe); Replace(CreatedByMe, workspace.CreatedByMe); Replace(OverdueResponses, workspace.OverdueResponses); Replace(RecentlyClosed, workspace.RecentlyClosed);
             ApplyFilters();
             SelectedReview = selectedId.HasValue ? FilteredReviews.FirstOrDefault(value => value.Id == selectedId.Value) ?? AllReviews.FirstOrDefault(value => value.Id == selectedId.Value) : FilteredReviews.FirstOrDefault();
+            SynchronizeSelectedAssignee();
         }
 
         private void ToggleFilter(string? filter)
@@ -99,6 +108,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
         {
             IEnumerable<ReviewThread> source = _activeFilters.Count == 0 ? AllReviews : _activeFilters.SelectMany(filter => filter switch { "ResponseRequired" => ResponseRequiredFromMe, "Assigned" => AssignedToMe, "Created" => CreatedByMe, "Overdue" => OverdueResponses, "Closed" => RecentlyClosed, _ => [] }).GroupBy(value => value.Id).Select(value => value.First());
             Replace(FilteredReviews, source);
+        }
+
+        private string ResolveUserDisplayName(int? userId) => userId.HasValue ? ActiveUsers.FirstOrDefault(value => value.UserId == userId.Value)?.DisplayName ?? $"Benutzer #{userId.Value}" : "Nicht zugewiesen";
+
+        private void SynchronizeSelectedAssignee()
+        {
+            SelectedAssignee = SelectedReview?.AssignedToUserId is int userId ? ActiveUsers.FirstOrDefault(value => value.UserId == userId) : null;
+            RaisePropertyChanged(nameof(AssigneeDisplayText));
         }
 
         private void ActivateImaging()

@@ -395,11 +395,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private void OnMeasurementContextPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (!string.Equals(e.PropertyName, nameof(IImagingMeasurementContext.ActiveMeasurements), StringComparison.Ordinal)
+                && !string.Equals(e.PropertyName, nameof(IImagingMeasurementContext.ActiveInstanceKey), StringComparison.Ordinal)
                 && !string.Equals(e.PropertyName, nameof(IImagingMeasurementContext.SelectedMeasurement), StringComparison.Ordinal)
                 && !string.Equals(e.PropertyName, nameof(IImagingMeasurementContext.HasSelectedMeasurement), StringComparison.Ordinal)) return;
 
             if (!ReferenceEquals(_observedSelectedMeasurement, SelectedMeasurement)) RebuildSelectedMeasurementProperties();
+            IsReviewBusy = false;
             RaiseMeasurementPropertiesChanged();
+            RaiseReviewCommandStates();
         }
 
         private void OnSelectedMeasurementPropertyChanged(object? sender, PropertyChangedEventArgs e)
