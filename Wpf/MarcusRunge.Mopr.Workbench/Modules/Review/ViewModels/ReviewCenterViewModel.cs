@@ -19,11 +19,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
         private readonly IReviewService _reviewService = review?.ReviewService ?? throw new InvalidOperationException("The review service is not available.");
         private readonly IReviewWorkspaceService _workspaceService = review.WorkspaceService ?? throw new InvalidOperationException("The review workspace service is not available.");
         private readonly HashSet<string> _activeFilters = [];
-        private DelegateCommand? _activateImagingCommand, _backToImagingCommand, _assignCommand, _closeCommand, _followCommand, _refreshCommand, _reopenCommand, _resolveCommand, _sendCommentCommand, _unfollowCommand;
+        private DelegateCommand? _activateImagingCommand, _backToImagingCommand, _assignCommand, _closeCommand, _followCommand, _refreshCommand, _reopenCommand, _resolveCommand, _sendCommentCommand, _toggleFollowingCommand, _unfollowCommand;
         private ReviewUserOption? _selectedAssignee;
         private DelegateCommand<string?>? _toggleFilterCommand;
         private string _commentText = string.Empty, _errorMessage = string.Empty;
         private bool _isBusy;
+        private int _currentUserId;
         private ReviewThread? _selectedReview;
 
         public ObservableCollection<ReviewCommentDisplayItem> CommentItems { get; } = [];
@@ -40,6 +41,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
         public DelegateCommand AssignCommand => _assignCommand ??= new DelegateCommand(async () => await AssignAsync(), () => !IsBusy && SelectedReview is not null && SelectedAssignee is not null);
         public DelegateCommand FollowCommand => _followCommand ??= new DelegateCommand(async () => await SetFollowingAsync(true), () => CanSetFollowing(true));
         public DelegateCommand UnfollowCommand => _unfollowCommand ??= new DelegateCommand(async () => await SetFollowingAsync(false), () => CanSetFollowing(false));
+        public DelegateCommand ToggleFollowingCommand => _toggleFollowingCommand ??= new DelegateCommand(async () => await SetFollowingAsync(!IsCurrentUserFollowing), () => CanChangeCurrentUserFollowing);
         public ReviewUserOption? SelectedAssignee { get => _selectedAssignee; set { if (SetProperty(ref _selectedAssignee, value)) AssignCommand.RaiseCanExecuteChanged(); } }
         public DelegateCommand CloseCommand => _closeCommand ??= new DelegateCommand(async () => await ChangeStateAsync(ReviewState.Closed), () => CanChangeState(ReviewState.Closed));
         public DelegateCommand RefreshCommand => _refreshCommand ??= new DelegateCommand(async () => await LoadAsync(), () => !IsBusy);
@@ -61,8 +63,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
         public string CreatorDisplayText => ResolveUserDisplayName(SelectedReview?.CreatedByUserId);
         public string CreatedAtDisplayText => SelectedReview is null ? string.Empty : SelectedReview.CreatedAtUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
 
+        public bool IsCurrentUserFollowing => IsCurrentUserFollowingMandatory || GetCurrentParticipant()?.IncludeInMyReviews == true;
+        public bool CanChangeCurrentUserFollowing => !IsBusy && SelectedReview is not null && GetCurrentParticipant() is not null && !IsCurrentUserFollowingMandatory;
+        public bool IsCurrentUserFollowingMandatory => SelectedReview is { } selected && _currentUserId > 0 && (selected.CreatedByUserId == _currentUserId || selected.AssignedToUserId == _currentUserId);
+
         public bool IsBusy { get => _isBusy; private set { if (SetProperty(ref _isBusy, value)) RaiseCommandStates(); } }
-        public ReviewThread? SelectedReview { get => _selectedReview; set { if (SetProperty(ref _selectedReview, value)) { SynchronizeSelectedAssignee(); RebuildCommentItems(); RaisePropertyChanged(nameof(AssigneeDisplayText)); RaisePropertyChanged(nameof(CreatorDisplayText)); RaisePropertyChanged(nameof(CreatedAtDisplayText)); RaiseCommandStates(); } } }
+        public ReviewThread? SelectedReview { get => _selectedReview; set { if (SetProperty(ref _selectedReview, value)) { SynchronizeSelectedAssignee(); RebuildCommentItems(); RaisePropertyChanged(nameof(AssigneeDisplayText)); RaisePropertyChanged(nameof(CreatorDisplayText)); RaisePropertyChanged(nameof(CreatedAtDisplayText)); RaiseFollowingProperties(); RaiseCommandStates(); } } }
 
         public async void SetRequestedReview(Guid? reviewThreadId) => await ExecuteAsync(token => LoadCoreAsync(reviewThreadId, token));
 
@@ -86,6 +92,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
 
         private async Task LoadCoreAsync(Guid? selectedId, CancellationToken token)
         {
+            _currentUserId = await _reviewService.GetCurrentUserIdAsync(token);
             ReviewWorkspace workspace = await _workspaceService.LoadForCurrentUserAsync(token);
             Replace(ActiveUsers, await _reviewService.GetActiveUsersAsync(token));
             RebuildCommentItems();
@@ -147,8 +154,19 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
         private bool CanSetFollowing(bool include)
         {
             if (IsBusy || SelectedReview is not { } selected) return false;
-            ReviewParticipant? participant = selected.Participants.FirstOrDefault(value => ActiveUsers.Any(user => user.UserId == value.UserId));
-            return participant is not null && participant.IncludeInMyReviews != include;
+            ReviewParticipant? participant = GetCurrentParticipant();
+            if (participant is null || participant.IncludeInMyReviews == include) return false;
+            return include || !IsCurrentUserFollowingMandatory;
+        }
+
+        private ReviewParticipant? GetCurrentParticipant() => SelectedReview?.Participants.FirstOrDefault(value => value.UserId == _currentUserId);
+
+        private void RaiseFollowingProperties()
+        {
+            RaisePropertyChanged(nameof(IsCurrentUserFollowing));
+            RaisePropertyChanged(nameof(CanChangeCurrentUserFollowing));
+            RaisePropertyChanged(nameof(IsCurrentUserFollowingMandatory));
+            ToggleFollowingCommand.RaiseCanExecuteChanged();
         }
 
         private async Task SetFollowingAsync(bool include)
@@ -165,7 +183,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
         }
 
         private async Task ExecuteAsync(Func<CancellationToken, Task> operation) { if (IsBusy) return; IsBusy = true; ErrorMessage = string.Empty; try { await operation(_applicationStopping); } catch (Exception exception) { ErrorMessage = exception.Message; } finally { IsBusy = false; } }
-        private void RaiseCommandStates() { RefreshCommand.RaiseCanExecuteChanged(); ActivateImagingCommand.RaiseCanExecuteChanged(); AssignCommand.RaiseCanExecuteChanged(); FollowCommand.RaiseCanExecuteChanged(); UnfollowCommand.RaiseCanExecuteChanged(); SendCommentCommand.RaiseCanExecuteChanged(); ResolveCommand.RaiseCanExecuteChanged(); CloseCommand.RaiseCanExecuteChanged(); ReopenCommand.RaiseCanExecuteChanged(); }
+        private void RaiseCommandStates() { RefreshCommand.RaiseCanExecuteChanged(); ActivateImagingCommand.RaiseCanExecuteChanged(); AssignCommand.RaiseCanExecuteChanged(); FollowCommand.RaiseCanExecuteChanged(); UnfollowCommand.RaiseCanExecuteChanged(); SendCommentCommand.RaiseCanExecuteChanged(); ResolveCommand.RaiseCanExecuteChanged(); CloseCommand.RaiseCanExecuteChanged(); ReopenCommand.RaiseCanExecuteChanged(); ToggleFollowingCommand.RaiseCanExecuteChanged(); }
         private void RaiseFilterProperties() { RaisePropertyChanged(nameof(IsAllFilterActive)); RaisePropertyChanged(nameof(IsResponseRequiredFilterActive)); RaisePropertyChanged(nameof(IsAssignedFilterActive)); RaisePropertyChanged(nameof(IsCreatedFilterActive)); RaisePropertyChanged(nameof(IsOverdueFilterActive)); RaisePropertyChanged(nameof(IsClosedFilterActive)); }
         private static void Replace<T>(ObservableCollection<T> target, IEnumerable<T> values) { target.Clear(); foreach (T value in values) target.Add(value); }
         public sealed record ReviewCommentDisplayItem(ReviewComment Comment, string AuthorDisplayName, string CreatedAtDisplayText);

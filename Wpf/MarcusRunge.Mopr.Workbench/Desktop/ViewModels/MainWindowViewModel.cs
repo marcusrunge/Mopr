@@ -43,6 +43,7 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
         private readonly IImagingSessionService _imagingSessionService;
         private readonly IRegionManager _regionManager;
         private readonly IReviewWindowService _reviewWindowService;
+        private readonly IReviewService _reviewService;
         private readonly IReviewWorkspaceService _reviewWorkspaceService;
 
         private DelegateCommand? _closeNavigationMenuCommand;
@@ -101,8 +102,11 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
             _currentUserContext = application.IdentityService?.CurrentUserContext;
             _regionManager = regionManager;
             _reviewWindowService = reviewWindowService;
+            _reviewService = review.ReviewService
+                ?? throw new InvalidOperationException("The review service is not available.");
             _reviewWorkspaceService = review.WorkspaceService
                 ?? throw new InvalidOperationException("The review workspace service is not available.");
+            _reviewService.ReviewChanged += OnReviewChanged;
 
             _globalStatusSubscription = eventAggregator
                 .GetEvent<GlobalStatusChangedEvent>()
@@ -286,6 +290,7 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
         public override void Destroy()
         {
             _currentUserContext?.CurrentUserChanged -= OnCurrentUserChanged;
+            _reviewService.ReviewChanged -= OnReviewChanged;
 
             _eventAggregator
                 .GetEvent<GlobalStatusChangedEvent>()
@@ -407,6 +412,8 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
             // MOPR user changes so the shell never shows another user's work queue.
             _ = RefreshReviewStatusAsync();
         }
+
+        private void OnReviewChanged() => _ = RefreshReviewStatusAsync();
 
         private void OnGlobalStatusChanged(string statusText) =>
             GlobalStatusText = statusText;

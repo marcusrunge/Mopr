@@ -7,6 +7,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Contracts
     /// </summary>
     public interface IReviewService
     {
+        event Action? ReviewChanged;
         /// <summary>
         /// Adds a comment to a review thread.
         /// </summary>
@@ -70,6 +71,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Contracts
         /// <returns>The updated review thread.</returns>
         Task<ReviewThread> RequestResponseAsync(RequestReviewResponseRequest request, CancellationToken cancellationToken);
         Task<IReadOnlyList<ReviewUserOption>> GetActiveUsersAsync(CancellationToken cancellationToken);
+        Task<int> GetCurrentUserIdAsync(CancellationToken cancellationToken);
         Task<ReviewThread> SetFollowingAsync(SetReviewFollowingRequest request, CancellationToken cancellationToken);
     }
 }

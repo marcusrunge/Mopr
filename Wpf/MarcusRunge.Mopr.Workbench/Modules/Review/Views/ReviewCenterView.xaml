@@ -147,7 +147,10 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="Erstellt von" Foreground="#7FDDE8" VerticalAlignment="Center"/>
                             <TextBlock Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"><Run Text="{Binding CreatorDisplayText, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding CreatedAtDisplayText, Mode=OneWay}"/></TextBlock>
-                            <Button Grid.Column="2" MinWidth="135" Height="34" Margin="12,0,0,0" Command="{Binding ActivateImagingCommand}" Content="Im Bild anzeigen"/>
+                            <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="2" Margin="12,0,0,0" HorizontalAlignment="Right">
+                                <Button MinWidth="135" Height="34" Command="{Binding ActivateImagingCommand}" Content="Im Bild anzeigen"/>
+                                <CheckBox Margin="0,10,0,0" HorizontalAlignment="Right" IsChecked="{Binding IsCurrentUserFollowing, Mode=OneWay}" IsEnabled="{Binding CanChangeCurrentUserFollowing, Mode=OneWay}" Command="{Binding ToggleFollowingCommand}" Content="Unter Meine Reviews anzeigen" ToolTip="Ersteller und zugewiesene Benutzer werden immer unter Meine Reviews geführt."/>
+                            </StackPanel>
                             <TextBlock Grid.Row="1" Text="Zuständig" Foreground="#7FDDE8" VerticalAlignment="Center" Margin="0,10,0,0"/>
                             <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="10,10,0,0">
                                 <ComboBox Width="240" ItemsSource="{Binding ActiveUsers}" SelectedItem="{Binding SelectedAssignee}" DisplayMemberPath="DisplayName"/>

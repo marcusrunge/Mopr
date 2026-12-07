@@ -18,6 +18,8 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Implementations
         private IReviewRepository ReviewRepository => Base.Persistence.Review ?? throw new InvalidOperationException("The review repository has not been initialized.");
         private IUserRepository UserRepository => Base.Persistence.User ?? throw new InvalidOperationException("The user repository has not been initialized.");
 
+        public event Action? ReviewChanged;
+
         public async Task<ReviewThread> CreateThreadAsync(CreateReviewThreadRequest request, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(request);
@@ -31,6 +33,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Implementations
             var comment = new ReviewComment { Id = Guid.NewGuid(), ThreadId = threadId, AuthorUserId = userId, CreatedAtUtc = now, Text = ValidateComment(request.InitialComment) };
             var thread = new ReviewThread { Id = threadId, Subject = request.Subject, SubjectDisplayTextSnapshot = ValidateSnapshot(request.SubjectDisplayTextSnapshot), State = ReviewState.Open, Priority = request.Priority, CreatedByUserId = userId, CreatedAtUtc = now, AssignedToUserId = request.AssignedToUserId, ResponseRequiredFromUserId = request.ResponseRequiredFromUserId, ResponseDueAtUtc = NormalizeUtc(request.ResponseDueAtUtc), Version = 1, Comments = [comment], Participants = CreateInitialParticipants(userId, request.AssignedToUserId.Value, request.ResponseRequiredFromUserId, now) };
             await ReviewRepository.AddAsync(thread, cancellationToken);
+            ReviewChanged?.Invoke();
             return thread;
         }
 
@@ -46,6 +49,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Implementations
             if (!updated.Participants.Any(value => value.UserId == userId)) updated.Participants = [.. updated.Participants, new ReviewParticipant { Id = Guid.NewGuid(), UserId = userId, Role = ReviewParticipantRole.Contributor, IncludeInMyReviews = true, AddedAtUtc = DateTime.UtcNow, AddedByUserId = userId }];
             updated.State = current.State == ReviewState.Resolved ? ReviewState.InProgress : current.State; updated.ResponseRequiredFromUserId = current.ResponseRequiredFromUserId == userId ? current.CreatedByUserId : current.ResponseRequiredFromUserId; updated.Version++; updated.Comments = [.. current.Comments, comment];
             await ReviewRepository.UpdateAsync(updated, request.ExpectedVersion, cancellationToken);
+            ReviewChanged?.Invoke();
             return updated;
         }
 
@@ -80,6 +84,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Implementations
             updated.ResponseDueAtUtc = NormalizeUtc(request.ResponseDueAtUtc);
             updated.Version++;
             await ReviewRepository.UpdateAsync(updated, request.ExpectedVersion, cancellationToken);
+            ReviewChanged?.Invoke();
             return updated;
         }
 
@@ -114,6 +119,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Implementations
             }
             updated.Version++;
             await ReviewRepository.UpdateAsync(updated, request.ExpectedVersion, cancellationToken);
+            ReviewChanged?.Invoke();
             return updated;
         }
 
@@ -134,6 +140,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Implementations
             updated.ClosedAtUtc = request.NewState == ReviewState.Closed ? now : null;
             updated.Version++;
             await ReviewRepository.UpdateAsync(updated, request.ExpectedVersion, cancellationToken);
+            ReviewChanged?.Invoke();
             return updated;
         }
 
@@ -151,12 +158,13 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Implementations
             int userId = await GetCurrentUserIdAsync(cancellationToken);
             ReviewParticipant? participant = current.Participants.FirstOrDefault(value => value.UserId == userId);
             if (participant is null) throw new InvalidOperationException("Only review participants can change personal tracking.");
-            bool mandatory = current.CreatedByUserId == userId || current.AssignedToUserId == userId || current.ResponseRequiredFromUserId == userId;
-            if (mandatory && !request.IncludeInMyReviews) throw new InvalidOperationException("Creator, assignee, and response-required participants must remain in My Reviews.");
+            bool mandatory = current.CreatedByUserId == userId || current.AssignedToUserId == userId;
+            if (mandatory && !request.IncludeInMyReviews) throw new InvalidOperationException("Creator and assignee participants must remain in My Reviews.");
             ReviewThread updated = Clone(current);
             updated.Participants = [.. updated.Participants.Select(value => value.UserId == userId ? value with { IncludeInMyReviews = request.IncludeInMyReviews } : value)];
             updated.Version++;
             await ReviewRepository.UpdateAsync(updated, request.ExpectedVersion, cancellationToken);
+            ReviewChanged?.Invoke();
             return updated;
         }
 
@@ -214,7 +222,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Implementations
             Id = source.Id, Subject = source.Subject, SubjectDisplayTextSnapshot = source.SubjectDisplayTextSnapshot, State = source.State, Priority = source.Priority, CreatedByUserId = source.CreatedByUserId, CreatedAtUtc = source.CreatedAtUtc, AssignedToUserId = source.AssignedToUserId, ResponseRequiredFromUserId = source.ResponseRequiredFromUserId, ResponseDueAtUtc = source.ResponseDueAtUtc, ResolvedByUserId = source.ResolvedByUserId, ResolvedAtUtc = source.ResolvedAtUtc, ClosedByUserId = source.ClosedByUserId, ClosedAtUtc = source.ClosedAtUtc, Version = source.Version, Comments = [.. source.Comments], Participants = [.. source.Participants]
         };
 
-        private async Task<int> GetCurrentUserIdAsync(CancellationToken cancellationToken) { var user = await CurrentUserContext.GetCurrentUserAsync(cancellationToken); if (user is null || !user.IsActive) throw new InvalidOperationException("An active persistent MOPR user is required for review operations."); return user.Id; }
+        public async Task<int> GetCurrentUserIdAsync(CancellationToken cancellationToken) { var user = await CurrentUserContext.GetCurrentUserAsync(cancellationToken); if (user is null || !user.IsActive) throw new InvalidOperationException("An active persistent MOPR user is required for review operations."); return user.Id; }
         private async Task<ReviewThread> GetRequiredThreadAsync(Guid threadId, CancellationToken cancellationToken) => await ReviewRepository.GetAsync(threadId, cancellationToken) ?? throw new KeyNotFoundException($"Review thread '{threadId}' was not found.");
         private static string ValidateComment(string value) { if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("The review comment must not be empty.", nameof(value)); string normalized = value.Replace("\r\n", "\n").Replace('\r', '\n').Trim(); if (normalized.Length > MaximumCommentLength) throw new ArgumentException($"The review comment must not exceed {MaximumCommentLength} characters.", nameof(value)); return normalized; }
         private static string ValidateSnapshot(string value) => string.IsNullOrWhiteSpace(value) ? throw new ArgumentException("The review subject display text must not be empty.", nameof(value)) : value.Trim();
