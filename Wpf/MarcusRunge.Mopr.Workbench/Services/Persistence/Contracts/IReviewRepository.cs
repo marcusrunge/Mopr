@@ -23,6 +23,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts
         /// <returns>A task representing the asynchronous operation.</returns>
         Task<ReviewThread?> GetAsync(Guid threadId, CancellationToken cancellationToken);
 
+        /// <summary>Gets the ordered audit events for one review thread.</summary>
+        Task<IReadOnlyList<ReviewEvent>> GetEventsAsync(Guid threadId, CancellationToken cancellationToken);
+
         /// <summary>
         /// Gets review threads for a specific subject.
         /// </summary>

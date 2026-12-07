@@ -410,5 +410,41 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.Properties {
                 return ResourceManager.GetString("ReviewCenter_User", resourceCulture);
             }
         }
+        public static string Review_Timeline {
+            get { return ResourceManager.GetString("Review_Timeline", resourceCulture); }
+        }
+        public static string Review_TimelineEmpty {
+            get { return ResourceManager.GetString("Review_TimelineEmpty", resourceCulture); }
+        }
+        public static string Review_TimelineCreated {
+            get { return ResourceManager.GetString("Review_TimelineCreated", resourceCulture); }
+        }
+        public static string Review_TimelineCommentAdded {
+            get { return ResourceManager.GetString("Review_TimelineCommentAdded", resourceCulture); }
+        }
+        public static string Review_TimelineAssigneeChanged {
+            get { return ResourceManager.GetString("Review_TimelineAssigneeChanged", resourceCulture); }
+        }
+        public static string Review_TimelinePriorityChanged {
+            get { return ResourceManager.GetString("Review_TimelinePriorityChanged", resourceCulture); }
+        }
+        public static string Review_TimelineResponseRequested {
+            get { return ResourceManager.GetString("Review_TimelineResponseRequested", resourceCulture); }
+        }
+        public static string Review_TimelineDueDateChanged {
+            get { return ResourceManager.GetString("Review_TimelineDueDateChanged", resourceCulture); }
+        }
+        public static string Review_TimelineStateChanged {
+            get { return ResourceManager.GetString("Review_TimelineStateChanged", resourceCulture); }
+        }
+        public static string Review_TimelineFollowingEnabled {
+            get { return ResourceManager.GetString("Review_TimelineFollowingEnabled", resourceCulture); }
+        }
+        public static string Review_TimelineFollowingDisabled {
+            get { return ResourceManager.GetString("Review_TimelineFollowingDisabled", resourceCulture); }
+        }
+        public static string Review_TimelineUpdated {
+            get { return ResourceManager.GetString("Review_TimelineUpdated", resourceCulture); }
+        }
     }
 }

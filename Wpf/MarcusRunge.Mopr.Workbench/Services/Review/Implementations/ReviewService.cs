@@ -148,6 +148,8 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Implementations
         public async Task<IReadOnlyList<ReviewThread>> GetThreadsForSubjectAsync(ReviewSubjectReference subject, CancellationToken cancellationToken) { await ValidateMeasurementSubjectAsync(subject, cancellationToken); return await ReviewRepository.GetForSubjectAsync(subject, cancellationToken); }
         public async Task<IReadOnlyList<ReviewThread>> GetResponseRequiredForCurrentUserAsync(CancellationToken cancellationToken) => await ReviewRepository.GetResponseRequiredForUserAsync(await GetCurrentUserIdAsync(cancellationToken), cancellationToken);
 
+        public Task<IReadOnlyList<ReviewEvent>> GetEventsAsync(Guid threadId, CancellationToken cancellationToken) => ReviewRepository.GetEventsAsync(threadId, cancellationToken);
+
         public async Task<IReadOnlyList<ReviewUserOption>> GetActiveUsersAsync(CancellationToken cancellationToken) => [.. (await UserRepository.GetAllAsync(cancellationToken)).Where(value => value.IsActive).OrderBy(value => value.LastName).ThenBy(value => value.FirstName).ThenBy(value => value.ShortName).Select(value => new ReviewUserOption { UserId = value.Id, DisplayName = CreateUserDisplayName(value) })];
 
         public async Task<ReviewThread> SetFollowingAsync(SetReviewFollowingRequest request, CancellationToken cancellationToken)

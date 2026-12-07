@@ -5,6 +5,7 @@ using System.Globalization;
 using WpfApplication = System.Windows.Application;
 using MarcusRunge.Mopr.Workbench.Modules.Review.Properties;
 using MarcusRunge.Mopr.Workbench.Modules.Review.Contracts;
+using MarcusRunge.Mopr.Workbench.Modules.Review.Models;
 using MarcusRunge.Mopr.Workbench.Services.Review.Contracts;
 using System.Collections.ObjectModel;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts;
@@ -27,8 +28,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
         private bool _isBusy;
         private int _currentUserId;
         private ReviewThread? _selectedReview;
+        private ReviewCommentDisplayItem? _selectedCommentItem;
+        private ReviewTimelineItem? _selectedTimelineItem;
+        private bool _isSynchronizingTimelineSelection;
 
         public ObservableCollection<ReviewCommentDisplayItem> CommentItems { get; } = [];
+        public ObservableCollection<ReviewTimelineItem> TimelineItems { get; } = [];
         public ObservableCollection<ReviewUserOption> ActiveUsers { get; } = [];
         public ObservableCollection<ReviewThread> AllReviews { get; } = [];
         public ObservableCollection<ReviewThread> AssignedToMe { get; } = [];
@@ -70,6 +75,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
 
         public bool IsBusy { get => _isBusy; private set { if (SetProperty(ref _isBusy, value)) RaiseCommandStates(); } }
         public ReviewThread? SelectedReview { get => _selectedReview; set { if (SetProperty(ref _selectedReview, value)) { SynchronizeSelectedAssignee(); RebuildCommentItems(); RaisePropertyChanged(nameof(AssigneeDisplayText)); RaisePropertyChanged(nameof(CreatorDisplayText)); RaisePropertyChanged(nameof(CreatedAtDisplayText)); RaiseFollowingProperties(); RaiseCommandStates(); } } }
+        public ReviewCommentDisplayItem? SelectedCommentItem { get => _selectedCommentItem; set { if (SetProperty(ref _selectedCommentItem, value)) SynchronizeTimelineFromComment(value); } }
+        public ReviewTimelineItem? SelectedTimelineItem { get => _selectedTimelineItem; set { if (SetProperty(ref _selectedTimelineItem, value)) SynchronizeCommentFromTimeline(value); } }
 
         public async void SetRequestedReview(Guid? reviewThreadId) => await ExecuteAsync(token => LoadCoreAsync(reviewThreadId, token));
 
@@ -101,6 +108,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
             ApplyFilters();
             SelectedReview = selectedId.HasValue ? FilteredReviews.FirstOrDefault(value => value.Id == selectedId.Value) ?? AllReviews.FirstOrDefault(value => value.Id == selectedId.Value) : FilteredReviews.FirstOrDefault();
             SynchronizeSelectedAssignee();
+            await LoadTimelineAsync(token);
         }
 
         private void ToggleFilter(string? filter)
@@ -136,9 +144,92 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
             });
         }
 
+        private async Task LoadTimelineAsync(CancellationToken cancellationToken)
+        {
+            TimelineItems.Clear();
+            if (SelectedReview is null) return;
+
+            IReadOnlyList<ReviewEvent> events = await _reviewService.GetEventsAsync(SelectedReview.Id, cancellationToken);
+            Dictionary<Guid, Guid> legacyCommentLinks = MatchLegacyComments(events, CommentItems);
+
+            foreach (ReviewEvent value in events.OrderByDescending(eventValue => eventValue.OccurredAtUtc).ThenByDescending(eventValue => eventValue.Id))
+            {
+                Guid? relatedEntityId = value.RelatedEntityId ?? (legacyCommentLinks.TryGetValue(value.Id, out Guid commentId) ? commentId : null);
+                TimelineItems.Add(CreateTimelineItem(value, relatedEntityId));
+            }
+
+            SelectedTimelineItem = SelectedCommentItem is null ? null : TimelineItems.FirstOrDefault(value => value.RelatedEntityId == SelectedCommentItem.Comment.Id);
+        }
+
+        private ReviewTimelineItem CreateTimelineItem(ReviewEvent value, Guid? relatedEntityId)
+        {
+            ReviewEventType displayEventType = value.EventType;
+            string title = displayEventType switch
+            {
+                ReviewEventType.Created => Resources.Review_TimelineCreated,
+                ReviewEventType.CommentAdded => Resources.Review_TimelineCommentAdded,
+                ReviewEventType.AssigneeChanged => Resources.Review_TimelineAssigneeChanged,
+                ReviewEventType.PriorityChanged => Resources.Review_TimelinePriorityChanged,
+                ReviewEventType.ResponseRequested => Resources.Review_TimelineResponseRequested,
+                ReviewEventType.ResponseDueDateChanged => Resources.Review_TimelineDueDateChanged,
+                ReviewEventType.StateChanged => Resources.Review_TimelineStateChanged,
+                ReviewEventType.FollowingEnabled => Resources.Review_TimelineFollowingEnabled,
+                ReviewEventType.FollowingDisabled => Resources.Review_TimelineFollowingDisabled,
+                _ => Resources.Review_TimelineUpdated
+            };
+            string description = string.IsNullOrWhiteSpace(value.PreviousValue) && string.IsNullOrWhiteSpace(value.NewValue) ? string.Empty : $"{value.PreviousValue ?? "—"} → {value.NewValue ?? "—"}";
+            return new ReviewTimelineItem(value.Id, displayEventType, title, description, ResolveUserDisplayName(value.ActorUserId), value.OccurredAtUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture), relatedEntityId, value.OccurredAtUtc);
+        }
+
+        private static Dictionary<Guid, Guid> MatchLegacyComments(IReadOnlyList<ReviewEvent> events, IEnumerable<ReviewCommentDisplayItem> comments)
+        {
+            var result = new Dictionary<Guid, Guid>();
+            HashSet<Guid> linkedCommentIds = [.. events.Where(value => value.RelatedEntityId.HasValue).Select(value => value.RelatedEntityId!.Value)];
+            List<ReviewEvent> candidates = [.. events.Where(value => !value.RelatedEntityId.HasValue && value.EventType is ReviewEventType.Created or ReviewEventType.Updated).OrderBy(value => value.EventType == ReviewEventType.Created).ThenBy(value => value.OccurredAtUtc)];
+
+            foreach (ReviewCommentDisplayItem comment in comments.Where(value => !linkedCommentIds.Contains(value.Comment.Id)).OrderBy(value => value.Comment.CreatedAtUtc))
+            {
+                // Legacy audit rows did not persist RelatedEntityId and their actor can describe the workflow owner rather than the comment author. Time proximity is the only stable historical correlation available. Prefer Updated over Created so the creation marker remains intact whenever possible.
+                ReviewEvent? match = candidates.OrderBy(value => Math.Abs((value.OccurredAtUtc - comment.Comment.CreatedAtUtc).TotalSeconds)).ThenBy(value => value.EventType == ReviewEventType.Created).FirstOrDefault();
+                if (match is null || Math.Abs((match.OccurredAtUtc - comment.Comment.CreatedAtUtc).TotalMinutes) > 5.0) continue;
+                result.Add(match.Id, comment.Comment.Id);
+                candidates.Remove(match);
+            }
+
+            return result;
+        }
+
+        private void SynchronizeCommentFromTimeline(ReviewTimelineItem? timelineItem)
+        {
+            if (_isSynchronizingTimelineSelection) return;
+            Guid? relatedEntityId = timelineItem?.RelatedEntityId;
+            if (!relatedEntityId.HasValue) return;
+            Guid commentId = relatedEntityId.Value;
+            _isSynchronizingTimelineSelection = true;
+            try
+            {
+                SelectedCommentItem = CommentItems.FirstOrDefault(value => value.Comment.Id == commentId);
+                RaisePropertyChanged(nameof(SelectedCommentItem));
+            }
+            finally { _isSynchronizingTimelineSelection = false; }
+        }
+
+        private void SynchronizeTimelineFromComment(ReviewCommentDisplayItem? commentItem)
+        {
+            if (_isSynchronizingTimelineSelection || commentItem is null) return;
+            _isSynchronizingTimelineSelection = true;
+            try
+            {
+                SelectedTimelineItem = TimelineItems.FirstOrDefault(value => value.RelatedEntityId == commentItem.Comment.Id);
+                RaisePropertyChanged(nameof(SelectedTimelineItem));
+            }
+            finally { _isSynchronizingTimelineSelection = false; }
+        }
+
         private void RebuildCommentItems()
         {
             CommentItems.Clear();
+            SelectedCommentItem = null;
             if (SelectedReview is null) return;
             var users = ActiveUsers.ToDictionary(value => value.UserId);
             foreach (ReviewComment comment in SelectedReview.Comments)
@@ -156,7 +247,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
 
         private bool CanSetFollowing(bool include)
         {
-            if (IsBusy || SelectedReview is not { } selected) return false;
+            if (IsBusy || SelectedReview is null) return false;
             ReviewParticipant? participant = GetCurrentParticipant();
             if (participant is null || participant.IncludeInMyReviews == include) return false;
             return include || !IsCurrentUserFollowingMandatory;

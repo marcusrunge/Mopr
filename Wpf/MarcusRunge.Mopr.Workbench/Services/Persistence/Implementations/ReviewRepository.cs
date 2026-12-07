@@ -21,6 +21,14 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
             return entity is null ? null : Map(entity);
         }
 
+        public async Task<IReadOnlyList<ReviewEvent>> GetEventsAsync(Guid threadId, CancellationToken cancellationToken)
+        {
+            ArgumentOutOfRangeException.ThrowIfEqual(threadId, Guid.Empty);
+            await using var context = Base.CreateDbContext();
+            List<ReviewEventEntity> events = await context.ReviewEvents.AsNoTracking().Where(value => value.ReviewThread.EntityId == threadId).OrderBy(value => value.OccurredAtUtc).ThenBy(value => value.Id).ToListAsync(cancellationToken);
+            return [.. events.Select(value => Map(value))];
+        }
+
         public async Task<IReadOnlyList<ReviewThread>> GetForSubjectAsync(ReviewSubjectReference subject, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(subject);
@@ -96,6 +104,13 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         private static ReviewCommentEntity Map(ReviewComment value) => new() { EntityId = value.Id, AuthorUserId = value.AuthorUserId, CreatedAtUtc = value.CreatedAtUtc, Text = value.Text };
         private static ReviewParticipantEntity Map(ReviewParticipant value) => new() { EntityId = value.Id, UserId = value.UserId, Role = value.Role, IncludeInMyReviews = value.IncludeInMyReviews, AddedAtUtc = value.AddedAtUtc, AddedByUserId = value.AddedByUserId };
         private static void Apply(ReviewThread source, ReviewThreadEntity target) { target.SubjectType = source.Subject.SubjectType; target.SubjectEntityId = source.Subject.SubjectEntityId; target.StudyInstanceUid = source.Subject.StudyInstanceUid; target.SeriesInstanceUid = source.Subject.SeriesInstanceUid; target.SopInstanceUid = source.Subject.SopInstanceUid; target.FrameIndex = source.Subject.FrameIndex; target.SubjectDisplayTextSnapshot = source.SubjectDisplayTextSnapshot; target.State = source.State; target.Priority = source.Priority; target.CreatedByUserId = source.CreatedByUserId; target.CreatedAtUtc = source.CreatedAtUtc; target.AssignedToUserId = source.AssignedToUserId; target.ResponseRequiredFromUserId = source.ResponseRequiredFromUserId; target.ResponseDueAtUtc = source.ResponseDueAtUtc; target.ResolvedByUserId = source.ResolvedByUserId; target.ResolvedAtUtc = source.ResolvedAtUtc; target.ClosedByUserId = source.ClosedByUserId; target.ClosedAtUtc = source.ClosedAtUtc; target.Version = source.Version; }
+        private static ReviewEvent Map(ReviewEventEntity value)
+        {
+            AuditPayload? payload = string.IsNullOrWhiteSpace(value.DataJson) ? null : JsonSerializer.Deserialize<AuditPayload>(value.DataJson);
+            ReviewEventType eventType = Enum.TryParse(value.EventType, true, out ReviewEventType parsed) ? parsed : ReviewEventType.Updated;
+            return new ReviewEvent { Id = value.EntityId, EventType = eventType, ActorUserId = value.ActorUserId, AffectedUserId = payload?.AffectedUserId, OccurredAtUtc = value.OccurredAtUtc, RelatedEntityId = payload?.RelatedEntityId, PreviousValue = payload?.PreviousValue, NewValue = payload?.NewValue, ThreadVersion = payload?.Version ?? 0 };
+        }
+
         private static List<ReviewEventEntity> CreateAuditEvents(ReviewThreadEntity original, ReviewThread updated)
         {
             var events = new List<ReviewEventEntity>();
