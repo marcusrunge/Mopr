@@ -53,5 +53,8 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>A task representing the asynchronous operation.</returns>
         Task UpdateAsync(ReviewThread thread, int expectedVersion, CancellationToken cancellationToken);
+
+        /// <summary>Updates a review thread and persists explicit domain audit events atomically.</summary>
+        Task UpdateAsync(ReviewThread thread, int expectedVersion, IReadOnlyList<ReviewEvent> auditEvents, CancellationToken cancellationToken);
     }
 }

@@ -66,12 +66,16 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
             await context.SaveChangesAsync(cancellationToken);
         }
 
-        public async Task UpdateAsync(ReviewThread thread, int expectedVersion, CancellationToken cancellationToken)
+        public Task UpdateAsync(ReviewThread thread, int expectedVersion, CancellationToken cancellationToken) => UpdateAsync(thread, expectedVersion, [], cancellationToken);
+
+        public async Task UpdateAsync(ReviewThread thread, int expectedVersion, IReadOnlyList<ReviewEvent> explicitAuditEvents, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(thread);
+            ArgumentNullException.ThrowIfNull(explicitAuditEvents);
             await using var context = Base.CreateDbContext();
             ReviewThreadEntity entity = await context.ReviewThreads.Include(value => value.Comments).Include(value => value.Events).SingleOrDefaultAsync(value => value.EntityId == thread.Id, cancellationToken) ?? throw new KeyNotFoundException($"Review thread '{thread.Id}' was not found.");
             if (entity.Version != expectedVersion) throw new DbUpdateConcurrencyException($"Review thread '{thread.Id}' changed concurrently. Expected version {expectedVersion}, current version {entity.Version}.");
+            int? previousAssignedToUserId = entity.AssignedToUserId;
             List<ReviewEventEntity> auditEvents = CreateAuditEvents(entity, thread);
             Apply(thread, entity);
             HashSet<Guid> persistedParticipantIds = [.. entity.Participants.Select(value => value.EntityId)];
@@ -84,6 +88,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
             HashSet<Guid> persistedCommentIds = [.. entity.Comments.Select(value => value.EntityId)];
             foreach (ReviewComment comment in thread.Comments.Where(value => !persistedCommentIds.Contains(value.Id))) entity.Comments.Add(Map(comment));
             foreach (ReviewEventEntity auditEvent in auditEvents) entity.Events.Add(auditEvent);
+            foreach (ReviewEvent auditEvent in explicitAuditEvents) entity.Events.Add(Map(auditEvent));
             context.Entry(entity).Property(value => value.Version).OriginalValue = expectedVersion;
             await context.SaveChangesAsync(cancellationToken);
         }
@@ -111,11 +116,12 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
             return new ReviewEvent { Id = value.EntityId, EventType = eventType, ActorUserId = value.ActorUserId, AffectedUserId = payload?.AffectedUserId, OccurredAtUtc = value.OccurredAtUtc, RelatedEntityId = payload?.RelatedEntityId, PreviousValue = payload?.PreviousValue, NewValue = payload?.NewValue, ThreadVersion = payload?.Version ?? 0 };
         }
 
+        private static ReviewEventEntity Map(ReviewEvent value) => new() { EntityId = value.Id, ActorUserId = value.ActorUserId, OccurredAtUtc = value.OccurredAtUtc, EventType = value.EventType.ToString(), DataJson = JsonSerializer.Serialize(new AuditPayload(value.AffectedUserId, value.RelatedEntityId, value.PreviousValue, value.NewValue, value.ThreadVersion)) };
+
         private static List<ReviewEventEntity> CreateAuditEvents(ReviewThreadEntity original, ReviewThread updated)
         {
             var events = new List<ReviewEventEntity>();
             int defaultActor = updated.ClosedByUserId ?? updated.ResolvedByUserId ?? updated.CreatedByUserId;
-            if (original.AssignedToUserId != updated.AssignedToUserId) events.Add(CreateEvent(defaultActor, ReviewEventType.AssigneeChanged, updated.Version, original.AssignedToUserId?.ToString(), updated.AssignedToUserId?.ToString(), updated.AssignedToUserId));
             if (original.Priority != updated.Priority) events.Add(CreateEvent(defaultActor, ReviewEventType.PriorityChanged, updated.Version, original.Priority.ToString(), updated.Priority.ToString()));
             if (original.ResponseRequiredFromUserId != updated.ResponseRequiredFromUserId) events.Add(CreateEvent(defaultActor, ReviewEventType.ResponseRequested, updated.Version, original.ResponseRequiredFromUserId?.ToString(), updated.ResponseRequiredFromUserId?.ToString(), updated.ResponseRequiredFromUserId));
             if (original.ResponseDueAtUtc != updated.ResponseDueAtUtc) events.Add(CreateEvent(defaultActor, ReviewEventType.ResponseDueDateChanged, updated.Version, original.ResponseDueAtUtc?.ToString("O"), updated.ResponseDueAtUtc?.ToString("O")));

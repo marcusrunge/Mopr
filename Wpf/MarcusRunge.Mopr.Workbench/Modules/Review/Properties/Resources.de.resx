@@ -211,4 +211,7 @@
   <data name="Review_TimelineUpdated" xml:space="preserve">
     <value>Review aktualisiert</value>
   </data>
+  <data name="Review_NotAssigned" xml:space="preserve">
+    <value>Nicht zugewiesen</value>
+  </data>
 </root>

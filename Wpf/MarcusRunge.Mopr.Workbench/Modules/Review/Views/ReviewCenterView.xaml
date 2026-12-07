@@ -93,7 +93,7 @@
                             <ContextMenu>
                                 <MenuItem Header="{x:Static properties:Resources.Review_ShowInSeries}" Command="{Binding PlacementTarget.DataContext.ActivateImagingCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
                                 <Separator/>
-                                <MenuItem Header="{x:Static properties:Resources.Review_AssignToMe}" Command="{Binding PlacementTarget.DataContext.AssignCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                <MenuItem Header="{x:Static properties:Resources.Review_AssignToMe}" Command="{Binding PlacementTarget.DataContext.AssignToMeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
                                 <Separator/>
                                 <MenuItem Header="{x:Static properties:Resources.Review_Resolve}" Command="{Binding PlacementTarget.DataContext.ResolveCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
                                 <MenuItem Header="{x:Static properties:Resources.Review_Close}" Command="{Binding PlacementTarget.DataContext.CloseCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
@@ -156,7 +156,7 @@
                             </StackPanel>
                             <TextBlock Grid.Row="1" Text="{x:Static properties:Resources.Review_AssignedTo}" Foreground="#7FDDE8" VerticalAlignment="Center" Margin="0,10,0,0"/>
                             <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="10,10,0,0">
-                                <ComboBox Width="240" ItemsSource="{Binding ActiveUsers}" SelectedItem="{Binding SelectedAssignee}" DisplayMemberPath="DisplayName"/>
+                                <ComboBox Width="240" ItemsSource="{Binding ActiveUsers}" SelectedItem="{Binding SelectedAssignee, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" DisplayMemberPath="DisplayName"/>
                                 <Button MinWidth="100" Height="34" Margin="8,0,0,0" Command="{Binding AssignCommand}" Content="{x:Static properties:Resources.Review_Assign}"/>
                             </StackPanel>
                         </Grid>

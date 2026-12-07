@@ -118,7 +118,10 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Implementations
                 ];
             }
             updated.Version++;
-            await ReviewRepository.UpdateAsync(updated, request.ExpectedVersion, cancellationToken);
+            IReadOnlyList<ReviewEvent> auditEvents = current.AssignedToUserId == updated.AssignedToUserId
+                ? []
+                : [new ReviewEvent { Id = Guid.NewGuid(), EventType = ReviewEventType.AssigneeChanged, ActorUserId = currentUserId, AffectedUserId = updated.AssignedToUserId, OccurredAtUtc = DateTime.UtcNow, PreviousValue = current.AssignedToUserId?.ToString(), NewValue = updated.AssignedToUserId?.ToString(), ThreadVersion = updated.Version }];
+            await ReviewRepository.UpdateAsync(updated, request.ExpectedVersion, auditEvents, cancellationToken);
             ReviewChanged?.Invoke();
             return updated;
         }

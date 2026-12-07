@@ -446,5 +446,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.Properties {
         public static string Review_TimelineUpdated {
             get { return ResourceManager.GetString("Review_TimelineUpdated", resourceCulture); }
         }
+        public static string Review_NotAssigned {
+            get { return ResourceManager.GetString("Review_NotAssigned", resourceCulture); }
+        }
     }
 }
