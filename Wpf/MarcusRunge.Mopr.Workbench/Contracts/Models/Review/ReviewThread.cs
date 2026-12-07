@@ -40,6 +40,9 @@ namespace MarcusRunge.Mopr.Workbench.Contracts.Models.Review
         /// </summary>
         public int CreatedByUserId { get; set; }
 
+        /// <summary>Gets or sets the immutable audit events of the review.</summary>
+        public IReadOnlyList<ReviewEvent> Events { get; set; } = [];
+
         /// <summary>Gets or sets the persistent participants of the review.</summary>
         public IReadOnlyList<ReviewParticipant> Participants { get; set; } = [];
 

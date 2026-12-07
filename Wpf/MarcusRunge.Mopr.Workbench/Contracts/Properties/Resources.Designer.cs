@@ -794,5 +794,35 @@ namespace MarcusRunge.Mopr.Workbench.Contracts.Properties {
         public static string ReviewParticipantRole_Contributor {
             get { return ResourceManager.GetString("ReviewParticipantRole_Contributor", resourceCulture); }
         }
+        public static string ReviewEventType_Created {
+            get { return ResourceManager.GetString("ReviewEventType_Created", resourceCulture); }
+        }
+        public static string ReviewEventType_CommentAdded {
+            get { return ResourceManager.GetString("ReviewEventType_CommentAdded", resourceCulture); }
+        }
+        public static string ReviewEventType_AssigneeChanged {
+            get { return ResourceManager.GetString("ReviewEventType_AssigneeChanged", resourceCulture); }
+        }
+        public static string ReviewEventType_PriorityChanged {
+            get { return ResourceManager.GetString("ReviewEventType_PriorityChanged", resourceCulture); }
+        }
+        public static string ReviewEventType_ResponseRequested {
+            get { return ResourceManager.GetString("ReviewEventType_ResponseRequested", resourceCulture); }
+        }
+        public static string ReviewEventType_ResponseDueDateChanged {
+            get { return ResourceManager.GetString("ReviewEventType_ResponseDueDateChanged", resourceCulture); }
+        }
+        public static string ReviewEventType_StateChanged {
+            get { return ResourceManager.GetString("ReviewEventType_StateChanged", resourceCulture); }
+        }
+        public static string ReviewEventType_FollowingEnabled {
+            get { return ResourceManager.GetString("ReviewEventType_FollowingEnabled", resourceCulture); }
+        }
+        public static string ReviewEventType_FollowingDisabled {
+            get { return ResourceManager.GetString("ReviewEventType_FollowingDisabled", resourceCulture); }
+        }
+        public static string ReviewEventType_Updated {
+            get { return ResourceManager.GetString("ReviewEventType_Updated", resourceCulture); }
+        }
     }
 }

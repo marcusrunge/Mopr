@@ -325,4 +325,34 @@
   <data name="ReviewParticipantRole_Contributor" xml:space="preserve">
     <value>Beteiligter</value>
   </data>
+  <data name="ReviewEventType_Created" xml:space="preserve">
+    <value>Erstellt</value>
+  </data>
+  <data name="ReviewEventType_CommentAdded" xml:space="preserve">
+    <value>Kommentar hinzugefügt</value>
+  </data>
+  <data name="ReviewEventType_AssigneeChanged" xml:space="preserve">
+    <value>Zuständigkeit geändert</value>
+  </data>
+  <data name="ReviewEventType_PriorityChanged" xml:space="preserve">
+    <value>Priorität geändert</value>
+  </data>
+  <data name="ReviewEventType_ResponseRequested" xml:space="preserve">
+    <value>Antwort angefordert</value>
+  </data>
+  <data name="ReviewEventType_ResponseDueDateChanged" xml:space="preserve">
+    <value>Antwortfrist geändert</value>
+  </data>
+  <data name="ReviewEventType_StateChanged" xml:space="preserve">
+    <value>Status geändert</value>
+  </data>
+  <data name="ReviewEventType_FollowingEnabled" xml:space="preserve">
+    <value>Zu Meine Reviews hinzugefügt</value>
+  </data>
+  <data name="ReviewEventType_FollowingDisabled" xml:space="preserve">
+    <value>Aus Meine Reviews entfernt</value>
+  </data>
+  <data name="ReviewEventType_Updated" xml:space="preserve">
+    <value>Review aktualisiert</value>
+  </data>
 </root>

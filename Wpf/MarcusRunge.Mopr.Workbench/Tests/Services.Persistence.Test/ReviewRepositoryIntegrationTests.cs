@@ -85,8 +85,11 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Test
             List<ReviewEventEntity> events = await verificationContext.ReviewEvents.AsNoTracking().Where(value => value.ReviewThread.EntityId == original.Id).OrderBy(value => value.OccurredAtUtc).ToListAsync(cancellationToken);
             Assert.Collection(events,
                 value => { Assert.Equal("Created", value.EventType); Assert.Equal(TestContext.CreatorUserId, value.ActorUserId); Assert.Contains("\"Version\":1", value.DataJson); },
-                value => { Assert.Equal("Updated", value.EventType); Assert.Equal(TestContext.ReviewerUserId, value.ActorUserId); Assert.Contains("\"Version\":2", value.DataJson); },
-                value => { Assert.Equal("Updated", value.EventType); Assert.Equal(TestContext.CreatorUserId, value.ActorUserId); Assert.Contains("\"Version\":3", value.DataJson); });
+                value => { Assert.Equal("ResponseRequested", value.EventType); Assert.Equal(TestContext.CreatorUserId, value.ActorUserId); Assert.Contains($"\"AffectedUserId\":{TestContext.CreatorUserId}", value.DataJson); Assert.Contains("\"Version\":2", value.DataJson); },
+                value => { Assert.Equal("StateChanged", value.EventType); Assert.Equal(TestContext.CreatorUserId, value.ActorUserId); Assert.Contains("\"PreviousValue\":\"Open\"", value.DataJson); Assert.Contains("\"NewValue\":\"InProgress\"", value.DataJson); Assert.Contains("\"Version\":2", value.DataJson); },
+                value => { Assert.Equal("CommentAdded", value.EventType); Assert.Equal(TestContext.ReviewerUserId, value.ActorUserId); Assert.Contains($"\"RelatedEntityId\":\"{reviewerAnswer.Id}\"", value.DataJson); Assert.Contains("\"Version\":2", value.DataJson); },
+                value => { Assert.Equal("ResponseRequested", value.EventType); Assert.Equal(TestContext.CreatorUserId, value.ActorUserId); Assert.Contains($"\"PreviousValue\":\"{TestContext.CreatorUserId}\"", value.DataJson); Assert.Contains("\"NewValue\":null", value.DataJson); Assert.Contains("\"Version\":3", value.DataJson); },
+                value => { Assert.Equal("StateChanged", value.EventType); Assert.Equal(TestContext.CreatorUserId, value.ActorUserId); Assert.Contains("\"PreviousValue\":\"InProgress\"", value.DataJson); Assert.Contains("\"NewValue\":\"Resolved\"", value.DataJson); Assert.Contains("\"Version\":3", value.DataJson); });
         }
 
         [Fact]
