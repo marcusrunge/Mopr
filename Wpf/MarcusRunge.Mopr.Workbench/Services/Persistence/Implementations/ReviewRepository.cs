@@ -43,7 +43,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(userId);
             DateTime normalizedSinceUtc = recentlyClosedSinceUtc.Kind == DateTimeKind.Utc ? recentlyClosedSinceUtc : recentlyClosedSinceUtc.ToUniversalTime();
             await using var context = Base.CreateDbContext();
-            List<ReviewThreadEntity> entities = await Query(context).Where(value => value.ResponseRequiredFromUserId == userId || value.AssignedToUserId == userId || value.CreatedByUserId == userId || value.State == ReviewState.Closed && value.ClosedAtUtc >= normalizedSinceUtc && (value.ClosedByUserId == userId || value.AssignedToUserId == userId || value.CreatedByUserId == userId)).OrderByDescending(value => value.Priority).ThenBy(value => value.ResponseDueAtUtc == null).ThenBy(value => value.ResponseDueAtUtc).ThenByDescending(value => value.CreatedAtUtc).ToListAsync(cancellationToken);
+            List<ReviewThreadEntity> entities = await Query(context).Where(value => value.ResponseRequiredFromUserId == userId || value.AssignedToUserId == userId || value.CreatedByUserId == userId || value.Participants.Any(participant => participant.UserId == userId && participant.IncludeInMyReviews) || value.State == ReviewState.Closed && value.ClosedAtUtc >= normalizedSinceUtc && (value.ClosedByUserId == userId || value.AssignedToUserId == userId || value.CreatedByUserId == userId)).OrderByDescending(value => value.Priority).ThenBy(value => value.ResponseDueAtUtc == null).ThenBy(value => value.ResponseDueAtUtc).ThenByDescending(value => value.CreatedAtUtc).ToListAsync(cancellationToken);
             return [.. entities.Select(Map)];
         }
 

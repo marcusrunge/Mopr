@@ -20,6 +20,8 @@ using Prism.Events;
 using Prism.Navigation;
 using Prism.Navigation.Regions;
 using System;
+using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using WpfApplication = System.Windows.Application;
@@ -197,10 +199,14 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
             private set => SetProperty(ref _reviewOverdueCount, value);
         }
 
-        public string ReviewStatusText =>
-            ReviewOverdueCount > 0
-                ? $"Reviews {ReviewActionCount} · {ReviewOverdueCount} überfällig"
-                : $"Reviews {ReviewActionCount}";
+        public string ReviewStatusText
+        {
+            get
+            {
+                string reviewCountText = ReviewActionCount == 1 ? Resources.ShellReviewCountSingular : string.Format(CultureInfo.CurrentCulture, Resources.ShellReviewCountPlural, ReviewActionCount);
+                return ReviewOverdueCount > 0 ? string.Format(CultureInfo.CurrentCulture, Resources.ShellReviewCountWithOverdue, reviewCountText, ReviewOverdueCount) : reviewCountText;
+            }
+        }
 
         public DelegateCommand ToggleNavigationMenuCommand =>
             _toggleNavigationMenuCommand ??=
@@ -414,8 +420,9 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
                         .LoadForCurrentUserAsync(_applicationStopping)
                         .ConfigureAwait(false);
 
+                int personalActiveReviewCount = workspace.MyReviews.Select(value => value.Id).Distinct().Count();
                 DispatchReviewStatus(
-                    workspace.ResponseRequiredFromMe.Count,
+                    personalActiveReviewCount,
                     workspace.OverdueResponses.Count);
             }
             catch (OperationCanceledException)

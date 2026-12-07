@@ -8,6 +8,9 @@ namespace MarcusRunge.Mopr.Workbench.Contracts.Models.Review
         /// <summary>Gets or sets all review threads relevant to the current user.</summary>
         public IReadOnlyList<ReviewThread> All { get; set; } = [];
 
+        /// <summary>Gets or sets active reviews that belong to the current user's personal review worklist.</summary>
+        public IReadOnlyList<ReviewThread> MyReviews { get; set; } = [];
+
         /// <summary>Gets or sets reviews assigned to the current user.</summary>
         public IReadOnlyList<ReviewThread> AssignedToMe { get; set; } = [];
 
