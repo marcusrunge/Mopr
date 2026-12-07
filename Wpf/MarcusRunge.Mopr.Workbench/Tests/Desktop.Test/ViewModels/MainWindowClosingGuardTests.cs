@@ -153,6 +153,7 @@ namespace MarcusRunge.Mopr.Workbench.Test.ViewModels
                 ImagingService.SetupGet(service => service.ImagingSessionService).Returns(ImagingSessionService.Object);
                 ImagingSessionService.SetupGet(service => service.HasUnsavedChanges).Returns(hasUnsavedChanges);
                 LifetimeService.SetupGet(service => service.ApplicationStopping).Returns(CancellationToken.None);
+                Review.SetupGet(value => value.ReviewService).Returns(ReviewService.Object);
                 Review.SetupGet(value => value.WorkspaceService).Returns(ReviewWorkspaceService.Object);
                 ReviewWorkspaceService.Setup(value => value.LoadForCurrentUserAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new MarcusRunge.Mopr.Workbench.Contracts.Models.Review.ReviewWorkspace());
                 ViewModel = new MainWindowViewModel(Application.Object, Core.Object, LifetimeService.Object, AdministrativeAuthorizationService.Object, RegionManager.Object, DialogService.Object, EventAggregator, Review.Object, ReviewWindowService.Object);
@@ -168,6 +169,7 @@ namespace MarcusRunge.Mopr.Workbench.Test.ViewModels
             internal Mock<ILifetimeService> LifetimeService { get; } = new();
             internal Mock<IRegionManager> RegionManager { get; } = new();
             internal Mock<IReview> Review { get; } = new();
+            internal Mock<IReviewService> ReviewService { get; } = new();
             internal Mock<IReviewWindowService> ReviewWindowService { get; } = new();
             internal Mock<IReviewWorkspaceService> ReviewWorkspaceService { get; } = new();
             internal EventAggregator EventAggregator { get; } = new();

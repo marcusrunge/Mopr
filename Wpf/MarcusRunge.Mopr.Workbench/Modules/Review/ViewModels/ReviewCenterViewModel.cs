@@ -11,10 +11,11 @@ using MarcusRunge.Mopr.Workbench.Services.Core.Contracts;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
 {
-    public sealed class ReviewCenterViewModel(IReview review, ILifetimeService lifetimeService, ICore core, IReviewWindowService reviewWindowService) : BindableBase
+    public sealed class ReviewCenterViewModel(IReview review, ILifetimeService lifetimeService, ICore core, IReviewWindowService reviewWindowService, IReviewSubjectNavigationService subjectNavigationService) : BindableBase
     {
         private readonly CancellationToken _applicationStopping = (lifetimeService ?? throw new ArgumentNullException(nameof(lifetimeService))).ApplicationStopping;
         private readonly ICore _core = core ?? throw new ArgumentNullException(nameof(core));
+        private readonly IReviewSubjectNavigationService _subjectNavigationService = subjectNavigationService ?? throw new ArgumentNullException(nameof(subjectNavigationService));
         private readonly IReviewWindowService _reviewWindowService = reviewWindowService ?? throw new ArgumentNullException(nameof(reviewWindowService));
         private readonly IReviewService _reviewService = review?.ReviewService ?? throw new InvalidOperationException("The review service is not available.");
         private readonly IReviewWorkspaceService _workspaceService = review.WorkspaceService ?? throw new InvalidOperationException("The review workspace service is not available.");
@@ -128,9 +129,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
         private void ActivateImaging()
         {
             if (SelectedReview is not { } review) return;
-            var series = _core.ImagingService?.ImagingStudyService?.CurrentSeries.FirstOrDefault(value => string.Equals(value.Id, review.Subject.SeriesInstanceUid, StringComparison.Ordinal));
-            if (series is not null) _core.ImagingService?.ImagingSelectionService?.SelectSeries(series);
-            WpfApplication.Current.MainWindow?.Activate();
+            _ = ExecuteAsync(async cancellationToken =>
+            {
+                ReviewSubjectNavigationResult result = await _subjectNavigationService.NavigateAsync(review.Subject, cancellationToken);
+                if (!result.IsSuccessful) ErrorMessage = result.UserMessage;
+            });
         }
 
         private void RebuildCommentItems()

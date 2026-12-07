@@ -583,6 +583,42 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         }
         
         /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Open personal reviews ähnelt.
+        /// </summary>
+        public static string Imaging_OpenPersonalReviews_ToolTip {
+            get {
+                return ResourceManager.GetString("Imaging_OpenPersonalReviews_ToolTip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Properties ähnelt.
+        /// </summary>
+        public static string Imaging_Properties {
+            get {
+                return ResourceManager.GetString("Imaging_Properties", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Show properties ähnelt.
+        /// </summary>
+        public static string Imaging_ShowProperties_ToolTip {
+            get {
+                return ResourceManager.GetString("Imaging_ShowProperties_ToolTip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Zoom ähnelt.
+        /// </summary>
+        public static string Imaging_Zoom {
+            get {
+                return ResourceManager.GetString("Imaging_Zoom", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Angle measurement ähnelt.
         /// </summary>
         public static string Measurement_AngleDefaultTitle {
@@ -1510,6 +1546,42 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         }
         
         /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Open review ähnelt.
+        /// </summary>
+        public static string ReviewCreate_Action {
+            get {
+                return ResourceManager.GetString("ReviewCreate_Action", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Assigned to ähnelt.
+        /// </summary>
+        public static string ReviewCreate_AssignedTo {
+            get {
+                return ResourceManager.GetString("ReviewCreate_AssignedTo", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die DICOM context ähnelt.
+        /// </summary>
+        public static string ReviewCreate_Context {
+            get {
+                return ResourceManager.GetString("ReviewCreate_Context", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Frame ähnelt.
+        /// </summary>
+        public static string ReviewCreate_Frame {
+            get {
+                return ResourceManager.GetString("ReviewCreate_Frame", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Describe the question or point that should be reviewed. ähnelt.
         /// </summary>
         public static string ReviewCreate_Instruction {
@@ -1519,11 +1591,92 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         }
         
         /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Open ähnelt.
+        /// </summary>
+        public static string ReviewCreate_Open {
+            get {
+                return ResourceManager.GetString("ReviewCreate_Open", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Position ähnelt.
+        /// </summary>
+        public static string ReviewCreate_Position {
+            get {
+                return ResourceManager.GetString("ReviewCreate_Position", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Review request ähnelt.
+        /// </summary>
+        public static string ReviewCreate_Task {
+            get {
+                return ResourceManager.GetString("ReviewCreate_Task", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Create review ähnelt.
         /// </summary>
         public static string ReviewCreate_Title {
             get {
                 return ResourceManager.GetString("ReviewCreate_Title", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die The image data for this series is incomplete. ähnelt.
+        /// </summary>
+        public static string ReviewNavigation_SeriesIncomplete {
+            get {
+                return ResourceManager.GetString("ReviewNavigation_SeriesIncomplete", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die The related series could not be loaded. ähnelt.
+        /// </summary>
+        public static string ReviewNavigation_SeriesLoadFailed {
+            get {
+                return ResourceManager.GetString("ReviewNavigation_SeriesLoadFailed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die The related series was not found. ähnelt.
+        /// </summary>
+        public static string ReviewNavigation_SeriesNotFound {
+            get {
+                return ResourceManager.GetString("ReviewNavigation_SeriesNotFound", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die The original measurement or image position is no longer available. ähnelt.
+        /// </summary>
+        public static string ReviewNavigation_SubjectUnavailable {
+            get {
+                return ResourceManager.GetString("ReviewNavigation_SubjectUnavailable", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die The target series can only be opened after unsaved image changes have been saved or discarded. ähnelt.
+        /// </summary>
+        public static string ReviewNavigation_UnsavedChanges {
+            get {
+                return ResourceManager.GetString("ReviewNavigation_UnsavedChanges", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Filter series ähnelt.
+        /// </summary>
+        public static string Series_Filter_ToolTip {
+            get {
+                return ResourceManager.GetString("Series_Filter_ToolTip", resourceCulture);
             }
         }
         
@@ -2335,21 +2488,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
             get {
                 return ResourceManager.GetString("Workbench_Study_None", resourceCulture);
             }
-        }
-        public static string ReviewCreate_Action {
-            get { return ResourceManager.GetString("ReviewCreate_Action", resourceCulture); }
-        }
-        public static string ReviewCreate_Context {
-            get { return ResourceManager.GetString("ReviewCreate_Context", resourceCulture); }
-        }
-        public static string ReviewCreate_Position {
-            get { return ResourceManager.GetString("ReviewCreate_Position", resourceCulture); }
-        }
-        public static string ReviewCreate_Task {
-            get { return ResourceManager.GetString("ReviewCreate_Task", resourceCulture); }
-        }
-        public static string ReviewCreate_Frame {
-            get { return ResourceManager.GetString("ReviewCreate_Frame", resourceCulture); }
         }
     }
 }

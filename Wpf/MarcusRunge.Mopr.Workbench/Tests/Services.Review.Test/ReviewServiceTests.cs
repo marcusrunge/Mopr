@@ -20,12 +20,13 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Test
         {
             var context = new ReviewServiceTestContext();
             CancellationToken cancellationToken = Xunit.TestContext.Current.CancellationToken;
-            var request = new CreateReviewThreadRequest { Subject = ReviewServiceTestContext.Subject, SubjectDisplayTextSnapshot = "Length 12.4 mm", InitialComment = " Please verify. ", Priority = ReviewPriority.High, ResponseRequiredFromUserId = 2 };
+            var request = new CreateReviewThreadRequest { Subject = ReviewServiceTestContext.Subject, SubjectDisplayTextSnapshot = "Length 12.4 mm", InitialComment = " Please verify. ", Priority = ReviewPriority.High, AssignedToUserId = 2, ResponseRequiredFromUserId = 2 };
 
             ReviewThread thread = await context.Service.CreateThreadAsync(request, cancellationToken);
 
             Assert.Equal(ReviewState.Open, thread.State);
             Assert.Equal(1, thread.CreatedByUserId);
+            Assert.Equal(2, thread.AssignedToUserId);
             Assert.Equal(2, thread.ResponseRequiredFromUserId);
             Assert.Equal("Please verify.", Assert.Single(thread.Comments).Text);
             context.Repository.Verify(repository => repository.AddAsync(thread, cancellationToken), Times.Once);

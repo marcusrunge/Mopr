@@ -23,8 +23,8 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <DockPanel Margin="0,0,0,12">
-            <Button DockPanel.Dock="Left" MinWidth="145" Height="36" Margin="0,0,14,0" Command="{Binding BackToImagingCommand}" Content="← Zur Bildansicht"/>
-            <Button DockPanel.Dock="Right" Width="105" Height="36" Command="{Binding RefreshCommand}" Content="Neu laden" ToolTip="Änderungen anderer Benutzer neu laden"/>
+            <Button DockPanel.Dock="Left" MinWidth="145" Height="36" Margin="0,0,14,0" Command="{Binding BackToImagingCommand}" Content="{x:Static properties:Resources.Review_BackToImaging}"/>
+            <Button DockPanel.Dock="Right" Width="105" Height="36" Command="{Binding RefreshCommand}" Content="{x:Static properties:Resources.Review_Reload}" ToolTip="{x:Static properties:Resources.Review_Reload_ToolTip}"/>
             <StackPanel>
                 <TextBlock Text="{Binding Title}" FontSize="22" FontWeight="SemiBold"/>
                 <TextBlock Text="{x:Static properties:Resources.ReviewCenter_Subtitle}" Foreground="#91A2AE"/>
@@ -34,7 +34,7 @@
             <StackPanel Orientation="Horizontal">
                 <ToggleButton MinWidth="92" Height="40" Margin="0,0,8,0" IsChecked="{Binding IsAllFilterActive, Mode=OneWay}" Command="{Binding ToggleFilterCommand}" CommandParameter="All">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="Alle"/>
+                        <TextBlock Text="{x:Static properties:Resources.Review_FilterAll}"/>
                         <TextBlock Margin="8,0,0,0" Text="{Binding AllReviews.Count}" Foreground="#7FDDE8"/>
                     </StackPanel>
                 </ToggleButton>
@@ -83,18 +83,18 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
                     <Border Background="#131E25" Padding="12">
-                        <TextBlock Text="Alle Reviews" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock Text="{x:Static properties:Resources.Review_AllReviews}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </Border>
                     <ListBox Grid.Row="1" ItemsSource="{Binding FilteredReviews}" SelectedItem="{Binding SelectedReview}" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch">
                         <ListBox.ContextMenu>
                             <ContextMenu>
-                                <MenuItem Header="Im Bild anzeigen" Command="{Binding PlacementTarget.DataContext.ActivateImagingCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                <MenuItem Header="{x:Static properties:Resources.Review_ShowInSeries}" Command="{Binding PlacementTarget.DataContext.ActivateImagingCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
                                 <Separator/>
-                                <MenuItem Header="Mir zuweisen" Command="{Binding PlacementTarget.DataContext.AssignCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                <MenuItem Header="{x:Static properties:Resources.Review_AssignToMe}" Command="{Binding PlacementTarget.DataContext.AssignCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
                                 <Separator/>
-                                <MenuItem Header="Als geklärt markieren" Command="{Binding PlacementTarget.DataContext.ResolveCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
-                                <MenuItem Header="Schließen" Command="{Binding PlacementTarget.DataContext.CloseCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
-                                <MenuItem Header="Wieder öffnen" Command="{Binding PlacementTarget.DataContext.ReopenCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                <MenuItem Header="{x:Static properties:Resources.Review_Resolve}" Command="{Binding PlacementTarget.DataContext.ResolveCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                <MenuItem Header="{x:Static properties:Resources.Review_Close}" Command="{Binding PlacementTarget.DataContext.CloseCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                <MenuItem Header="{x:Static properties:Resources.Review_Reopen}" Command="{Binding PlacementTarget.DataContext.ReopenCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
                             </ContextMenu>
                         </ListBox.ContextMenu>
                         <ListBox.ItemTemplate>
@@ -103,17 +103,17 @@
                                     <StackPanel>
                                         <TextBlock Text="{Binding SubjectDisplayTextSnapshot}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                         <TextBlock Margin="0,5,0,0" Foreground="#91A2AE" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding Subject.SeriesInstanceUid}">
-                                            <Run Text="Serie "/>
+                                            <Run Text="{x:Static properties:Resources.Review_Series}"/><Run Text=" "/>
                                             <Run Text="{Binding Subject.SeriesInstanceUid, Mode=OneWay}"/>
                                         </TextBlock>
                                         <TextBlock Foreground="#91A2AE" FontSize="11">
-                                            <Run Text="Bild "/>
+                                            <Run Text="{x:Static properties:Resources.Review_Image}"/><Run Text=" "/>
                                             <Run Text="{Binding Subject.FrameIndex, Mode=OneWay}"/>
                                             <Run Text=" · "/>
                                             <Run Text="{Binding State, Mode=OneWay, Converter={StaticResource LocalizedEnumConverter}}"/>
                                             <Run Text=" · "/>
                                             <Run Text="{Binding Comments.Count, Mode=OneWay}"/>
-                                            <Run Text=" Beiträge"/>
+                                            <Run Text=" "/><Run Text="{x:Static properties:Resources.Review_Posts}"/>
                                         </TextBlock>
                                     </StackPanel>
                                 </Border>
@@ -145,16 +145,16 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Erstellt von" Foreground="#7FDDE8" VerticalAlignment="Center"/>
+                            <TextBlock Text="{x:Static properties:Resources.Review_CreatedBy}" Foreground="#7FDDE8" VerticalAlignment="Center"/>
                             <TextBlock Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"><Run Text="{Binding CreatorDisplayText, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding CreatedAtDisplayText, Mode=OneWay}"/></TextBlock>
                             <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="2" Margin="12,0,0,0" HorizontalAlignment="Right">
-                                <Button MinWidth="135" Height="34" Command="{Binding ActivateImagingCommand}" Content="Im Bild anzeigen"/>
-                                <CheckBox Margin="0,10,0,0" HorizontalAlignment="Right" IsChecked="{Binding IsCurrentUserFollowing, Mode=OneWay}" IsEnabled="{Binding CanChangeCurrentUserFollowing, Mode=OneWay}" Command="{Binding ToggleFollowingCommand}" Content="Unter Meine Reviews anzeigen" ToolTip="Ersteller und zugewiesene Benutzer werden immer unter Meine Reviews geführt."/>
+                                <Button MinWidth="135" Height="34" Command="{Binding ActivateImagingCommand}" Content="{x:Static properties:Resources.ReviewCenter_ShowInSeries}"/>
+                                <CheckBox Margin="0,10,0,0" HorizontalAlignment="Right" IsChecked="{Binding IsCurrentUserFollowing, Mode=OneWay}" IsEnabled="{Binding CanChangeCurrentUserFollowing, Mode=OneWay}" Command="{Binding ToggleFollowingCommand}" Content="{x:Static properties:Resources.Review_ShowInMyReviews}" ToolTip="{x:Static properties:Resources.Review_ShowInMyReviews_ToolTip}"/>
                             </StackPanel>
-                            <TextBlock Grid.Row="1" Text="Zuständig" Foreground="#7FDDE8" VerticalAlignment="Center" Margin="0,10,0,0"/>
+                            <TextBlock Grid.Row="1" Text="{x:Static properties:Resources.Review_AssignedTo}" Foreground="#7FDDE8" VerticalAlignment="Center" Margin="0,10,0,0"/>
                             <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="10,10,0,0">
                                 <ComboBox Width="240" ItemsSource="{Binding ActiveUsers}" SelectedItem="{Binding SelectedAssignee}" DisplayMemberPath="DisplayName"/>
-                                <Button MinWidth="100" Height="34" Margin="8,0,0,0" Command="{Binding AssignCommand}" Content="Zuweisen"/>
+                                <Button MinWidth="100" Height="34" Margin="8,0,0,0" Command="{Binding AssignCommand}" Content="{x:Static properties:Resources.Review_Assign}"/>
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -176,7 +176,7 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Text="Antwort verfassen" Foreground="#7FDDE8" Margin="0,0,0,5"/>
+                        <TextBlock Text="{x:Static properties:Resources.Review_ComposeReply}" Foreground="#7FDDE8" Margin="0,0,0,5"/>
                         <TextBox Grid.Row="1" MinHeight="70" AcceptsReturn="True" TextWrapping="Wrap" Text="{Binding CommentText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                         <DockPanel Grid.Row="2" Margin="0,8,0,0">
                             <Button DockPanel.Dock="Left" MinWidth="125" Height="36" Command="{Binding SendCommentCommand}" Content="{x:Static properties:Resources.ReviewCenter_Send}"/>

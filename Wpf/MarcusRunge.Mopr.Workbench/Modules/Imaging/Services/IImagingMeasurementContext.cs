@@ -14,5 +14,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
         void DeleteMeasurements(IEnumerable<ViewportMeasurementViewModel> measurements);
 
         void SetActiveViewport(ViewportTileViewModel? viewport);
+
+        bool TryNavigateToMeasurement(string seriesInstanceUid, string sopInstanceUid, int frameIndex, Guid measurementEntityId);
     }
 }

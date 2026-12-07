@@ -61,6 +61,186 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.Properties {
         }
         
         /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die All reviews ähnelt.
+        /// </summary>
+        public static string Review_AllReviews {
+            get {
+                return ResourceManager.GetString("Review_AllReviews", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Assign ähnelt.
+        /// </summary>
+        public static string Review_Assign {
+            get {
+                return ResourceManager.GetString("Review_Assign", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Assigned to ähnelt.
+        /// </summary>
+        public static string Review_AssignedTo {
+            get {
+                return ResourceManager.GetString("Review_AssignedTo", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Assign to me ähnelt.
+        /// </summary>
+        public static string Review_AssignToMe {
+            get {
+                return ResourceManager.GetString("Review_AssignToMe", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die ← Back to imaging ähnelt.
+        /// </summary>
+        public static string Review_BackToImaging {
+            get {
+                return ResourceManager.GetString("Review_BackToImaging", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Close ähnelt.
+        /// </summary>
+        public static string Review_Close {
+            get {
+                return ResourceManager.GetString("Review_Close", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Compose reply ähnelt.
+        /// </summary>
+        public static string Review_ComposeReply {
+            get {
+                return ResourceManager.GetString("Review_ComposeReply", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Created by ähnelt.
+        /// </summary>
+        public static string Review_CreatedBy {
+            get {
+                return ResourceManager.GetString("Review_CreatedBy", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die All ähnelt.
+        /// </summary>
+        public static string Review_FilterAll {
+            get {
+                return ResourceManager.GetString("Review_FilterAll", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Image ähnelt.
+        /// </summary>
+        public static string Review_Image {
+            get {
+                return ResourceManager.GetString("Review_Image", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die posts ähnelt.
+        /// </summary>
+        public static string Review_Posts {
+            get {
+                return ResourceManager.GetString("Review_Posts", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Reload ähnelt.
+        /// </summary>
+        public static string Review_Reload {
+            get {
+                return ResourceManager.GetString("Review_Reload", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Reload changes made by other users ähnelt.
+        /// </summary>
+        public static string Review_Reload_ToolTip {
+            get {
+                return ResourceManager.GetString("Review_Reload_ToolTip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Reopen ähnelt.
+        /// </summary>
+        public static string Review_Reopen {
+            get {
+                return ResourceManager.GetString("Review_Reopen", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Mark as resolved ähnelt.
+        /// </summary>
+        public static string Review_Resolve {
+            get {
+                return ResourceManager.GetString("Review_Resolve", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Series ähnelt.
+        /// </summary>
+        public static string Review_Series {
+            get {
+                return ResourceManager.GetString("Review_Series", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Show under My Reviews ähnelt.
+        /// </summary>
+        public static string Review_ShowInMyReviews {
+            get {
+                return ResourceManager.GetString("Review_ShowInMyReviews", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Creators and assigned users are always included under My Reviews. ähnelt.
+        /// </summary>
+        public static string Review_ShowInMyReviews_ToolTip {
+            get {
+                return ResourceManager.GetString("Review_ShowInMyReviews_ToolTip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Show in series ähnelt.
+        /// </summary>
+        public static string Review_ShowInSeries {
+            get {
+                return ResourceManager.GetString("Review_ShowInSeries", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Review Center ähnelt.
+        /// </summary>
+        public static string Review_WindowTitle {
+            get {
+                return ResourceManager.GetString("Review_WindowTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Assigned to me ähnelt.
         /// </summary>
         public static string ReviewCenter_Assigned {
@@ -84,6 +264,24 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.Properties {
         public static string ReviewCenter_Closed {
             get {
                 return ResourceManager.GetString("ReviewCenter_Closed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Context ähnelt.
+        /// </summary>
+        public static string ReviewCenter_Context {
+            get {
+                return ResourceManager.GetString("ReviewCenter_Context", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die contributions ähnelt.
+        /// </summary>
+        public static string ReviewCenter_Contributions {
+            get {
+                return ResourceManager.GetString("ReviewCenter_Contributions", resourceCulture);
             }
         }
         
@@ -169,6 +367,24 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.Properties {
         }
         
         /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Series ähnelt.
+        /// </summary>
+        public static string ReviewCenter_Series {
+            get {
+                return ResourceManager.GetString("ReviewCenter_Series", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Show in series ähnelt.
+        /// </summary>
+        public static string ReviewCenter_ShowInSeries {
+            get {
+                return ResourceManager.GetString("ReviewCenter_ShowInSeries", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Personal reviews, response requirements, and discussions ähnelt.
         /// </summary>
         public static string ReviewCenter_Subtitle {
@@ -185,17 +401,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.Properties {
                 return ResourceManager.GetString("ReviewCenter_Title", resourceCulture);
             }
         }
-        public static string ReviewCenter_Context {
-            get { return ResourceManager.GetString("ReviewCenter_Context", resourceCulture); }
-        }
-        public static string ReviewCenter_Series {
-            get { return ResourceManager.GetString("ReviewCenter_Series", resourceCulture); }
-        }
-        public static string ReviewCenter_Contributions {
-            get { return ResourceManager.GetString("ReviewCenter_Contributions", resourceCulture); }
-        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die User ähnelt.
+        /// </summary>
         public static string ReviewCenter_User {
-            get { return ResourceManager.GetString("ReviewCenter_User", resourceCulture); }
+            get {
+                return ResourceManager.GetString("ReviewCenter_User", resourceCulture);
+            }
         }
     }
 }

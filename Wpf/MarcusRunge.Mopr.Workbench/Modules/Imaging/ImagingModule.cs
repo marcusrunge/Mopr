@@ -2,6 +2,7 @@
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Services;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Views;
+using MarcusRunge.Mopr.Workbench.Modules.Review.Contracts;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging
 {
@@ -27,6 +28,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging
         public void RegisterTypes(IContainerRegistry containerRegistry)
         {
             containerRegistry.RegisterSingleton<IImagingMeasurementContext, ImagingMeasurementContext>();
+            containerRegistry.RegisterSingleton<IReviewSubjectNavigationService, ReviewSubjectNavigationService>();
             containerRegistry.RegisterSingleton<IImagingMeasurementTypeSelectionService, ImagingMeasurementTypeSelectionService>();
             containerRegistry.RegisterSingleton<IImagingMeasurementChangeService, ImagingMeasurementChangeService>();
             containerRegistry.RegisterSingleton<IImagingMeasurementSessionStore, ImagingMeasurementSessionStore>();

@@ -45,6 +45,17 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
             RaiseMeasurementContextChanged();
         }
 
+        public bool TryNavigateToMeasurement(string seriesInstanceUid, string sopInstanceUid, int frameIndex, Guid measurementEntityId)
+        {
+            if (_activeViewport?.ActiveMeasurementInstanceKey is not { } key || !string.Equals(key.SeriesInstanceUid, seriesInstanceUid, StringComparison.Ordinal) || !string.Equals(key.SopInstanceUid, sopInstanceUid, StringComparison.Ordinal)) return false;
+            _activeViewport.SetSlice(frameIndex + 1);
+            ViewportMeasurementViewModel? measurement = _activeViewport.Measurements.FirstOrDefault(value => value.Id == measurementEntityId);
+            if (measurement is null) return false;
+            _activeViewport.SelectMeasurement(measurement);
+            RaiseMeasurementContextChanged();
+            return true;
+        }
+
         public void SetActiveViewport(ViewportTileViewModel? viewport)
         {
             if (ReferenceEquals(_activeViewport, viewport))
