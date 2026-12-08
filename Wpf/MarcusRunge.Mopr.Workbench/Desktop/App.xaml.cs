@@ -263,6 +263,22 @@ namespace MarcusRunge.Mopr.Workbench
             if (Dispatcher.CheckAccess()) Publish(); else Dispatcher.BeginInvoke(Publish);
         }
 
+        private void ResolvePersistenceIncidentAfterVerifiedIntegrity(MirasOperationResult result)
+        {
+            try
+            {
+                var resolutionService = new PersistenceIncidentResolutionService(_persistenceIncidentJournal);
+                PersistenceIncidentResolutionResult resolution = resolutionService.ResolveAfterVerifiedIntegrity(result);
+                if (resolution.Resolved) _startupDiagnostics?.WriteInformation("The durable Persistence consistency incident was resolved after a complete MIRAS integrity verification.");
+                else if (resolution.IncidentExisted && !resolution.IntegrityVerified) _startupDiagnostics?.WriteWarning("The durable Persistence consistency incident remains open because MIRAS did not complete a clean integrity verification.");
+            }
+            catch (Exception exception)
+            {
+                Trace.TraceError("Persistence incident resolution failed: {0}", exception);
+                _startupDiagnostics?.WriteError("The durable Persistence consistency incident could not be resolved safely.", exception);
+            }
+        }
+
         private PersistenceIncidentStartupDecision EvaluatePendingPersistenceIncidents()
         {
             try
@@ -603,6 +619,7 @@ namespace MarcusRunge.Mopr.Workbench
             var mirasFlow = Container.Resolve<IMiras>().Flow ?? throw new InvalidOperationException("The MIRAS flow has not been initialized.");
             var mirasResult = await mirasFlow.StartAsync(cancellationToken).ConfigureAwait(false);
             _startupDiagnostics!.WriteInformation($"The initial MIRAS check completed with status '{mirasResult.Status}', inspected {mirasResult.ScannedItems} items, detected {mirasResult.Issues.Count} issues and reported {mirasResult.TechnicalErrors.Count} technical errors.");
+            ResolvePersistenceIncidentAfterVerifiedIntegrity(mirasResult);
             PersistenceIncidentStartupDecision incidentDecision = EvaluatePendingPersistenceIncidents();
             var navigationTarget = incidentDecision.RequiresMirasAction ? NavigationNames.MirasActionRequired : ResolveMirasNavigationTarget(mirasResult);
             await NavigateAsync(navigationTarget, cancellationToken).ConfigureAwait(false);
