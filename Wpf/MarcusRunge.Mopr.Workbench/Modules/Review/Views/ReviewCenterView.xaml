@@ -74,11 +74,11 @@
         </ScrollViewer>
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" MinWidth="220"/>
                 <ColumnDefinition Width="12"/>
                 <ColumnDefinition Width="*" MinWidth="540"/>
                 <ColumnDefinition Width="12"/>
-                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto" MinWidth="220"/>
             </Grid.ColumnDefinitions>
             <Border Background="#10181E" BorderBrush="#26333D" BorderThickness="1" CornerRadius="5">
                 <Grid>

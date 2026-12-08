@@ -6,7 +6,7 @@ using System.Windows.Media;
 
 namespace MarcusRunge.Mopr.Workbench.Core.Behaviors
 {
-    public sealed partial class KeepWindowOnScreenBehavior : Behavior<Window>
+    public partial class KeepWindowOnScreenBehavior : Behavior<Window>
     {
         private bool _isAdjusting;
 
@@ -123,12 +123,11 @@ namespace MarcusRunge.Mopr.Workbench.Core.Behaviors
 
         private const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
 
-        [LibraryImport("user32.dll")]
-        private static partial IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+        [DllImport("user32.dll")]
+        private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
 
-        [LibraryImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
 
         [StructLayout(LayoutKind.Sequential)]
         private struct RECT
