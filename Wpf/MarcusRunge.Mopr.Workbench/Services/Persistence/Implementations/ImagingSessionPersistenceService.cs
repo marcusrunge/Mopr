@@ -1,4 +1,4 @@
-using MarcusRunge.Base;
+﻿using MarcusRunge.Base;
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Services.Persistence.Contexts;
@@ -51,7 +51,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         }
 
         /// <inheritdoc/>
-        public async Task<ImagingSessionPersistenceSaveResult> SaveAsync(ImagingSessionPersistenceSaveRequest request, CancellationToken cancellationToken = default)
+        public Task<ImagingSessionPersistenceSaveResult> SaveAsync(ImagingSessionPersistenceSaveRequest request, CancellationToken cancellationToken = default) => Base.ExecuteAsync("ImagingSession.Save", token => SaveCoreAsync(request, token), cancellationToken);
+
+        private async Task<ImagingSessionPersistenceSaveResult> SaveCoreAsync(ImagingSessionPersistenceSaveRequest request, CancellationToken cancellationToken)
         {
             if (request is null) throw new ArgumentNullException(nameof(request));
 
@@ -76,9 +78,18 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
                 return new ImagingSessionPersistenceSaveResult(persistedEntityIds);
             }
-            catch
+            catch (Exception exception)
             {
-                await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                try
+                {
+                    // Database consistency has priority after the unit of work started, even when the caller already cancelled.
+                    await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception rollbackException)
+                {
+                    throw new AggregateException("The imaging-session Persistence operation failed and its database transaction could not be rolled back.", exception, rollbackException);
+                }
+
                 throw;
             }
         }

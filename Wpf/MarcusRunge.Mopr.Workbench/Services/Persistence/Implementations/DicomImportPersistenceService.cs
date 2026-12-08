@@ -1,4 +1,4 @@
-using MarcusRunge.Base;
+﻿using MarcusRunge.Base;
 using MarcusRunge.Mopr.Workbench.Services.Persistence.Contexts;
 using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Persistence.Entities;
@@ -16,7 +16,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         private IPersistenceBase Base => _base ?? throw new InvalidOperationException("Service has not been initialized.");
 
         /// <inheritdoc/>
-        public async Task PersistAsync(DicomImportPersistenceRequest request, CancellationToken cancellationToken = default)
+        public Task PersistAsync(DicomImportPersistenceRequest request, CancellationToken cancellationToken = default) => Base.ExecuteAsync("DicomImport.Persist", token => PersistCoreAsync(request, token), cancellationToken);
+
+        private async Task PersistCoreAsync(DicomImportPersistenceRequest request, CancellationToken cancellationToken)
         {
             ValidateRequest(request);
             cancellationToken.ThrowIfCancellationRequested();
@@ -171,7 +173,6 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
                             exception,
                             rollbackException);
 
-                        Base.OnExceptionThrown(aggregateException);
                         throw aggregateException;
                     }
                 }
