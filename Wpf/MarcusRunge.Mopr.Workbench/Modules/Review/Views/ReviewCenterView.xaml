@@ -78,7 +78,7 @@
                 <ColumnDefinition Width="12"/>
                 <ColumnDefinition Width="*" MinWidth="540"/>
                 <ColumnDefinition Width="12"/>
-                <ColumnDefinition Width="320" MinWidth="280" MaxWidth="380"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <Border Background="#10181E" BorderBrush="#26333D" BorderThickness="1" CornerRadius="5">
                 <Grid>

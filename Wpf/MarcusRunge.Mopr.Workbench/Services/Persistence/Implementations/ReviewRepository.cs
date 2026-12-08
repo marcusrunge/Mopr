@@ -73,7 +73,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
             ArgumentNullException.ThrowIfNull(thread);
             ArgumentNullException.ThrowIfNull(explicitAuditEvents);
             await using var context = Base.CreateDbContext();
-            ReviewThreadEntity entity = await context.ReviewThreads.Include(value => value.Comments).Include(value => value.Events).SingleOrDefaultAsync(value => value.EntityId == thread.Id, cancellationToken) ?? throw new KeyNotFoundException($"Review thread '{thread.Id}' was not found.");
+            ReviewThreadEntity entity = await context.ReviewThreads.Include(value => value.Comments).Include(value => value.Participants).Include(value => value.Events).SingleOrDefaultAsync(value => value.EntityId == thread.Id, cancellationToken) ?? throw new KeyNotFoundException($"Review thread '{thread.Id}' was not found.");
             if (entity.Version != expectedVersion) throw new DbUpdateConcurrencyException($"Review thread '{thread.Id}' changed concurrently. Expected version {expectedVersion}, current version {entity.Version}.");
             int? previousAssignedToUserId = entity.AssignedToUserId;
             List<ReviewEventEntity> auditEvents = CreateAuditEvents(entity, thread);

@@ -118,9 +118,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Implementations
                 ];
             }
             updated.Version++;
-            IReadOnlyList<ReviewEvent> auditEvents = current.AssignedToUserId == updated.AssignedToUserId
-                ? []
-                : [new ReviewEvent { Id = Guid.NewGuid(), EventType = ReviewEventType.AssigneeChanged, ActorUserId = currentUserId, AffectedUserId = updated.AssignedToUserId, OccurredAtUtc = DateTime.UtcNow, PreviousValue = current.AssignedToUserId?.ToString(), NewValue = updated.AssignedToUserId?.ToString(), ThreadVersion = updated.Version }];
+            IReadOnlyList<ReviewEvent> auditEvents = current.AssignedToUserId == updated.AssignedToUserId                ? []                : [new ReviewEvent { Id = Guid.NewGuid(), EventType = ReviewEventType.AssigneeChanged, ActorUserId = currentUserId, AffectedUserId = updated.AssignedToUserId, OccurredAtUtc = DateTime.UtcNow, PreviousValue = current.AssignedToUserId?.ToString(), NewValue = updated.AssignedToUserId?.ToString(), ThreadVersion = updated.Version }];
             await ReviewRepository.UpdateAsync(updated, request.ExpectedVersion, auditEvents, cancellationToken);
             ReviewChanged?.Invoke();
             return updated;
@@ -161,8 +159,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Implementations
             ReviewThread current = await GetRequiredThreadAsync(request.ThreadId, cancellationToken);
             EnsureVersion(current, request.ExpectedVersion);
             int userId = await GetCurrentUserIdAsync(cancellationToken);
-            ReviewParticipant? participant = current.Participants.FirstOrDefault(value => value.UserId == userId);
-            if (participant is null) throw new InvalidOperationException("Only review participants can change personal tracking.");
+            ReviewParticipant? participant = current.Participants.FirstOrDefault(value => value.UserId == userId) ?? throw new InvalidOperationException("Only review participants can change personal tracking.");
             bool mandatory = current.CreatedByUserId == userId || current.AssignedToUserId == userId;
             if (mandatory && !request.IncludeInMyReviews) throw new InvalidOperationException("Creator and assignee participants must remain in My Reviews.");
             ReviewThread updated = Clone(current);

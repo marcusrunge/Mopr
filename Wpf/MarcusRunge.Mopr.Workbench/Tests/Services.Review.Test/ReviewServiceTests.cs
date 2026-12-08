@@ -111,15 +111,33 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Test
         [Fact]
         public async Task AssignAsync_Should_Allow_Removing_Assignment()
         {
-            var context = new ReviewServiceTestContext();
-            ReviewThread existing = ReviewServiceTestContext.CreateThread();
-            existing.AssignedToUserId = 2;
-            context.Repository.Setup(repository => repository.GetAsync(existing.Id, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
-            context.Repository.Setup(repository => repository.UpdateAsync(It.IsAny<ReviewThread>(), existing.Version, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+            const int currentUserId = 1;
 
-            ReviewThread result = await context.Service.AssignAsync(new AssignReviewRequest { ThreadId = existing.Id, AssignedToUserId = null, ExpectedVersion = existing.Version }, Xunit.TestContext.Current.CancellationToken);
+            CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+
+            var context = new ReviewServiceTestContext();
+
+            ReviewThread existing = ReviewServiceTestContext.CreateThread();
+
+            existing.AssignedToUserId = 2;
+
+            context.Repository.Setup(repository => repository.GetAsync(existing.Id, cancellationToken)).ReturnsAsync(existing);
+
+            context.Repository.Setup(repository => repository.UpdateAsync(It.Is<ReviewThread>(thread => thread.Id == existing.Id && thread.AssignedToUserId == null && thread.Version == existing.Version + 1), existing.Version, It.Is<IReadOnlyList<ReviewEvent>>(auditEvents => auditEvents.Count == 1 && auditEvents[0].EventType == ReviewEventType.AssigneeChanged && auditEvents[0].ActorUserId == currentUserId && auditEvents[0].AffectedUserId == null && auditEvents[0].PreviousValue == "2" && auditEvents[0].NewValue == null && auditEvents[0].ThreadVersion == existing.Version + 1), cancellationToken)).Returns(Task.CompletedTask);
+
+            ReviewThread result = await context.Service.AssignAsync(new AssignReviewRequest
+            {
+                ThreadId = existing.Id,
+                AssignedToUserId = null,
+                ExpectedVersion = existing.Version
+            },
+                    cancellationToken);
 
             Assert.Null(result.AssignedToUserId);
+
+            Assert.Equal(existing.Version + 1, result.Version);
+
+            context.Repository.Verify(repository => repository.UpdateAsync(It.Is<ReviewThread>(thread => thread.Id == existing.Id && thread.AssignedToUserId == null && thread.Version == existing.Version + 1), existing.Version, It.Is<IReadOnlyList<ReviewEvent>>(auditEvents => auditEvents.Count == 1 && auditEvents[0].EventType == ReviewEventType.AssigneeChanged && auditEvents[0].ActorUserId == currentUserId && auditEvents[0].AffectedUserId == null && auditEvents[0].PreviousValue == "2" && auditEvents[0].NewValue == null && auditEvents[0].ThreadVersion == existing.Version + 1), cancellationToken), Times.Once);
         }
 
         private sealed class ReviewServiceTestContext
@@ -157,7 +175,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Test
 
             private static Measurement CreateMeasurement() => new()
             {
-                EntityId = Subject.SubjectEntityId, FrameIndex = 3, Instance = new Instance { SopInstanceUid = "instance", Series = new Series { SeriesInstanceUid = "series", Study = new Study { StudyInstanceUid = "study" } } }
+                EntityId = Subject.SubjectEntityId,
+                FrameIndex = 3,
+                Instance = new Instance { SopInstanceUid = "instance", Series = new Series { SeriesInstanceUid = "series", Study = new Study { StudyInstanceUid = "study" } } }
             };
 
             internal static ReviewThread CreateThread(int? responseRequiredFromUserId = null)
