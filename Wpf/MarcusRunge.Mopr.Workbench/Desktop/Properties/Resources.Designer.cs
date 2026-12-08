@@ -151,5 +151,26 @@ namespace MarcusRunge.Mopr.Workbench.Properties
         public static string ShellReviewCountWithOverdue {
             get { return ResourceManager.GetString("ShellReviewCountWithOverdue", resourceCulture); }
         }
+        public static string PersistenceOperationFailed {
+            get { return ResourceManager.GetString("PersistenceOperationFailed", resourceCulture); }
+        }
+        public static string PersistenceMirasActionRequired {
+            get { return ResourceManager.GetString("PersistenceMirasActionRequired", resourceCulture); }
+        }
+        public static string PersistenceUnknownOperation {
+            get { return ResourceManager.GetString("PersistenceUnknownOperation", resourceCulture); }
+        }
+        public static string PersistenceInfrastructureFailure {
+            get { return ResourceManager.GetString("PersistenceInfrastructureFailure", resourceCulture); }
+        }
+        public static string PersistenceFailureSeverity_OperationFailure {
+            get { return ResourceManager.GetString("PersistenceFailureSeverity_OperationFailure", resourceCulture); }
+        }
+        public static string PersistenceFailureSeverity_InfrastructureFailure {
+            get { return ResourceManager.GetString("PersistenceFailureSeverity_InfrastructureFailure", resourceCulture); }
+        }
+        public static string PersistenceFailureSeverity_ConsistencyUncertain {
+            get { return ResourceManager.GetString("PersistenceFailureSeverity_ConsistencyUncertain", resourceCulture); }
+        }
     }
 }

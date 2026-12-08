@@ -133,4 +133,25 @@
   <data name="ShellReviewCountWithOverdue" xml:space="preserve">
     <value>{0} · {1} überfällig</value>
   </data>
+  <data name="PersistenceOperationFailed" xml:space="preserve">
+    <value>Der Vorgang {0} konnte nicht gespeichert werden. Sie können sicher weiterarbeiten und den Vorgang erneut versuchen.</value>
+  </data>
+  <data name="PersistenceMirasActionRequired" xml:space="preserve">
+    <value>MIRAS Aktion erforderlich. Die Datenbankkonsistenz konnte nicht bestätigt werden.</value>
+  </data>
+  <data name="PersistenceUnknownOperation" xml:space="preserve">
+    <value>Persistenzvorgang</value>
+  </data>
+  <data name="PersistenceInfrastructureFailure" xml:space="preserve">
+    <value>Die Persistenzinfrastruktur ist für {0} nicht verfügbar. Sicher nutzbare Restfunktionen können weiter verwendet werden; versuchen Sie den Vorgang später erneut.</value>
+  </data>
+  <data name="PersistenceFailureSeverity_OperationFailure" xml:space="preserve">
+    <value>Vorgangsfehler</value>
+  </data>
+  <data name="PersistenceFailureSeverity_InfrastructureFailure" xml:space="preserve">
+    <value>Infrastrukturfehler</value>
+  </data>
+  <data name="PersistenceFailureSeverity_ConsistencyUncertain" xml:space="preserve">
+    <value>Konsistenz unbestätigt</value>
+  </data>
 </root>

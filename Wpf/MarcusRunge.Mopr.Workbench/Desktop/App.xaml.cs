@@ -13,6 +13,7 @@ using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Security.Services;
 using MarcusRunge.Mopr.Workbench.Core;
 using MarcusRunge.Mopr.Workbench.Core.Events;
+using MarcusRunge.Mopr.Workbench.Diagnostics;
 using MarcusRunge.Mopr.Workbench.Modules.Identity;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging;
 using MarcusRunge.Mopr.Workbench.Modules.Import;
@@ -43,6 +44,7 @@ using Prism.Modularity;
 using Prism.Navigation.Regions;
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.Reactive.Subjects;
 using System.Threading;
 using System.Threading.Tasks;
@@ -62,6 +64,9 @@ namespace MarcusRunge.Mopr.Workbench
         private SubscriptionToken? _mirasSessionReleaseRequestedSubscription;
         private SingleInstanceCoordinator? _singleInstanceCoordinator;
         private StartupDiagnostics? _startupDiagnostics;
+        private IPersistence? _subscribedPersistence;
+        private readonly PersistenceConsistencyIncidentJournal _persistenceIncidentJournal = PersistenceConsistencyIncidentJournal.CreateDefault();
+        private PersistenceConsistencyIncidentRecorder? _persistenceIncidentRecorder;
 
         protected override void ConfigureModuleCatalog(IModuleCatalog moduleCatalog)
         {
@@ -84,6 +89,7 @@ namespace MarcusRunge.Mopr.Workbench
             {
                 _shellReady.TrySetCanceled();
                 UnsubscribeProtectedStartupEvents();
+                UnsubscribePersistenceExceptions();
                 applicationLifetime = Container?.Resolve<ILifetimeService>() as LifetimeService;
 
                 // Cancellation is signaled before the initialization task is
@@ -223,6 +229,60 @@ namespace MarcusRunge.Mopr.Workbench
             containerRegistry.RegisterSingleton<IReview>(provider => provider.Resolve<IReviewFactory>().Create());
         }
 
+        private void SubscribePersistenceExceptions(IPersistence persistence)
+        {
+            ArgumentNullException.ThrowIfNull(persistence);
+            if (ReferenceEquals(_subscribedPersistence, persistence)) return;
+            UnsubscribePersistenceExceptions();
+            _subscribedPersistence = persistence;
+            _subscribedPersistence.ExceptionThrown += OnPersistenceExceptionThrown;
+        }
+
+        private void UnsubscribePersistenceExceptions()
+        {
+            if (_subscribedPersistence is null) return;
+            _subscribedPersistence.ExceptionThrown -= OnPersistenceExceptionThrown;
+            _subscribedPersistence = null;
+        }
+
+        private void OnPersistenceExceptionThrown(Exception exception)
+        {
+            ArgumentNullException.ThrowIfNull(exception);
+            PersistenceFailureClassification classification = PersistenceExceptionClassifier.Classify(exception, WorkbenchResources.PersistenceUnknownOperation);
+            (_persistenceIncidentRecorder ??= new PersistenceConsistencyIncidentRecorder(_persistenceIncidentJournal, journalException => Trace.TraceError("Persistence incident journal failed: {0}", journalException))).Record(classification);
+            string operation = classification.Operation;
+            string statusText = classification.Severity switch
+            {
+                PersistenceFailureSeverity.ConsistencyUncertain => WorkbenchResources.PersistenceMirasActionRequired,
+                PersistenceFailureSeverity.InfrastructureFailure => string.Format(CultureInfo.CurrentCulture, WorkbenchResources.PersistenceInfrastructureFailure, operation),
+                _ => string.Format(CultureInfo.CurrentCulture, WorkbenchResources.PersistenceOperationFailed, operation)
+            };
+
+            Trace.TraceError("Persistence operation {0} failed: {1}", operation, exception);
+            void Publish() => Container.Resolve<IEventAggregator>().GetEvent<GlobalStatusChangedEvent>().Publish(statusText);
+            if (Dispatcher.CheckAccess()) Publish(); else Dispatcher.BeginInvoke(Publish);
+        }
+
+        private PersistenceIncidentStartupDecision EvaluatePendingPersistenceIncidents()
+        {
+            try
+            {
+                PersistenceIncidentStartupDecision decision = PersistenceIncidentStartupPolicy.Evaluate(_persistenceIncidentJournal.LoadPending());
+                if (decision.RequiresMirasAction)
+                {
+                    _startupDiagnostics?.WriteWarning($"A durable Persistence consistency incident requires MIRAS action. Pending incidents: {decision.IncidentCount}; first operation: '{decision.FirstOperation}'.");
+                    Container.Resolve<IEventAggregator>().GetEvent<GlobalStatusChangedEvent>().Publish(WorkbenchResources.PersistenceMirasActionRequired);
+                }
+                return decision;
+            }
+            catch (Exception exception)
+            {
+                Trace.TraceError("Persistence incident journal could not be evaluated during startup: {0}", exception);
+                _startupDiagnostics?.WriteWarning("The durable Persistence incident journal could not be evaluated. MIRAS action is required as a fail-safe.");
+                return new PersistenceIncidentStartupDecision(true, 0, null);
+            }
+        }
+
         private static string ResolveMirasNavigationTarget(MirasOperationResult result) => MirasImagingReleasePolicy.CanOpenImaging(result) ? NavigationNames.Imaging : NavigationNames.MirasActionRequired;
 
         private static void ShowForwardingFailedMessage() => MessageBox.Show(WorkbenchResources.SingleInstanceForwardingFailedMessage, WorkbenchResources.SingleInstanceForwardingFailedTitle, MessageBoxButton.OK, MessageBoxImage.Information);
@@ -243,6 +303,7 @@ namespace MarcusRunge.Mopr.Workbench
             PublishPersistenceConfiguration(configuration);
 
             var persistence = Container.Resolve<IPersistence>();
+            SubscribePersistenceExceptions(persistence);
 
             // Publishing the configuration synchronously queues the corresponding
             // initialization task. Reading Initialization afterward therefore
@@ -542,7 +603,8 @@ namespace MarcusRunge.Mopr.Workbench
             var mirasFlow = Container.Resolve<IMiras>().Flow ?? throw new InvalidOperationException("The MIRAS flow has not been initialized.");
             var mirasResult = await mirasFlow.StartAsync(cancellationToken).ConfigureAwait(false);
             _startupDiagnostics!.WriteInformation($"The initial MIRAS check completed with status '{mirasResult.Status}', inspected {mirasResult.ScannedItems} items, detected {mirasResult.Issues.Count} issues and reported {mirasResult.TechnicalErrors.Count} technical errors.");
-            var navigationTarget = ResolveMirasNavigationTarget(mirasResult);
+            PersistenceIncidentStartupDecision incidentDecision = EvaluatePendingPersistenceIncidents();
+            var navigationTarget = incidentDecision.RequiresMirasAction ? NavigationNames.MirasActionRequired : ResolveMirasNavigationTarget(mirasResult);
             await NavigateAsync(navigationTarget, cancellationToken).ConfigureAwait(false);
             _startupDiagnostics.WriteInformation($"MOPR startup navigation completed with target '{navigationTarget}'.");
         }

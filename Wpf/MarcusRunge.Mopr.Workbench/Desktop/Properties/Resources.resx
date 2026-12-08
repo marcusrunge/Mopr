@@ -133,4 +133,25 @@
   <data name="ShellReviewCountWithOverdue" xml:space="preserve">
     <value>{0} · {1} overdue</value>
   </data>
+  <data name="PersistenceOperationFailed" xml:space="preserve">
+    <value>The operation {0} could not be saved. You can continue working safely and try again.</value>
+  </data>
+  <data name="PersistenceMirasActionRequired" xml:space="preserve">
+    <value>MIRAS action required. Database consistency could not be confirmed.</value>
+  </data>
+  <data name="PersistenceUnknownOperation" xml:space="preserve">
+    <value>Persistence operation</value>
+  </data>
+  <data name="PersistenceInfrastructureFailure" xml:space="preserve">
+    <value>The persistence infrastructure is unavailable for {0}. Safe remaining functions can still be used; retry the operation later.</value>
+  </data>
+  <data name="PersistenceFailureSeverity_OperationFailure" xml:space="preserve">
+    <value>Operation failure</value>
+  </data>
+  <data name="PersistenceFailureSeverity_InfrastructureFailure" xml:space="preserve">
+    <value>Infrastructure failure</value>
+  </data>
+  <data name="PersistenceFailureSeverity_ConsistencyUncertain" xml:space="preserve">
+    <value>Consistency uncertain</value>
+  </data>
 </root>

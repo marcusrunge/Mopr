@@ -87,7 +87,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
                 }
                 catch (Exception rollbackException)
                 {
-                    throw new AggregateException("The imaging-session Persistence operation failed and its database transaction could not be rolled back.", exception, rollbackException);
+                    var aggregateException = new AggregateException("The imaging-session Persistence operation failed and its database transaction could not be rolled back.", exception, rollbackException);
+                    aggregateException.Data["MOPR.Persistence.ConsistencyUncertain"] = true;
+                    throw aggregateException;
                 }
 
                 throw;

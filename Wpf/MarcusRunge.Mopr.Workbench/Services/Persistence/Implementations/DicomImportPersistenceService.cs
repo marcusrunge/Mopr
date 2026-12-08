@@ -172,6 +172,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
                             "The atomic DICOM Persistence operation failed and its database transaction could not be rolled back.",
                             exception,
                             rollbackException);
+                        aggregateException.Data["MOPR.Persistence.ConsistencyUncertain"] = true;
 
                         throw aggregateException;
                     }
