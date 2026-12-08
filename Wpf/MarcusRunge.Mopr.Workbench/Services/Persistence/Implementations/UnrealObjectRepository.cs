@@ -12,7 +12,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         private IPersistenceBase Base => _base ?? throw new InvalidOperationException("Repository has not been initialized.");
 
         /// <inheritdoc/>
-        public async Task AddAsync(UnrealObject entity, CancellationToken cancellationToken = default)
+        public Task AddAsync(UnrealObject entity, CancellationToken cancellationToken = default) => Base.ExecuteAsync("UnrealObject.Add", token => AddCoreAsync(entity, token), cancellationToken);
+
+        private async Task AddCoreAsync(UnrealObject entity, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(entity);
 
@@ -22,7 +24,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         }
 
         /// <inheritdoc/>
-        public async Task DeleteAsync(UnrealObject entity, CancellationToken cancellationToken = default)
+        public Task DeleteAsync(UnrealObject entity, CancellationToken cancellationToken = default) => Base.ExecuteAsync("UnrealObject.Delete", token => DeleteCoreAsync(entity, token), cancellationToken);
+
+        private async Task DeleteCoreAsync(UnrealObject entity, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(entity);
 
@@ -63,7 +67,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         }
 
         /// <inheritdoc/>
-        public async Task UpdateAsync(UnrealObject entity, CancellationToken cancellationToken = default)
+        public Task UpdateAsync(UnrealObject entity, CancellationToken cancellationToken = default) => Base.ExecuteAsync("UnrealObject.Update", token => UpdateCoreAsync(entity, token), cancellationToken);
+
+        private async Task UpdateCoreAsync(UnrealObject entity, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(entity);
 

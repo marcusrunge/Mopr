@@ -55,7 +55,10 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
             return [.. entities.Select(Map)];
         }
 
-        public async Task AddAsync(ReviewThread thread, CancellationToken cancellationToken)
+        /// <inheritdoc/>
+        public Task AddAsync(ReviewThread thread, CancellationToken cancellationToken) => Base.ExecuteAsync("Review.Add", token => AddCoreAsync(thread, token), cancellationToken);
+
+        private async Task AddCoreAsync(ReviewThread thread, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(thread);
             await using var context = Base.CreateDbContext();
@@ -68,7 +71,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
 
         public Task UpdateAsync(ReviewThread thread, int expectedVersion, CancellationToken cancellationToken) => UpdateAsync(thread, expectedVersion, [], cancellationToken);
 
-        public async Task UpdateAsync(ReviewThread thread, int expectedVersion, IReadOnlyList<ReviewEvent> explicitAuditEvents, CancellationToken cancellationToken)
+        public Task UpdateAsync(ReviewThread thread, int expectedVersion, IReadOnlyList<ReviewEvent> explicitAuditEvents, CancellationToken cancellationToken) => Base.ExecuteAsync("Review.Update", token => UpdateCoreAsync(thread, expectedVersion, explicitAuditEvents, token), cancellationToken);
+
+        private async Task UpdateCoreAsync(ReviewThread thread, int expectedVersion, IReadOnlyList<ReviewEvent> explicitAuditEvents, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(thread);
             ArgumentNullException.ThrowIfNull(explicitAuditEvents);

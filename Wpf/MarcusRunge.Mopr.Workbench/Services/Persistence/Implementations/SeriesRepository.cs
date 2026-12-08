@@ -15,7 +15,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         private IPersistenceBase Base => _base ?? throw new InvalidOperationException("Repository has not been initialized.");
 
         /// <inheritdoc/>
-        public async Task AddAsync(Series entity, CancellationToken cancellationToken = default)
+        public Task AddAsync(Series entity, CancellationToken cancellationToken = default) => Base.ExecuteAsync("Series.Add", token => AddCoreAsync(entity, token), cancellationToken);
+
+        private async Task AddCoreAsync(Series entity, CancellationToken cancellationToken = default)
         {
             // Check if the entity is null and throw an ArgumentNullException if it is
             ArgumentNullException.ThrowIfNull(entity);
@@ -28,7 +30,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         }
 
         /// <inheritdoc/>
-        public async Task DeleteAsync(Series entity, CancellationToken cancellationToken = default)
+        public Task DeleteAsync(Series entity, CancellationToken cancellationToken = default) => Base.ExecuteAsync("Series.Delete", token => DeleteCoreAsync(entity, token), cancellationToken);
+
+        private async Task DeleteCoreAsync(Series entity, CancellationToken cancellationToken = default)
         {
             // Check if the entity is null and throw an ArgumentNullException if it is
             ArgumentNullException.ThrowIfNull(entity);
@@ -83,7 +87,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         }
 
         /// <inheritdoc/>
-        public async Task UpdateAsync(Series entity, CancellationToken cancellationToken = default)
+        public Task UpdateAsync(Series entity, CancellationToken cancellationToken = default) => Base.ExecuteAsync("Series.Update", token => UpdateCoreAsync(entity, token), cancellationToken);
+
+        private async Task UpdateCoreAsync(Series entity, CancellationToken cancellationToken = default)
         {
             // Check if the entity is null and throw an ArgumentNullException if it is
             ArgumentNullException.ThrowIfNull(entity);

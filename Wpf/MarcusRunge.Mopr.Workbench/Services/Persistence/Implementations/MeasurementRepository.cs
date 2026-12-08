@@ -15,7 +15,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         private IPersistenceBase Base => _base ?? throw new InvalidOperationException("Repository has not been initialized.");
 
         /// <inheritdoc/>
-        public async Task AddAsync(Measurement entity, CancellationToken cancellationToken = default)
+        public Task AddAsync(Measurement entity, CancellationToken cancellationToken = default) => Base.ExecuteAsync("Measurement.Add", token => AddCoreAsync(entity, token), cancellationToken);
+
+        private async Task AddCoreAsync(Measurement entity, CancellationToken cancellationToken = default)
         {
             // Check if the entity is null and throw an ArgumentNullException if it is
             ArgumentNullException.ThrowIfNull(entity);
@@ -28,7 +30,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         }
 
         /// <inheritdoc/>
-        public async Task DeleteAsync(Measurement entity, CancellationToken cancellationToken = default)
+        public Task DeleteAsync(Measurement entity, CancellationToken cancellationToken = default) => Base.ExecuteAsync("Measurement.Delete", token => DeleteCoreAsync(entity, token), cancellationToken);
+
+        private async Task DeleteCoreAsync(Measurement entity, CancellationToken cancellationToken = default)
         {
             // Check if the entity is null and throw an ArgumentNullException if it is
             ArgumentNullException.ThrowIfNull(entity);
@@ -71,7 +75,10 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
             return await context.Measurements.AsNoTracking().Where(x => x.InstanceId == instanceId).ToListAsync(cancellationToken);
         }
 
-        public async Task UpdateAsync(Measurement entity, CancellationToken cancellationToken = default)
+        /// <inheritdoc/>
+        public Task UpdateAsync(Measurement entity, CancellationToken cancellationToken = default) => Base.ExecuteAsync("Measurement.Update", token => UpdateCoreAsync(entity, token), cancellationToken);
+
+        private async Task UpdateCoreAsync(Measurement entity, CancellationToken cancellationToken = default)
         {
             // Check if the entity is null and throw an ArgumentNullException if it is
             ArgumentNullException.ThrowIfNull(entity);

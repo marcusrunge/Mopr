@@ -1,4 +1,4 @@
-﻿using MarcusRunge.Base;
+using MarcusRunge.Base;
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Review;
 using MarcusRunge.Mopr.Workbench.Services.Persistence.Contexts;
@@ -18,19 +18,15 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Test
             CancellationToken cancellationToken = Xunit.TestContext.Current.CancellationToken;
             await using TestContext context = await TestContext.CreateAsync(cancellationToken);
             ReviewThread original = TestContext.CreateThread();
-
             await context.Repository.AddAsync(original, cancellationToken);
-
             ReviewThread persisted = Assert.IsType<ReviewThread>(await context.Repository.GetAsync(original.Id, cancellationToken));
             Assert.Equal(TestContext.CreatorUserId, persisted.CreatedByUserId);
             Assert.Equal(TestContext.ReviewerUserId, persisted.ResponseRequiredFromUserId);
             Assert.Equal("Please verify this measurement.", Assert.Single(persisted.Comments).Text);
             Assert.Equal(1, persisted.Version);
-
             IReadOnlyList<ReviewThread> reviewerWorkItems = await context.Repository.GetResponseRequiredForUserAsync(TestContext.ReviewerUserId, cancellationToken);
             Assert.Equal(original.Id, Assert.Single(reviewerWorkItems).Id);
             Assert.Empty(await context.Repository.GetResponseRequiredForUserAsync(TestContext.ObserverUserId, cancellationToken));
-
             ReviewThread reviewerSnapshot = Assert.IsType<ReviewThread>(await context.Repository.GetAsync(original.Id, cancellationToken));
             ReviewThread observerStaleSnapshot = Assert.IsType<ReviewThread>(await context.Repository.GetAsync(original.Id, cancellationToken));
             ReviewComment reviewerAnswer = TestContext.CreateComment(reviewerSnapshot.Id, TestContext.ReviewerUserId, "The measurement is correct.");
@@ -41,9 +37,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Test
                 Version = reviewerSnapshot.Version + 1,
                 Comments = [.. reviewerSnapshot.Comments, reviewerAnswer]
             };
-
             await context.Repository.UpdateAsync(answered, reviewerSnapshot.Version, cancellationToken);
-
             ReviewThread persistedAnswer = Assert.IsType<ReviewThread>(await context.Repository.GetAsync(original.Id, cancellationToken));
             Assert.Equal(2, persistedAnswer.Version);
             Assert.Equal(TestContext.CreatorUserId, persistedAnswer.ResponseRequiredFromUserId);
@@ -52,15 +46,12 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Test
                 comment => { Assert.Equal(TestContext.ReviewerUserId, comment.AuthorUserId); Assert.Equal("The measurement is correct.", comment.Text); });
             Assert.Empty(await context.Repository.GetResponseRequiredForUserAsync(TestContext.ReviewerUserId, cancellationToken));
             Assert.Equal(original.Id, Assert.Single(await context.Repository.GetResponseRequiredForUserAsync(TestContext.CreatorUserId, cancellationToken)).Id);
-
             ReviewThread staleObserverUpdate = observerStaleSnapshot with { AssignedToUserId = TestContext.ObserverUserId, Version = observerStaleSnapshot.Version + 1 };
             await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => context.Repository.UpdateAsync(staleObserverUpdate, observerStaleSnapshot.Version, cancellationToken));
-
             ReviewThread afterConflict = Assert.IsType<ReviewThread>(await context.Repository.GetAsync(original.Id, cancellationToken));
             Assert.Null(afterConflict.AssignedToUserId);
             Assert.Equal(2, afterConflict.Version);
             Assert.Equal(2, afterConflict.Comments.Count);
-
             DateTime resolvedAtUtc = DateTime.UtcNow;
             ReviewThread resolved = afterConflict with
             {
@@ -70,9 +61,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Test
                 ResolvedAtUtc = resolvedAtUtc,
                 Version = afterConflict.Version + 1
             };
-
             await context.Repository.UpdateAsync(resolved, afterConflict.Version, cancellationToken);
-
             ReviewThread final = Assert.IsType<ReviewThread>(await context.Repository.GetAsync(original.Id, cancellationToken));
             Assert.Equal(ReviewState.Resolved, final.State);
             Assert.Equal(TestContext.CreatorUserId, final.ResolvedByUserId);
@@ -80,7 +69,6 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Test
             Assert.Null(final.ResponseRequiredFromUserId);
             Assert.Equal(3, final.Version);
             Assert.Empty(await context.Repository.GetResponseRequiredForUserAsync(TestContext.CreatorUserId, cancellationToken));
-
             await using PersistenceDbContext verificationContext = context.CreateDbContext();
             List<ReviewEventEntity> events = await verificationContext.ReviewEvents.AsNoTracking().Where(value => value.ReviewThread.EntityId == original.Id).OrderBy(value => value.OccurredAtUtc).ToListAsync(cancellationToken);
             Assert.Collection(events,
@@ -101,9 +89,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Test
             ReviewThread frameFour = TestContext.CreateThread(frameIndex: 4);
             await context.Repository.AddAsync(frameThree, cancellationToken);
             await context.Repository.AddAsync(frameFour, cancellationToken);
-
             IReadOnlyList<ReviewThread> results = await context.Repository.GetForSubjectAsync(frameThree.Subject, cancellationToken);
-
             Assert.Equal(frameThree.Id, Assert.Single(results).Id);
         }
 
@@ -111,9 +97,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Test
         public async Task ReviewRepository_Should_Update_Existing_Participant_Without_Duplicate_Key()
         {
             CancellationToken cancellationToken = Xunit.TestContext.Current.CancellationToken;
-
             await using TestContext context = await TestContext.CreateAsync(cancellationToken);
-
             ReviewParticipant participant = new()
             {
                 Id = Guid.NewGuid(),
@@ -123,30 +107,17 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Test
                 AddedAtUtc = DateTime.UtcNow,
                 AddedByUserId = TestContext.CreatorUserId
             };
-
-            ReviewThread original = TestContext.CreateThread() with
-            {
-                Participants =
-                    [
-                        participant
-                    ]
-            };
-
+            ReviewThread original = TestContext.CreateThread() with { Participants = [participant] };
             await context.Repository.AddAsync(original, cancellationToken);
-
             ReviewThread persisted = Assert.IsType<ReviewThread>(await context.Repository.GetAsync(original.Id, cancellationToken));
-
             ReviewParticipant existingParticipant = Assert.Single(persisted.Participants);
-
             Assert.Equal(participant.Id, existingParticipant.Id);
-
             ReviewThread updated = persisted with
             {
                 AssignedToUserId = TestContext.CreatorUserId,
                 Version = persisted.Version + 1,
                 Participants = [existingParticipant with { IncludeInMyReviews = false }]
             };
-
             ReviewEvent auditEvent = new()
             {
                 Id = Guid.NewGuid(),
@@ -158,29 +129,17 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Test
                 NewValue = TestContext.CreatorUserId.ToString(),
                 ThreadVersion = updated.Version
             };
-
             await context.Repository.UpdateAsync(updated, persisted.Version, [auditEvent], cancellationToken);
-
             ReviewThread reloaded = Assert.IsType<ReviewThread>(await context.Repository.GetAsync(original.Id, cancellationToken));
-
             Assert.Equal(TestContext.CreatorUserId, reloaded.AssignedToUserId);
-
             ReviewParticipant reloadedParticipant = Assert.Single(reloaded.Participants);
-
             Assert.Equal(existingParticipant.Id, reloadedParticipant.Id);
-
-            Assert.False(
-                reloadedParticipant.IncludeInMyReviews);
-
+            Assert.False(reloadedParticipant.IncludeInMyReviews);
             IReadOnlyList<ReviewEvent> events = await context.Repository.GetEventsAsync(original.Id, cancellationToken);
             ReviewEvent persistedAssignmentEvent = Assert.Single(events, value => value.Id == auditEvent.Id);
-
             Assert.Equal(ReviewEventType.AssigneeChanged, persistedAssignmentEvent.EventType);
-
             Assert.Equal(TestContext.CreatorUserId, persistedAssignmentEvent.ActorUserId);
-
             Assert.Equal(TestContext.CreatorUserId, persistedAssignmentEvent.AffectedUserId);
-
             Assert.Equal(auditEvent.ThreadVersion, persistedAssignmentEvent.ThreadVersion);
         }
 
@@ -212,9 +171,10 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Test
                         new User { Id = ObserverUserId, LoginName = "review.observer", IsActive = true });
                     await context.SaveChangesAsync(cancellationToken);
                 }
-
                 var persistenceBase = new Mock<IPersistenceBase>(MockBehavior.Strict);
                 persistenceBase.Setup(value => value.CreateDbContext()).Returns(() => new PersistenceDbContext(options));
+                SetupPersistenceOperation(persistenceBase, "Review.Add");
+                SetupPersistenceOperation(persistenceBase, "Review.Update");
                 IReviewRepository repository = ReviewRepository.Create(persistenceBase.Object, CreationLifetime.Scoped) ?? throw new InvalidOperationException("The review repository could not be created.");
                 return new TestContext(options, repository);
             }
@@ -240,6 +200,13 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Test
             }
 
             internal static ReviewComment CreateComment(Guid threadId, int authorUserId, string text) => new() { Id = Guid.NewGuid(), ThreadId = threadId, AuthorUserId = authorUserId, CreatedAtUtc = DateTime.UtcNow, Text = text };
+
+            private static void SetupPersistenceOperation(Mock<IPersistenceBase> persistenceBase, string operation)
+            {
+                persistenceBase
+                    .Setup(value => value.ExecuteAsync(operation, It.IsAny<Func<CancellationToken, Task>>(), It.IsAny<CancellationToken>()))
+                    .Returns((string _, Func<CancellationToken, Task> action, CancellationToken cancellationToken) => action(cancellationToken));
+            }
         }
     }
 }

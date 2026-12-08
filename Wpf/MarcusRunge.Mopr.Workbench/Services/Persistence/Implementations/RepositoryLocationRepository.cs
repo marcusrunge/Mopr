@@ -12,7 +12,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         private IPersistenceBase Base => _base ?? throw new InvalidOperationException("Repository has not been initialized.");
 
         /// <inheritdoc/>
-        public async Task AddAsync(RepositoryLocation entity, CancellationToken cancellationToken = default)
+        public Task AddAsync(RepositoryLocation entity, CancellationToken cancellationToken = default) => Base.ExecuteAsync("RepositoryLocation.Add", token => AddCoreAsync(entity, token), cancellationToken);
+
+        private async Task AddCoreAsync(RepositoryLocation entity, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(entity);
             Validate(entity);
@@ -34,7 +36,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         }
 
         /// <inheritdoc/>
-        public async Task DeleteAsync(RepositoryLocation entity, CancellationToken cancellationToken = default)
+        public Task DeleteAsync(RepositoryLocation entity, CancellationToken cancellationToken = default) => Base.ExecuteAsync("RepositoryLocation.Delete", token => DeleteCoreAsync(entity, token), cancellationToken);
+
+        private async Task DeleteCoreAsync(RepositoryLocation entity, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(entity);
 
@@ -96,7 +100,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         }
 
         /// <inheritdoc/>
-        public async Task UpdateAsync(RepositoryLocation entity, CancellationToken cancellationToken = default)
+        public Task UpdateAsync(RepositoryLocation entity, CancellationToken cancellationToken = default) => Base.ExecuteAsync("RepositoryLocation.Update", token => UpdateCoreAsync(entity, token), cancellationToken);
+
+        private async Task UpdateCoreAsync(RepositoryLocation entity, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(entity);
             Validate(entity);

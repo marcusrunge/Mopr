@@ -16,7 +16,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         private IPersistenceBase Base => _base ?? throw new InvalidOperationException("Repository has not been initialized.");
 
         /// <inheritdoc/>
-        public async Task AddAsync(User entity, CancellationToken cancellationToken = default)
+        public Task AddAsync(User entity, CancellationToken cancellationToken = default) => Base.ExecuteAsync("User.Add", token => AddCoreAsync(entity, token), cancellationToken);
+
+        private async Task AddCoreAsync(User entity, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(entity);
 
@@ -26,7 +28,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         }
 
         /// <inheritdoc/>
-        public async Task DeleteAsync(User entity, CancellationToken cancellationToken = default)
+        public Task DeleteAsync(User entity, CancellationToken cancellationToken = default) => Base.ExecuteAsync("User.Delete", token => DeleteCoreAsync(entity, token), cancellationToken);
+
+        private async Task DeleteCoreAsync(User entity, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(entity);
 
@@ -100,7 +104,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         }
 
         /// <inheritdoc/>
-        public async Task UpdateAsync(User entity, CancellationToken cancellationToken = default)
+        public Task UpdateAsync(User entity, CancellationToken cancellationToken = default) => Base.ExecuteAsync("User.Update", token => UpdateCoreAsync(entity, token), cancellationToken);
+
+        private async Task UpdateCoreAsync(User entity, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(entity);
 

@@ -14,6 +14,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Bases
     /// </summary>
     internal abstract class PersistenceBase : IPersistenceBase, IPersistence
     {
+        private const string PersistenceReportedKey = "MOPR.Persistence.Reported";
+        private const string PersistenceOperationKey = "MOPR.Persistence.Operation";
+
         protected IDicomImportPersistenceService? _dicomImport;
         protected IInstanceRepository? _instance;
         protected IImportedSeriesRepository? _importedSeries;
@@ -161,6 +164,72 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Bases
             {
                 _initializationSemaphore.Release();
             }
+        }
+
+        /// <inheritdoc/>
+        async Task IPersistenceBase.ExecuteAsync(string operation, Func<CancellationToken, Task> action, CancellationToken cancellationToken)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(operation);
+            ArgumentNullException.ThrowIfNull(action);
+
+            try
+            {
+                await action(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                ((IPersistenceBase)this).ReportExceptionOnce(exception, operation);
+                throw;
+            }
+        }
+
+        /// <inheritdoc/>
+        async Task<T> IPersistenceBase.ExecuteAsync<T>(string operation, Func<CancellationToken, Task<T>> action, CancellationToken cancellationToken)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(operation);
+            ArgumentNullException.ThrowIfNull(action);
+
+            try
+            {
+                return await action(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                ((IPersistenceBase)this).ReportExceptionOnce(exception, operation);
+                throw;
+            }
+        }
+
+        /// <inheritdoc/>
+        void IPersistenceBase.ReportExceptionOnce(Exception exception, string operation)
+        {
+            ArgumentNullException.ThrowIfNull(exception);
+            ArgumentException.ThrowIfNullOrWhiteSpace(operation);
+
+            lock (exception.Data)
+            {
+                if (exception.Data.Contains(PersistenceReportedKey)) return;
+                exception.Data[PersistenceReportedKey] = true;
+                exception.Data[PersistenceOperationKey] = operation;
+            }
+
+            ((IPersistenceBase)this).OnExceptionThrown(exception);
         }
 
         /// <inheritdoc/>

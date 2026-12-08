@@ -14,7 +14,10 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         // Property to access the IPersistenceBase instance, throwing an exception if it has not been initialized
         private IPersistenceBase Base => _base ?? throw new InvalidOperationException("Repository has not been initialized.");
 
-        public async Task AddAsync(Instance entity, CancellationToken cancellationToken = default)
+        /// <inheritdoc/>
+        public Task AddAsync(Instance entity, CancellationToken cancellationToken = default) => Base.ExecuteAsync("Instance.Add", token => AddCoreAsync(entity, token), cancellationToken);
+
+        private async Task AddCoreAsync(Instance entity, CancellationToken cancellationToken = default)
         {
             // Check if the entity parameter is null and throw an exception if it is
             ArgumentNullException.ThrowIfNull(entity);
@@ -27,7 +30,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         }
 
         /// <inheritdoc/>
-        public async Task DeleteAsync(Instance entity, CancellationToken cancellationToken = default)
+        public Task DeleteAsync(Instance entity, CancellationToken cancellationToken = default) => Base.ExecuteAsync("Instance.Delete", token => DeleteCoreAsync(entity, token), cancellationToken);
+
+        private async Task DeleteCoreAsync(Instance entity, CancellationToken cancellationToken = default)
         {
             // Check if the entity parameter is null and throw an exception if it is
             ArgumentNullException.ThrowIfNull(entity);
@@ -82,7 +87,9 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         }
 
         /// <inheritdoc/>
-        public async Task UpdateAsync(Instance entity, CancellationToken cancellationToken = default)
+        public Task UpdateAsync(Instance entity, CancellationToken cancellationToken = default) => Base.ExecuteAsync("Instance.Update", token => UpdateCoreAsync(entity, token), cancellationToken);
+
+        private async Task UpdateCoreAsync(Instance entity, CancellationToken cancellationToken = default)
         {
             // Check if the entity parameter is null and throw an exception if it is
             ArgumentNullException.ThrowIfNull(entity);

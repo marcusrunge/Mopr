@@ -1,6 +1,7 @@
 ﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Services.Persistence.Bases;
 using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
+using Microsoft.EntityFrameworkCore;
 using System.Reactive.Subjects;
 
 namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Test
@@ -228,6 +229,80 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Test
 
             Assert.Null(context.PersistenceBase.Configuration);
             Assert.Throws<InvalidOperationException>(() => context.PersistenceBase.CreateDbContext());
+        }
+
+        [Fact]
+        public async Task ExecuteAsync_WhenUnexpectedFailureOccurs_ReportsOnceAndRethrowsOriginalException()
+        {
+            CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+            using var context = new PersistenceBaseTestContext();
+            var expected = new InvalidOperationException("Persistence failed.");
+            var reported = new List<Exception>();
+            context.Persistence.ExceptionThrown += reported.Add;
+
+            InvalidOperationException actual = await Assert.ThrowsAsync<InvalidOperationException>(() => context.PersistenceBase.ExecuteAsync("Review.Update", _ => Task.FromException(expected), cancellationToken));
+
+            Assert.Same(expected, actual);
+            Assert.Same(expected, Assert.Single(reported));
+            Assert.Equal("Review.Update", expected.Data["MOPR.Persistence.Operation"]);
+            Assert.Equal(true, expected.Data["MOPR.Persistence.Reported"]);
+        }
+
+        [Fact]
+        public async Task ExecuteAsync_WhenSameFailureCrossesNestedBoundaries_ReportsOnlyOnce()
+        {
+            CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+            using var context = new PersistenceBaseTestContext();
+            var expected = new InvalidOperationException("Persistence failed.");
+            var reported = new List<Exception>();
+            context.Persistence.ExceptionThrown += reported.Add;
+
+            InvalidOperationException actual = await Assert.ThrowsAsync<InvalidOperationException>(() => context.PersistenceBase.ExecuteAsync("Outer.Operation", token => context.PersistenceBase.ExecuteAsync("Inner.Operation", _ => Task.FromException(expected), token), cancellationToken));
+
+            Assert.Same(expected, actual);
+            Assert.Same(expected, Assert.Single(reported));
+            Assert.Equal("Inner.Operation", expected.Data["MOPR.Persistence.Operation"]);
+        }
+
+        [Fact]
+        public async Task ExecuteAsync_WithResult_ReturnsOperationResult()
+        {
+            CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+            using var context = new PersistenceBaseTestContext();
+
+            int result = await context.PersistenceBase.ExecuteAsync("Study.Get", _ => Task.FromResult(42), cancellationToken);
+
+            Assert.Equal(42, result);
+        }
+
+        [Fact]
+        public async Task ExecuteAsync_WhenCallerCancels_DoesNotReportCancellation()
+        {
+            using var context = new PersistenceBaseTestContext();
+            using var cancellationSource = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            var reported = new List<Exception>();
+            context.Persistence.ExceptionThrown += reported.Add;
+            cancellationSource.Cancel();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => context.PersistenceBase.ExecuteAsync("Review.Update", token => Task.FromCanceled(token), cancellationSource.Token));
+
+            Assert.Empty(reported);
+        }
+
+        [Fact]
+        public async Task ExecuteAsync_WhenConcurrencyConflictOccurs_DoesNotReportExpectedConflict()
+        {
+            CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+            using var context = new PersistenceBaseTestContext();
+            var reported = new List<Exception>();
+            context.Persistence.ExceptionThrown += reported.Add;
+            var expected = new DbUpdateConcurrencyException("Expected conflict.");
+
+            DbUpdateConcurrencyException actual = await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => context.PersistenceBase.ExecuteAsync("Review.Update", _ => Task.FromException(expected), cancellationToken));
+
+            Assert.Same(expected, actual);
+            Assert.Empty(reported);
+            Assert.False(expected.Data.Contains("MOPR.Persistence.Reported"));
         }
 
         private static PersistenceConfiguration CreateInvalidSqlServerConfiguration() => new()

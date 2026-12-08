@@ -43,6 +43,15 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts
         /// <param name="exception">The exception.</param>
         internal void OnExceptionThrown(Exception exception);
 
+        /// <summary>Executes a persistence operation and reports unexpected failures exactly once.</summary>
+        internal Task ExecuteAsync(string operation, Func<CancellationToken, Task> action, CancellationToken cancellationToken);
+
+        /// <summary>Executes a persistence operation with a result and reports unexpected failures exactly once.</summary>
+        internal Task<T> ExecuteAsync<T>(string operation, Func<CancellationToken, Task<T>> action, CancellationToken cancellationToken);
+
+        /// <summary>Reports an unexpected persistence failure exactly once while preserving the original exception.</summary>
+        internal void ReportExceptionOnce(Exception exception, string operation);
+
         /// <summary>
         /// Tests the connection to the database.
         /// </summary>
