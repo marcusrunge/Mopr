@@ -1,6 +1,7 @@
 ﻿<Window x:Class="MarcusRunge.Mopr.Workbench.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
         xmlns:coreBehaviors="clr-namespace:MarcusRunge.Mopr.Workbench.Core.Behaviors;assembly=MarcusRunge.Mopr.Workbench.Core"
         xmlns:desktopBehaviors="clr-namespace:MarcusRunge.Mopr.Workbench.Behaviors"
         xmlns:core="clr-namespace:MarcusRunge.Mopr.Workbench.Core;assembly=MarcusRunge.Mopr.Workbench.Core"
@@ -18,6 +19,9 @@
         Title="{Binding Title}"
         Width="1280"
         WindowStartupLocation="CenterScreen">
+    <i:Interaction.Behaviors>
+        <coreBehaviors:KeepWindowOnScreenBehavior />
+    </i:Interaction.Behaviors>
     <Grid coreBehaviors:MaximizedWindowContentOffsetBehavior.IsEnabled="True"
           Background="{StaticResource WorkbenchPanelBackgroundBrush}">
         <Grid.RowDefinitions>
