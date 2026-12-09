@@ -137,19 +137,30 @@ namespace MarcusRunge.Mopr.Workbench
                 // The pipe server starts before Prism so concurrent launches cannot
                 // reach container, module, shell, Persistence or MIRAS initialization.
                 _singleInstanceCoordinator.StartListening(HandleForwardedRequestAsync);
+            }
+            catch (OperationCanceledException)
+            {
+                CancelStartup();
+                return;
+            }
+            catch (Exception exception)
+            {
+                HandleSingleInstanceStartupFailure(exception);
+                return;
+            }
 
+            try
+            {
                 base.OnStartup(e);
                 _shellReady.TrySetResult();
             }
             catch (OperationCanceledException)
             {
-                _shellReady.TrySetCanceled();
-                DisposeSingleInstanceCoordinator();
-                Shutdown();
+                CancelStartup();
             }
             catch (Exception exception)
             {
-                HandleProtectedStartupFailure(exception);
+                HandleApplicationStartupFailure(exception);
             }
         }
 
@@ -305,6 +316,8 @@ namespace MarcusRunge.Mopr.Workbench
 
         private static void ShowSingleInstanceStartupFailedMessage() => MessageBox.Show(WorkbenchResources.SingleInstanceStartupFailedMessage, WorkbenchResources.SingleInstanceStartupFailedTitle, MessageBoxButton.OK, MessageBoxImage.Error);
 
+        private static void ShowApplicationStartupFailedMessage() => MessageBox.Show(WorkbenchResources.ApplicationStartupFailedMessage, WorkbenchResources.ApplicationStartupFailedTitle, MessageBoxButton.OK, MessageBoxImage.Error);
+
         private async Task ContinueAfterMachineSetupAsync(CancellationToken cancellationToken)
         {
             var machineConfigurationService = Container.Resolve<IMachineConfigurationService>();
@@ -448,12 +461,28 @@ namespace MarcusRunge.Mopr.Workbench
             _applicationInitialization = RunProtectedStartupTransitionAsync(token => NavigateAsync(NavigationNames.Imaging, token), "MIRAS session release", cancellationToken);
         }
 
-        private void HandleProtectedStartupFailure(Exception exception)
+        private void CancelStartup()
         {
-            _startupDiagnostics!.WriteError("MOPR startup failed before protected application initialization completed.", exception);
+            _shellReady.TrySetCanceled();
+            DisposeSingleInstanceCoordinator();
+            Shutdown();
+        }
+
+        private void HandleSingleInstanceStartupFailure(Exception exception)
+        {
+            _startupDiagnostics!.WriteError("MOPR could not establish the protected single-instance infrastructure.", exception);
             _shellReady.TrySetException(exception);
             DisposeSingleInstanceCoordinator();
             ShowSingleInstanceStartupFailedMessage();
+            Shutdown();
+        }
+
+        private void HandleApplicationStartupFailure(Exception exception)
+        {
+            _startupDiagnostics!.WriteError("MOPR application startup failed after the single-instance infrastructure was established.", exception);
+            _shellReady.TrySetException(exception);
+            DisposeSingleInstanceCoordinator();
+            ShowApplicationStartupFailedMessage();
             Shutdown();
         }
 

@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:schema id="root">
     <xs:import namespace="http://www.w3.org/XML/1998/namespace" />
@@ -108,6 +108,12 @@
   </data>
   <data name="SingleInstanceServerAlreadyStarted" xml:space="preserve">
     <value>The single-instance server has already been started.</value>
+  </data>
+  <data name="ApplicationStartupFailedMessage" xml:space="preserve">
+    <value>MOPR could not be started because an unexpected application error occurred. Diagnostic information was recorded. Please try again. If the problem persists, contact your administrator.</value>
+  </data>
+  <data name="ApplicationStartupFailedTitle" xml:space="preserve">
+    <value>MOPR could not be started</value>
   </data>
   <data name="SingleInstanceStartupFailedMessage" xml:space="preserve">
     <value>MOPR could not verify that only one application instance is running. The application has been closed to protect the database and DICOM repository. Please try again. If the problem persists, contact your administrator.</value>

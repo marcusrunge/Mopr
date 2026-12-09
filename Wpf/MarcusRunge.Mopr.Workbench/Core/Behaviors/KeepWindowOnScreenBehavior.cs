@@ -123,11 +123,12 @@ namespace MarcusRunge.Mopr.Workbench.Core.Behaviors
 
         private const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
 
-        [DllImport("user32.dll")]
-        private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+        [LibraryImport("user32.dll")]
+        private static partial nint MonitorFromWindow(nint windowHandle, uint flags);
 
-        [DllImport("user32.dll", CharSet = CharSet.Auto)]
-        private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+        [LibraryImport("user32.dll", EntryPoint = "GetMonitorInfoW", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool GetMonitorInfo(nint monitor, ref MONITORINFO monitorInfo);
 
         [StructLayout(LayoutKind.Sequential)]
         private struct RECT

@@ -134,6 +134,16 @@ namespace MarcusRunge.Mopr.Workbench.Properties
         public static string SingleInstanceServerAlreadyStarted => ResourceManager.GetString(nameof(SingleInstanceServerAlreadyStarted), resourceCulture) ?? string.Empty;
 
         /// <summary>
+        /// Looks up a localized string similar to ApplicationStartupFailedMessage.
+        /// </summary>
+        public static string ApplicationStartupFailedMessage => ResourceManager.GetString(nameof(ApplicationStartupFailedMessage), resourceCulture) ?? string.Empty;
+
+        /// <summary>
+        /// Looks up a localized string similar to ApplicationStartupFailedTitle.
+        /// </summary>
+        public static string ApplicationStartupFailedTitle => ResourceManager.GetString(nameof(ApplicationStartupFailedTitle), resourceCulture) ?? string.Empty;
+
+        /// <summary>
         /// Looks up a localized string similar to SingleInstanceStartupFailedMessage.
         /// </summary>
         public static string SingleInstanceStartupFailedMessage => ResourceManager.GetString(nameof(SingleInstanceStartupFailedMessage), resourceCulture) ?? string.Empty;
