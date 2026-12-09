@@ -17,6 +17,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Dicom.Models
             Modality = modality;
         }
 
+        public DicomPatientGeometry? PatientGeometry { get; internal set; }
         public double? PixelSpacingX { get; set; }
         public double? PixelSpacingY { get; set; }
         public double? DefaultWindowCenter { get; }

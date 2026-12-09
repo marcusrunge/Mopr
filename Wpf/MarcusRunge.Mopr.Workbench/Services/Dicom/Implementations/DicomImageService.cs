@@ -2,6 +2,7 @@ using FellowOakDicom;
 using FellowOakDicom.Imaging;
 using MarcusRunge.Base;
 using MarcusRunge.Mopr.Workbench.Services.Dicom.Contracts;
+using MarcusRunge.Mopr.Workbench.Services.Dicom.Infrastructure;
 using MarcusRunge.Mopr.Workbench.Services.Dicom.Models;
 using System;
 using System.Threading;
@@ -91,13 +92,21 @@ namespace MarcusRunge.Mopr.Workbench.Services.Dicom.Implementations
                 var photometricInterpretation = GetString(dataset, DicomTag.PhotometricInterpretation);
                 var modality = GetString(dataset, DicomTag.Modality);
 
-                var pixelSpacing = GetPixelSpacing(dataset);
+                var patientGeometry = DicomPatientGeometryResolver.Resolve(dataset, frameIndex);
+                var pixelSpacing = patientGeometry is null ? GetPixelSpacing(dataset) : null;
 
                 var sopInstanceUid = GetString(dataset, DicomTag.SOPInstanceUID);
                 var imageFrame = new DicomImageFrame(filePath: filePath, sopInstanceUid: sopInstanceUid, frameIndex: frameIndex, frameCount: frameCount, width: width, height: height, values: values, defaultWindowCenter: defaultWindowCenter, defaultWindowWidth: defaultWindowWidth, photometricInterpretation: photometricInterpretation, modality: modality);
 
-                if (pixelSpacing.HasValue)
+                imageFrame.PatientGeometry = patientGeometry;
+                if (patientGeometry is not null)
                 {
+                    imageFrame.PixelSpacingX = patientGeometry.PixelSpacingX;
+                    imageFrame.PixelSpacingY = patientGeometry.PixelSpacingY;
+                }
+                else if (pixelSpacing.HasValue)
+                {
+                    // Preserve spacing-only ROI behavior when complete patient geometry is unavailable.
                     imageFrame.PixelSpacingY = pixelSpacing.Value.RowSpacing;
                     imageFrame.PixelSpacingX = pixelSpacing.Value.ColumnSpacing;
                 }

@@ -11,6 +11,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Dicom.Bases
         protected IDicomImageService? _imageService;
         protected IDicomImportService? _importService;
         protected IDicomMetadataService? _metadataService;
+        protected IPatientCoordinateService? _patientCoordinateService;
         private readonly object _exceptionThrownLock = new object();
         private readonly ILogger? _logger;
         private Action<Exception>? _exceptionThrown;
@@ -34,6 +35,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Dicom.Bases
         public IDicomImportService? ImportService => _importService;
         ILogger? IDicomBase.Logger => _logger;
         public IDicomMetadataService? MetadataService => _metadataService;
+        public IPatientCoordinateService? PatientCoordinateService => _patientCoordinateService;
 
         void IDicomBase.OnExceptionThrown(Exception exception)
         {

@@ -39,6 +39,7 @@
     <Project Path="MarcusRunge.Mopr.Workbench/Tests/Modules.Studies.Test/MarcusRunge.Mopr.Workbench.Modules.Studies.Test.csproj" Id="de856f69-f810-436a-b1c0-f88143ecf594" />
     <Project Path="MarcusRunge.Mopr.Workbench/Tests/Services.Application.Test/MarcusRunge.Mopr.Workbench.Services.Application.Test.csproj" Id="bbbf1d2d-49ea-4a5c-9632-23d78f904a15" />
     <Project Path="MarcusRunge.Mopr.Workbench/Tests/Services.Core.Test/MarcusRunge.Mopr.Workbench.Services.Core.Test.csproj" Id="8136d28c-da09-4956-9db5-83fabb43cb89" />
+    <Project Path="MarcusRunge.Mopr.Workbench/Tests/Services.Dicom.Test/MarcusRunge.Mopr.Workbench.Services.Dicom.Test.csproj" Id="0f699dc0-76f2-4746-a9e9-5c2742a8e168" />
     <Project Path="MarcusRunge.Mopr.Workbench/Tests/Services.Miras.Test/MarcusRunge.Mopr.Workbench.Services.Miras.Test.csproj" />
     <Project Path="MarcusRunge.Mopr.Workbench/Tests/Services.Persistence.Test/MarcusRunge.Mopr.Workbench.Services.Persistence.Test.csproj" Id="9058754d-9a17-45e0-813d-edd7669598fe" />
     <Project Path="MarcusRunge.Mopr.Workbench/Tests/Services.Repository.Test/MarcusRunge.Mopr.Workbench.Services.Repository.Test.csproj" Id="2d0aa19d-037f-4f4d-b7ca-f712b28c7fa9" />
