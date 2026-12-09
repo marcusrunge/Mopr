@@ -943,6 +943,240 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         }
         
         /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Anterior ähnelt.
+        /// </summary>
+        public static string Measurement_PatientAnterior {
+            get {
+                return ResourceManager.GetString("Measurement_PatientAnterior", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Anterior/Posterior ähnelt.
+        /// </summary>
+        public static string Measurement_PatientAnteriorPosterior {
+            get {
+                return ResourceManager.GetString("Measurement_PatientAnteriorPosterior", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Origin ähnelt.
+        /// </summary>
+        public static string Measurement_PatientAxisOrigin {
+            get {
+                return ResourceManager.GetString("Measurement_PatientAxisOrigin", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die {0:0.00} mm ähnelt.
+        /// </summary>
+        public static string Measurement_PatientCoordinateClinicalFormat {
+            get {
+                return ResourceManager.GetString("Measurement_PatientCoordinateClinicalFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die {0:0.###} mm ähnelt.
+        /// </summary>
+        public static string Measurement_PatientCoordinateFormat {
+            get {
+                return ResourceManager.GetString("Measurement_PatientCoordinateFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Not available ähnelt.
+        /// </summary>
+        public static string Measurement_PatientCoordinateUnavailable {
+            get {
+                return ResourceManager.GetString("Measurement_PatientCoordinateUnavailable", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Inferior ähnelt.
+        /// </summary>
+        public static string Measurement_PatientInferior {
+            get {
+                return ResourceManager.GetString("Measurement_PatientInferior", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Left ähnelt.
+        /// </summary>
+        public static string Measurement_PatientLeft {
+            get {
+                return ResourceManager.GetString("Measurement_PatientLeft", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Left/Right ähnelt.
+        /// </summary>
+        public static string Measurement_PatientLeftRight {
+            get {
+                return ResourceManager.GetString("Measurement_PatientLeftRight", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Patient position ähnelt.
+        /// </summary>
+        public static string Measurement_PatientPosition {
+            get {
+                return ResourceManager.GetString("Measurement_PatientPosition", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Reference point ähnelt.
+        /// </summary>
+        public static string Measurement_PatientPositionReference {
+            get {
+                return ResourceManager.GetString("Measurement_PatientPositionReference", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Posterior ähnelt.
+        /// </summary>
+        public static string Measurement_PatientPosterior {
+            get {
+                return ResourceManager.GetString("Measurement_PatientPosterior", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Annotation anchor ähnelt.
+        /// </summary>
+        public static string Measurement_PatientReferenceAnchor {
+            get {
+                return ResourceManager.GetString("Measurement_PatientReferenceAnchor", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Measurement midpoint ähnelt.
+        /// </summary>
+        public static string Measurement_PatientReferenceMidpoint {
+            get {
+                return ResourceManager.GetString("Measurement_PatientReferenceMidpoint", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die ROI center ähnelt.
+        /// </summary>
+        public static string Measurement_PatientReferenceRoiCenter {
+            get {
+                return ResourceManager.GetString("Measurement_PatientReferenceRoiCenter", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die ROI centroid ähnelt.
+        /// </summary>
+        public static string Measurement_PatientReferenceRoiCentroid {
+            get {
+                return ResourceManager.GetString("Measurement_PatientReferenceRoiCentroid", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Measurement reference point ähnelt.
+        /// </summary>
+        public static string Measurement_PatientReferenceUnknown {
+            get {
+                return ResourceManager.GetString("Measurement_PatientReferenceUnknown", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Angle vertex ähnelt.
+        /// </summary>
+        public static string Measurement_PatientReferenceVertex {
+            get {
+                return ResourceManager.GetString("Measurement_PatientReferenceVertex", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Right ähnelt.
+        /// </summary>
+        public static string Measurement_PatientRight {
+            get {
+                return ResourceManager.GetString("Measurement_PatientRight", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Superior ähnelt.
+        /// </summary>
+        public static string Measurement_PatientSuperior {
+            get {
+                return ResourceManager.GetString("Measurement_PatientSuperior", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Superior/Inferior ähnelt.
+        /// </summary>
+        public static string Measurement_PatientSuperiorInferior {
+            get {
+                return ResourceManager.GetString("Measurement_PatientSuperiorInferior", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die DICOM LPS ähnelt.
+        /// </summary>
+        public static string Measurement_PatientTechnicalLps {
+            get {
+                return ResourceManager.GetString("Measurement_PatientTechnicalLps", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die X {0:0.###}; Y {1:0.###}; Z {2:0.###} mm ähnelt.
+        /// </summary>
+        public static string Measurement_PatientTechnicalLpsFormat {
+            get {
+                return ResourceManager.GetString("Measurement_PatientTechnicalLpsFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Patient X ähnelt.
+        /// </summary>
+        public static string Measurement_PatientX {
+            get {
+                return ResourceManager.GetString("Measurement_PatientX", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Patient Y ähnelt.
+        /// </summary>
+        public static string Measurement_PatientY {
+            get {
+                return ResourceManager.GetString("Measurement_PatientY", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Patient Z ähnelt.
+        /// </summary>
+        public static string Measurement_PatientZ {
+            get {
+                return ResourceManager.GetString("Measurement_PatientZ", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Area ähnelt.
         /// </summary>
         public static string Measurement_PolygonArea {

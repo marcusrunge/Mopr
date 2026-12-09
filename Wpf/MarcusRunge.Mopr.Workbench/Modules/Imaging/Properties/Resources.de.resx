@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <!-- 
     Microsoft ResX Schema 
@@ -926,5 +926,83 @@
   </data>
   <data name="ReviewNavigation_SubjectUnavailable" xml:space="preserve">
     <value>Die ursprüngliche Messung oder Bildposition ist nicht mehr verfügbar.</value>
+  </data>
+  <data name="Measurement_PatientX" xml:space="preserve">
+    <value>Patient X</value>
+  </data>
+  <data name="Measurement_PatientY" xml:space="preserve">
+    <value>Patient Y</value>
+  </data>
+  <data name="Measurement_PatientZ" xml:space="preserve">
+    <value>Patient Z</value>
+  </data>
+  <data name="Measurement_PatientCoordinateFormat" xml:space="preserve">
+    <value>{0:0.###} mm</value>
+  </data>
+  <data name="Measurement_PatientCoordinateUnavailable" xml:space="preserve">
+    <value>Nicht verfügbar</value>
+  </data>
+  <data name="Measurement_PatientPositionReference" xml:space="preserve">
+    <value>Bezugspunkt</value>
+  </data>
+  <data name="Measurement_PatientPosition" xml:space="preserve">
+    <value>Patientenposition</value>
+  </data>
+  <data name="Measurement_PatientReferenceMidpoint" xml:space="preserve">
+    <value>Mittelpunkt der Messung</value>
+  </data>
+  <data name="Measurement_PatientReferenceVertex" xml:space="preserve">
+    <value>Scheitelpunkt</value>
+  </data>
+  <data name="Measurement_PatientReferenceRoiCenter" xml:space="preserve">
+    <value>Mittelpunkt des ROI</value>
+  </data>
+  <data name="Measurement_PatientReferenceRoiCentroid" xml:space="preserve">
+    <value>Schwerpunkt des ROI</value>
+  </data>
+  <data name="Measurement_PatientReferenceAnchor" xml:space="preserve">
+    <value>Ankerpunkt der Annotation</value>
+  </data>
+  <data name="Measurement_PatientReferenceUnknown" xml:space="preserve">
+    <value>Bezugspunkt der Messung</value>
+  </data>
+  <data name="Measurement_PatientLeft" xml:space="preserve">
+    <value>Links</value>
+  </data>
+  <data name="Measurement_PatientRight" xml:space="preserve">
+    <value>Rechts</value>
+  </data>
+  <data name="Measurement_PatientLeftRight" xml:space="preserve">
+    <value>Links/Rechts</value>
+  </data>
+  <data name="Measurement_PatientAnterior" xml:space="preserve">
+    <value>Anterior</value>
+  </data>
+  <data name="Measurement_PatientPosterior" xml:space="preserve">
+    <value>Posterior</value>
+  </data>
+  <data name="Measurement_PatientAnteriorPosterior" xml:space="preserve">
+    <value>Anterior/Posterior</value>
+  </data>
+  <data name="Measurement_PatientSuperior" xml:space="preserve">
+    <value>Superior</value>
+  </data>
+  <data name="Measurement_PatientInferior" xml:space="preserve">
+    <value>Inferior</value>
+  </data>
+  <data name="Measurement_PatientSuperiorInferior" xml:space="preserve">
+    <value>Superior/Inferior</value>
+  </data>
+  <data name="Measurement_PatientTechnicalLps" xml:space="preserve">
+    <value>DICOM LPS</value>
+  </data>
+  <data name="Measurement_PatientTechnicalLpsFormat" xml:space="preserve">
+    <value>X {0:0.###}; Y {1:0.###}; Z {2:0.###} mm</value>
+  </data>
+  <data name="Measurement_PatientCoordinateClinicalFormat" xml:space="preserve">
+    <value>{0:0.00} mm</value>
+  </data>
+  <data name="Measurement_PatientAxisOrigin" xml:space="preserve">
+    <value>Ursprung</value>
   </data>
 </root>

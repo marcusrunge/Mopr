@@ -598,6 +598,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public void SetDicomFrameContext(DicomImageFrame? frame)
         {
+            // Patient coordinates are derived from the active frame and never become persisted measurement state.
+            _patientCoordinateFrame = frame;
             SetPixelSpacing(frame?.PixelSpacingX, frame?.PixelSpacingY);
             FrameIndex = frame?.FrameIndex;
             if (MeasurementType == MeasurementType.Polygon)

@@ -81,4 +81,19 @@ public sealed class DicomPatientGeometryResolverTests
         };
         return group;
     }
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("BIPED", true)]
+    [InlineData("QUADRUPED", false)]
+    public void Resolve_AnatomicalOrientationType_ControlsBipedAxisLabels(string? anatomicalOrientationType, bool expected)
+    {
+        var dataset = CreateGeometryDataset([1.0, 1.0], [0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0, 1.0, 0.0]);
+        if (anatomicalOrientationType is not null) dataset.Add(DicomTag.AnatomicalOrientationType, anatomicalOrientationType);
+
+        var geometry = DicomPatientGeometryResolver.Resolve(dataset, 0);
+
+        Assert.NotNull(geometry);
+        Assert.Equal(expected, geometry.UsesBipedPatientAxes);
+    }
+
 }

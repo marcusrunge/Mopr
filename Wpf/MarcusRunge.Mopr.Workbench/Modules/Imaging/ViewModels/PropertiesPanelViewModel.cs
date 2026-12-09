@@ -9,6 +9,7 @@ using MarcusRunge.Mopr.Workbench.Modules.Review.Contracts;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Services;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts.Imaging;
+using MarcusRunge.Mopr.Workbench.Services.Dicom.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Dicom.Models;
 using MarcusRunge.Mopr.Workbench.Services.Review.Contracts;
 using System.Collections;
@@ -24,6 +25,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private const string ReviewCreateDialogName = "ReviewCreateDialogView";
         private readonly ICore _core;
         private readonly IDialogService _dialogService;
+        private readonly IPatientCoordinateService _patientCoordinateService;
         private readonly IImagingMeasurementContext _measurementContext;
         private readonly IReviewService _reviewService;
         private readonly IReviewWindowService _reviewWindowService;
@@ -52,10 +54,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private StudyInfo? _selectedStudy;
         private int _selectedTabIndex;
 
-        public PropertiesPanelViewModel(ICore core, IImagingMeasurementContext measurementContext, IDialogService dialogService, IReview review, IReviewWindowService reviewWindowService, ILifetimeService lifetimeService)
+        public PropertiesPanelViewModel(ICore core, IImagingMeasurementContext measurementContext, IDialogService dialogService, IReview review, IReviewWindowService reviewWindowService, ILifetimeService lifetimeService, IDicom dicom)
         {
             _core = core;
             _measurementContext = measurementContext;
+            _patientCoordinateService = dicom?.PatientCoordinateService ?? throw new InvalidOperationException("The DICOM patient-coordinate service is not available.");
             _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
             _reviewService = review?.ReviewService ?? throw new InvalidOperationException("The review service is not available.");
             _reviewWindowService = reviewWindowService ?? throw new ArgumentNullException(nameof(reviewWindowService));
@@ -225,9 +228,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         private void AddSection(string title) => Properties.Add(new PropertyItemViewModel(name: title, value: string.Empty, isSection: true));
 
-        private PropertyItemViewModel AddSelectedMeasurementProperty(string name, string value)
+        private PropertyItemViewModel AddSelectedMeasurementProperty(string name, string value, PropertyItemLayout layout = PropertyItemLayout.Standard)
         {
-            var property = new PropertyItemViewModel(name, value);
+            var property = new PropertyItemViewModel(name, value, layout: layout);
             SelectedMeasurementProperties.Add(property);
             return property;
         }
@@ -553,6 +556,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             ResetSelectedMeasurementPropertyReferences();
             SelectedMeasurementProperties.Clear();
             AttachSelectedMeasurement();
+            AddPatientCoordinateProperties();
             if (SelectedMeasurement is { MeasurementType: MeasurementType.Ellipse } ellipse)
             {
                 _ellipseMajorAxisProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_EllipseMajorAxis"), ellipse.EllipseMajorAxisText);
@@ -658,6 +662,44 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _ellipseMaximumProperty?.Value = ellipse.EllipseMaximumText;
             _ellipseAverageProperty?.Value = ellipse.EllipseAverageText;
         }
+
+        private void AddPatientCoordinateProperties()
+        {
+            if (SelectedMeasurement is null) return;
+
+            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PatientPositionReference"), GetLocalizedResource(SelectedMeasurement.PatientCoordinateReferenceResourceKey), PropertyItemLayout.Detail);
+            bool isAvailable = SelectedMeasurement.TryGetPatientCoordinate(_patientCoordinateService, out var coordinate, out bool usesBipedPatientAxes);
+            if (!isAvailable)
+            {
+                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PatientPosition"), GetLocalizedResource("Measurement_PatientCoordinateUnavailable"));
+                return;
+            }
+
+            if (usesBipedPatientAxes)
+            {
+                AddAnatomicalCoordinateProperty(coordinate.X, "Measurement_PatientLeft", "Measurement_PatientRight", "Measurement_PatientLeftRight");
+                AddAnatomicalCoordinateProperty(coordinate.Y, "Measurement_PatientPosterior", "Measurement_PatientAnterior", "Measurement_PatientAnteriorPosterior");
+                AddAnatomicalCoordinateProperty(coordinate.Z, "Measurement_PatientSuperior", "Measurement_PatientInferior", "Measurement_PatientSuperiorInferior");
+            }
+            else
+            {
+                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PatientX"), FormatPatientCoordinate(coordinate.X, 2));
+                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PatientY"), FormatPatientCoordinate(coordinate.Y, 2));
+                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PatientZ"), FormatPatientCoordinate(coordinate.Z, 2));
+            }
+
+            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PatientTechnicalLps"), string.Format(System.Globalization.CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_PatientTechnicalLpsFormat"), coordinate.X, coordinate.Y, coordinate.Z), PropertyItemLayout.Technical);
+        }
+
+        private void AddAnatomicalCoordinateProperty(double value, string positiveResourceKey, string negativeResourceKey, string zeroResourceKey)
+        {
+            const double ZeroToleranceMillimeters = 0.005;
+            bool isOrigin = Math.Abs(value) < ZeroToleranceMillimeters;
+            string label = GetLocalizedResource(isOrigin ? zeroResourceKey : value > 0 ? positiveResourceKey : negativeResourceKey);
+            AddSelectedMeasurementProperty(label, isOrigin ? GetLocalizedResource("Measurement_PatientAxisOrigin") : FormatPatientCoordinate(Math.Abs(value), 2));
+        }
+
+        private static string FormatPatientCoordinate(double value, int decimals) => string.Format(System.Globalization.CultureInfo.CurrentCulture, decimals == 2 ? GetLocalizedResource("Measurement_PatientCoordinateClinicalFormat") : GetLocalizedResource("Measurement_PatientCoordinateFormat"), value);
 
         private void AddDiameterProperties(ViewportMeasurementViewModel measurement)
         {

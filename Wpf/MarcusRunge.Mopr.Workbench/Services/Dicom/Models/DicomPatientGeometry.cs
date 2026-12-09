@@ -7,7 +7,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Dicom.Models
     /// </summary>
     public sealed class DicomPatientGeometry
     {
-        public DicomPatientGeometry(double pixelSpacingX, double pixelSpacingY, PatientCoordinate imagePosition, PatientDirection columnDirection, PatientDirection rowDirection)
+        public DicomPatientGeometry(double pixelSpacingX, double pixelSpacingY, PatientCoordinate imagePosition, PatientDirection columnDirection, PatientDirection rowDirection, string? anatomicalOrientationType = null)
         {
             if (!IsFinitePositive(pixelSpacingX)) throw new ArgumentOutOfRangeException(nameof(pixelSpacingX));
             if (!IsFinitePositive(pixelSpacingY)) throw new ArgumentOutOfRangeException(nameof(pixelSpacingY));
@@ -21,8 +21,11 @@ namespace MarcusRunge.Mopr.Workbench.Services.Dicom.Models
             ImagePosition = imagePosition;
             ColumnDirection = columnDirection;
             RowDirection = rowDirection;
+            AnatomicalOrientationType = string.IsNullOrWhiteSpace(anatomicalOrientationType) ? null : anatomicalOrientationType.Trim();
         }
 
+        public string? AnatomicalOrientationType { get; }
+        public bool UsesBipedPatientAxes => AnatomicalOrientationType is null || string.Equals(AnatomicalOrientationType, "BIPED", StringComparison.OrdinalIgnoreCase);
         public PatientDirection ColumnDirection { get; }
         public PatientCoordinate ImagePosition { get; }
         public double PixelSpacingX { get; }

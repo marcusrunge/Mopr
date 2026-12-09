@@ -20,13 +20,15 @@ namespace MarcusRunge.Mopr.Workbench.Services.Dicom.Infrastructure
             try
             {
                 // DICOM stores row spacing first and column spacing second. The first orientation triplet follows increasing columns; the second follows increasing rows.
-                return new DicomPatientGeometry(spacing[1], spacing[0], new PatientCoordinate(position[0], position[1], position[2]), new PatientDirection(orientation[0], orientation[1], orientation[2]), new PatientDirection(orientation[3], orientation[4], orientation[5]));
+                return new DicomPatientGeometry(spacing[1], spacing[0], new PatientCoordinate(position[0], position[1], position[2]), new PatientDirection(orientation[0], orientation[1], orientation[2]), new PatientDirection(orientation[3], orientation[4], orientation[5]), GetString(dataset, DicomTag.AnatomicalOrientationType));
             }
             catch (ArgumentException)
             {
                 return null;
             }
         }
+
+        private static string? GetString(DicomDataset dataset, DicomTag tag) => dataset.TryGetSingleValue<string>(tag, out var value) && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
 
         private static DicomDataset? GetPerFrameDataset(DicomDataset dataset, int frameIndex) => dataset.TryGetSequence(DicomTag.PerFrameFunctionalGroupsSequence, out var sequence) && frameIndex < sequence.Items.Count ? sequence.Items[frameIndex] : null;
         private static DicomDataset? GetFirstSequenceItem(DicomDataset dataset, DicomTag tag) => dataset.TryGetSequence(tag, out var sequence) && sequence.Items.Count > 0 ? sequence.Items[0] : null;
