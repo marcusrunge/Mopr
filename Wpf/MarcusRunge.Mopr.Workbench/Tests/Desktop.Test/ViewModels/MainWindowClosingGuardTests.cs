@@ -19,6 +19,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
 
 namespace MarcusRunge.Mopr.Workbench.Test.ViewModels
 {
@@ -156,11 +157,14 @@ namespace MarcusRunge.Mopr.Workbench.Test.ViewModels
                 Review.SetupGet(value => value.ReviewService).Returns(ReviewService.Object);
                 Review.SetupGet(value => value.WorkspaceService).Returns(ReviewWorkspaceService.Object);
                 ReviewWorkspaceService.Setup(value => value.LoadForCurrentUserAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new MarcusRunge.Mopr.Workbench.Contracts.Models.Review.ReviewWorkspace());
-                ViewModel = new MainWindowViewModel(Application.Object, Core.Object, LifetimeService.Object, AdministrativeAuthorizationService.Object, RegionManager.Object, DialogService.Object, EventAggregator, Review.Object, ReviewWindowService.Object);
+                ApplicationCultureService.SetupGet(service => service.CurrentCulture).Returns(System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+                ApplicationCultureService.SetupGet(service => service.SupportedCultures).Returns(Contracts.Application.Localization.ApplicationCultures.Supported);
+                ViewModel = new MainWindowViewModel(Application.Object, ApplicationCultureService.Object, Core.Object, LifetimeService.Object, AdministrativeAuthorizationService.Object, RegionManager.Object, DialogService.Object, EventAggregator, Review.Object, ReviewWindowService.Object);
             }
 
             internal Mock<IAdministrativeAuthorizationService> AdministrativeAuthorizationService { get; } = new();
             internal Mock<IApplication> Application { get; } = new();
+            internal Mock<IApplicationCultureService> ApplicationCultureService { get; } = new();
             internal Mock<ICore> Core { get; } = new();
             internal Mock<IDialogService> DialogService { get; } = new();
             internal Mock<IImagingService> ImagingService { get; } = new();

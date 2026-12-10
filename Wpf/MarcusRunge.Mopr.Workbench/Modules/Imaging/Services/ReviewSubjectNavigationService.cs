@@ -38,7 +38,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
             IList<Series> persistedSeries = await seriesRepository.GetByStudyIdAsync(persistedStudy.Id, cancellationToken);
             if (persistedSeries.Count == 0 || !persistedSeries.Any(value => string.Equals(value.SeriesInstanceUid, subject.SeriesInstanceUid, StringComparison.Ordinal))) return ReviewSubjectNavigationResult.Failure(Resources.ReviewNavigation_SeriesNotFound);
 
-            HashSet<string> loadedSeriesUids = GetLoadedSeriesUids(studyService);
+            HashSet<string?> loadedSeriesUids = GetLoadedSeriesUids(studyService);
             bool completeImportLoaded = string.Equals(studyService.CurrentStudy?.Id, subject.StudyInstanceUid, StringComparison.Ordinal) && persistedSeries.All(value => !string.IsNullOrWhiteSpace(value.SeriesInstanceUid) && loadedSeriesUids.Contains(value.SeriesInstanceUid));
 
             if (!completeImportLoaded)
@@ -94,6 +94,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
 
         private static SeriesInfo? FindLoadedSeries(IImagingStudyService studyService, string seriesInstanceUid) => studyService.CurrentSeries.FirstOrDefault(value => studyService.GetDicomMetadataForSeries(value.Id).Any(metadata => string.Equals(metadata.SeriesInstanceUid, seriesInstanceUid, StringComparison.Ordinal)));
 
-        private static HashSet<string> GetLoadedSeriesUids(IImagingStudyService studyService) => [.. studyService.CurrentSeries.SelectMany(value => studyService.GetDicomMetadataForSeries(value.Id)).Select(value => value.SeriesInstanceUid).Where(value => !string.IsNullOrWhiteSpace(value))];
+        private static HashSet<string?> GetLoadedSeriesUids(IImagingStudyService studyService) => [.. studyService.CurrentSeries.SelectMany(value => studyService.GetDicomMetadataForSeries(value.Id)).Select(value => value.SeriesInstanceUid).Where(value => !string.IsNullOrWhiteSpace(value))];
     }
 }

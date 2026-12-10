@@ -1,4 +1,7 @@
 ﻿using MarcusRunge.Mopr.Workbench.Contracts;
+using System.Collections.Generic;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Administration.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity.Services;
@@ -36,6 +39,7 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
         private readonly IAdministrativeAuthorizationService _administrativeAuthorizationService;
         private readonly CancellationToken _applicationStopping;
         private readonly IApplication _application;
+        private readonly IApplicationCultureService _applicationCultureService;
         private readonly ICurrentUserContext? _currentUserContext;
         private readonly Prism.Dialogs.IDialogService _dialogService;
         private readonly IEventAggregator _eventAggregator;
@@ -46,6 +50,7 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
         private readonly IReviewService _reviewService;
         private readonly IReviewWorkspaceService _reviewWorkspaceService;
 
+        private DelegateCommand<ApplicationCultureOption>? _changeCultureCommand;
         private DelegateCommand? _closeNavigationMenuCommand;
         private string _currentUserDetails = string.Empty;
         private string _currentUserDisplayName = string.Empty;
@@ -73,6 +78,7 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
         /// <param name="reviewWindowService">The review tool-window service.</param>
         public MainWindowViewModel(
             IApplication application,
+            IApplicationCultureService applicationCultureService,
             ICore core,
             ILifetimeService lifetimeService,
             IAdministrativeAuthorizationService administrativeAuthorizationService,
@@ -83,6 +89,7 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
             IReviewWindowService reviewWindowService)
         {
             ArgumentNullException.ThrowIfNull(application);
+            ArgumentNullException.ThrowIfNull(applicationCultureService);
             ArgumentNullException.ThrowIfNull(core);
             ArgumentNullException.ThrowIfNull(lifetimeService);
             ArgumentNullException.ThrowIfNull(administrativeAuthorizationService);
@@ -93,6 +100,8 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
             ArgumentNullException.ThrowIfNull(reviewWindowService);
 
             _application = application;
+            _applicationCultureService = applicationCultureService;
+            _applicationCultureService.CultureChanged += OnApplicationCultureChanged;
             _eventAggregator = eventAggregator;
             _administrativeAuthorizationService = administrativeAuthorizationService;
             _dialogService = dialogService;
@@ -128,6 +137,14 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
         public bool CanOpenAdministration =>
             HasCurrentUser &&
             _administrativeAuthorizationService.IsElevatedAdministrator;
+
+
+        public DelegateCommand<ApplicationCultureOption> ChangeCultureCommand =>
+            _changeCultureCommand ??= new DelegateCommand<ApplicationCultureOption>(ExecuteChangeCulture, CanChangeCulture);
+
+        public ApplicationCultureOption CurrentCulture => SupportedCultures.First(option => string.Equals(option.CultureName, _applicationCultureService.CurrentCulture.Name, StringComparison.OrdinalIgnoreCase));
+
+        public IReadOnlyList<ApplicationCultureOption> SupportedCultures => _applicationCultureService.SupportedCultures;
 
         public DelegateCommand CloseNavigationMenuCommand =>
             _closeNavigationMenuCommand ??=
@@ -289,6 +306,7 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
         /// <inheritdoc/>
         public override void Destroy()
         {
+            _applicationCultureService.CultureChanged -= OnApplicationCultureChanged;
             _currentUserContext?.CurrentUserChanged -= OnCurrentUserChanged;
             _reviewService.ReviewChanged -= OnReviewChanged;
 
@@ -297,6 +315,35 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
                 .Unsubscribe(_globalStatusSubscription);
 
             base.Destroy();
+        }
+
+        private bool CanChangeCulture(ApplicationCultureOption? option) => option is not null && !string.Equals(option.CultureName, _applicationCultureService.CurrentCulture.Name, StringComparison.OrdinalIgnoreCase);
+
+        private async void ExecuteChangeCulture(ApplicationCultureOption? option)
+        {
+            if (option is null) return;
+            try
+            {
+                await _applicationCultureService.ChangeCultureAsync(option.CultureName, _applicationStopping);
+            }
+            catch (OperationCanceledException) when (_applicationStopping.IsCancellationRequested)
+            {
+            }
+            catch (Exception exception)
+            {
+                _application.ReportException(exception);
+            }
+        }
+
+        private void OnApplicationCultureChanged(object? sender, ApplicationCultureChangedEventArgs e)
+        {
+            Title = Resources.MainWindowTitle;
+            RaisePropertyChanged(nameof(CurrentCulture));
+            RaisePropertyChanged(nameof(NavigationAdministrationText));
+            RaisePropertyChanged(nameof(NavigationCloseText));
+            RaisePropertyChanged(nameof(NavigationMenuText));
+            RaisePropertyChanged(nameof(ReviewStatusText));
+            _changeCultureCommand?.RaiseCanExecuteChanged();
         }
 
         private void ApplyCurrentUser(CurrentUser? currentUser)

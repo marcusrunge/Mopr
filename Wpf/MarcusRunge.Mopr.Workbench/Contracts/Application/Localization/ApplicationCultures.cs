@@ -22,8 +22,7 @@ public static class ApplicationCultures
     public static CultureInfo Create(string cultureName)
     {
         if (string.IsNullOrWhiteSpace(cultureName)) throw new ArgumentException("The culture name must not be empty.", nameof(cultureName));
-        var normalizedCultureName = Normalize(cultureName);
-        if (normalizedCultureName is null) throw new CultureNotFoundException(nameof(cultureName), cultureName, "The culture is not supported by MOPR.");
+        var normalizedCultureName = Normalize(cultureName) ?? throw new CultureNotFoundException(nameof(cultureName), cultureName, "The culture is not supported by MOPR.");
         return CultureInfo.GetCultureInfo(normalizedCultureName);
     }
 

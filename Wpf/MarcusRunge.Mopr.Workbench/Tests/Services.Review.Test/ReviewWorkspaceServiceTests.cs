@@ -29,7 +29,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Test
             repository.Setup(value => value.GetWorkspaceForUserAsync(7, It.IsAny<DateTime>(), It.IsAny<CancellationToken>())).ReturnsAsync([responseRequired, overdue, assigned, created, closed]);
             IReviewWorkspaceService service = CreateService(userContext.Object, repository.Object);
 
-            ReviewWorkspace workspace = await service.LoadForCurrentUserAsync(Xunit.TestContext.Current.CancellationToken);
+            ReviewWorkspace workspace = await service.LoadForCurrentUserAsync(TestContext.Current.CancellationToken);
 
             Assert.Equal(5, workspace.All.Count);
             Assert.Equal(2, workspace.ResponseRequiredFromMe.Count);
@@ -46,7 +46,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Test
             userContext.Setup(value => value.GetCurrentUserAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new CurrentUser(7, "user7", "Test", "User", "TU7", false));
             IReviewWorkspaceService service = CreateService(userContext.Object, Mock.Of<IReviewRepository>());
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => service.LoadForCurrentUserAsync(Xunit.TestContext.Current.CancellationToken));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.LoadForCurrentUserAsync(TestContext.Current.CancellationToken));
         }
 
         private static IReviewWorkspaceService CreateService(ICurrentUserContext currentUserContext, IReviewRepository repository)

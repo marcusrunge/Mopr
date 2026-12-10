@@ -64,8 +64,8 @@ namespace MarcusRunge.Mopr.Workbench.Test
             primary.StartListening((request, _) => { received.TrySetResult(request); return Task.CompletedTask; });
             Assert.Equal(SingleInstanceStartResult.SecondaryInstance, secondary.TryBecomePrimaryInstance());
             string[] arguments = [@"C:\Dicom\Study 1", "--import"];
-            await secondary.ForwardToPrimaryInstanceAsync(arguments, Xunit.TestContext.Current.CancellationToken);
-            SingleInstanceRequest request = await received.Task.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
+            await secondary.ForwardToPrimaryInstanceAsync(arguments, TestContext.Current.CancellationToken);
+            SingleInstanceRequest request = await received.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
             Assert.Equal(arguments, request.Arguments);
             Assert.Equal(Environment.ProcessId, permission.AllowedProcessId);
         }

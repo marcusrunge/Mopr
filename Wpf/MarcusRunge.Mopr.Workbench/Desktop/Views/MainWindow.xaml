@@ -5,6 +5,8 @@
         xmlns:coreBehaviors="clr-namespace:MarcusRunge.Mopr.Workbench.Core.Behaviors;assembly=MarcusRunge.Mopr.Workbench.Core"
         xmlns:desktopBehaviors="clr-namespace:MarcusRunge.Mopr.Workbench.Behaviors"
         xmlns:core="clr-namespace:MarcusRunge.Mopr.Workbench.Core;assembly=MarcusRunge.Mopr.Workbench.Core"
+        xmlns:localization="clr-namespace:MarcusRunge.Mopr.Workbench.Core.Localization;assembly=MarcusRunge.Mopr.Workbench.Core"
+        xmlns:properties="clr-namespace:MarcusRunge.Mopr.Workbench.Properties"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:prism="http://prismlibrary.com/"
@@ -16,6 +18,7 @@
         MinHeight="680"
         MinWidth="1024"
         prism:ViewModelLocator.AutoWireViewModel="True"
+        Language="{Binding CurrentLanguage, Source={StaticResource MoprApplicationLocalizationSource}}"
         Title="{Binding Title}"
         Width="1280"
         WindowStartupLocation="CenterScreen">
@@ -68,6 +71,20 @@
                             HorizontalAlignment="Right"
                             VerticalAlignment="Center"
                             Orientation="Horizontal">
+                    <TextBlock Margin="0,0,8,0"
+                               VerticalAlignment="Center"
+                               Foreground="{StaticResource WorkbenchMutedTextBrush}"
+                               FontSize="12"
+                               Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=LanguageLabel}" />
+
+                    <ComboBox Width="110"
+                              Margin="0,0,18,0"
+                              VerticalAlignment="Center"
+                              desktopBehaviors:ComboBoxSelectionCommandBehavior.Command="{Binding ChangeCultureCommand}"
+                              DisplayMemberPath="DisplayName"
+                              ItemsSource="{Binding SupportedCultures}"
+                              SelectedItem="{Binding CurrentCulture, Mode=OneWay}" />
+
                     <Border Width="9"
                             Height="9"
                             Margin="0,0,10,0"

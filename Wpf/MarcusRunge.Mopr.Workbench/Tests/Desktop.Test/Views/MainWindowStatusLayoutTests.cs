@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Linq;
 using System.Xml.Linq;
 using Xunit;
@@ -31,7 +31,8 @@ namespace MarcusRunge.Mopr.Workbench.Test.Views
             Assert.Equal("{Binding GlobalStatusText}", (string?)statusText.Attribute("Text"));
             Assert.Equal("CharacterEllipsis", (string?)statusText.Attribute("TextTrimming"));
             Assert.Equal("{Binding GlobalStatusText}", (string?)statusText.Attribute("ToolTip"));
-            Assert.Equal("{Binding CurrentUserDisplayName}", (string?)user.Descendants(PresentationNamespace + "TextBlock").First().Attribute("Text"));
+            XElement currentUserDisplayName = user.Descendants(PresentationNamespace + "TextBlock").Single(element => (string?)element.Attribute("Text") == "{Binding CurrentUserDisplayName}");
+            Assert.Equal("{Binding CurrentUserDisplayName}", (string?)currentUserDisplayName.Attribute("Text"));
             Assert.DoesNotContain(status.Descendants(), element => element.Name == PresentationNamespace + "Button");
             Assert.DoesNotContain(document.Descendants(), element => element.Attributes().Any(attribute => attribute.Name.LocalName is "Canvas.Left" or "Canvas.Top"));
             Assert.DoesNotContain(document.Descendants().Attributes("Margin"), attribute => attribute.Value.Split(',').Any(value => double.TryParse(value, out double margin) && margin < 0));

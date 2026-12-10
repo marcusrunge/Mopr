@@ -19,7 +19,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Test
         public async Task CreateThreadAsync_Should_Create_Initial_Comment_And_Response_Assignment()
         {
             var context = new ReviewServiceTestContext();
-            CancellationToken cancellationToken = Xunit.TestContext.Current.CancellationToken;
+            CancellationToken cancellationToken = TestContext.Current.CancellationToken;
             var request = new CreateReviewThreadRequest { Subject = ReviewServiceTestContext.Subject, SubjectDisplayTextSnapshot = "Length 12.4 mm", InitialComment = " Please verify. ", Priority = ReviewPriority.High, AssignedToUserId = 2, ResponseRequiredFromUserId = 2 };
 
             ReviewThread thread = await context.Service.CreateThreadAsync(request, cancellationToken);
@@ -36,7 +36,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Test
         public async Task AddCommentAsync_Should_Return_Response_Responsibility_To_Creator()
         {
             var context = new ReviewServiceTestContext(userId: 2);
-            CancellationToken cancellationToken = Xunit.TestContext.Current.CancellationToken;
+            CancellationToken cancellationToken = TestContext.Current.CancellationToken;
             ReviewThread existing = ReviewServiceTestContext.CreateThread(responseRequiredFromUserId: 2);
             context.Repository.Setup(repository => repository.GetAsync(existing.Id, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
             context.Repository.Setup(repository => repository.UpdateAsync(It.IsAny<ReviewThread>(), existing.Version, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
@@ -56,14 +56,14 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Test
             existing.Version = 3;
             context.Repository.Setup(repository => repository.GetAsync(existing.Id, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => context.Service.ChangeStateAsync(new ChangeReviewStateRequest { ThreadId = existing.Id, NewState = ReviewState.Resolved, ExpectedVersion = 2 }, Xunit.TestContext.Current.CancellationToken));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => context.Service.ChangeStateAsync(new ChangeReviewStateRequest { ThreadId = existing.Id, NewState = ReviewState.Resolved, ExpectedVersion = 2 }, TestContext.Current.CancellationToken));
         }
 
         [Fact]
         public async Task GetResponseRequiredForCurrentUserAsync_Should_Use_Persistent_User_Id()
         {
             var context = new ReviewServiceTestContext(userId: 42);
-            CancellationToken cancellationToken = Xunit.TestContext.Current.CancellationToken;
+            CancellationToken cancellationToken = TestContext.Current.CancellationToken;
             context.Repository.Setup(repository => repository.GetResponseRequiredForUserAsync(42, It.IsAny<CancellationToken>())).ReturnsAsync([]);
 
             Assert.Empty(await context.Service.GetResponseRequiredForCurrentUserAsync(cancellationToken));
@@ -81,7 +81,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Test
             var context = new ReviewServiceTestContext();
             var request = new CreateReviewThreadRequest { Subject = ReviewServiceTestContext.Subject with { StudyInstanceUid = studyUid, SeriesInstanceUid = seriesUid, SopInstanceUid = sopUid, FrameIndex = frameIndex }, SubjectDisplayTextSnapshot = "Measurement", InitialComment = "Please verify." };
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => context.Service.CreateThreadAsync(request, Xunit.TestContext.Current.CancellationToken));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => context.Service.CreateThreadAsync(request, TestContext.Current.CancellationToken));
 
             context.Repository.Verify(repository => repository.AddAsync(It.IsAny<ReviewThread>(), It.IsAny<CancellationToken>()), Times.Never);
         }
@@ -93,7 +93,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Test
             context.Users.Setup(repository => repository.GetByIdAsync(2, It.IsAny<CancellationToken>())).ReturnsAsync(new User { Id = 2, IsActive = false });
             var request = new CreateReviewThreadRequest { Subject = ReviewServiceTestContext.Subject, SubjectDisplayTextSnapshot = "Measurement", InitialComment = "Please verify.", ResponseRequiredFromUserId = 2 };
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => context.Service.CreateThreadAsync(request, Xunit.TestContext.Current.CancellationToken));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => context.Service.CreateThreadAsync(request, TestContext.Current.CancellationToken));
         }
 
         [Fact]
@@ -103,7 +103,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Test
             context.Users.Setup(repository => repository.GetByIdAsync(99, It.IsAny<CancellationToken>())).ReturnsAsync((User?)null);
             var request = new RequestReviewResponseRequest { ThreadId = Guid.NewGuid(), RequestedUserId = 99, ExpectedVersion = 1 };
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => context.Service.RequestResponseAsync(request, Xunit.TestContext.Current.CancellationToken));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => context.Service.RequestResponseAsync(request, TestContext.Current.CancellationToken));
 
             context.Repository.Verify(repository => repository.UpdateAsync(It.IsAny<ReviewThread>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
         }
