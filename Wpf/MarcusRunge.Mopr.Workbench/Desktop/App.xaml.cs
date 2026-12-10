@@ -1,4 +1,7 @@
-﻿using MarcusRunge.Mopr.Workbench.Application.Administration;
+﻿using MarcusRunge.Mopr.Workbench.Core.Localization;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+using MarcusRunge.Mopr.Workbench.Application.Localization;
+using MarcusRunge.Mopr.Workbench.Application.Administration;
 using MarcusRunge.Mopr.Workbench.Application.Configuration;
 using MarcusRunge.Mopr.Workbench.Application.Diagnostics;
 using MarcusRunge.Mopr.Workbench.Application.Identity;
@@ -51,12 +54,15 @@ using System.Threading.Tasks;
 using System.Windows;
 using RepositoryContract = MarcusRunge.Mopr.Workbench.Services.Repository.Contracts.IRepository;
 using WorkbenchResources = MarcusRunge.Mopr.Workbench.Properties.Resources;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization;
 
 namespace MarcusRunge.Mopr.Workbench
 {
     public partial class App
     {
         private readonly SemaphoreSlim _protectedStartupTransition = new(1, 1);
+        private ApplicationCultureBootstrapResult? _cultureBootstrapResult;
+        private ApplicationLocalizationSource? _applicationLocalizationSource;
         private readonly TaskCompletionSource _shellReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private Task? _applicationInitialization;
         private SubscriptionToken? _initialUserProvisioningCompletedSubscription;
@@ -79,7 +85,12 @@ namespace MarcusRunge.Mopr.Workbench
             moduleCatalog.AddModule<StudiesModule>();
         }
 
-        protected override Window CreateShell() => Container.Resolve<MainWindow>();
+        protected override Window CreateShell()
+        {
+            _applicationLocalizationSource = new ApplicationLocalizationSource(Container.Resolve<IApplicationCultureService>());
+            Resources[ApplicationLocalizationSource.ResourceKey] = _applicationLocalizationSource;
+            return Container.Resolve<MainWindow>();
+        }
 
         protected override void OnExit(ExitEventArgs e)
         {
@@ -102,6 +113,7 @@ namespace MarcusRunge.Mopr.Workbench
                 applicationLifetime?.Dispose();
                 _protectedStartupTransition.Dispose();
                 DisposeSingleInstanceCoordinator();
+                _applicationLocalizationSource?.Dispose();
                 base.OnExit(e);
             }
         }
@@ -151,6 +163,8 @@ namespace MarcusRunge.Mopr.Workbench
 
             try
             {
+                var preferenceStore = new UserLocalizationPreferenceStore(new UserLocalizationPreferencePathProvider());
+                _cultureBootstrapResult = new ApplicationCultureBootstrapper(preferenceStore).ApplyInitialCulture(CancellationToken.None);
                 base.OnStartup(e);
                 _shellReady.TrySetResult();
             }
@@ -166,6 +180,9 @@ namespace MarcusRunge.Mopr.Workbench
 
         protected override void RegisterTypes(IContainerRegistry containerRegistry)
         {
+            containerRegistry.RegisterSingleton<IUserLocalizationPreferencePathProvider, UserLocalizationPreferencePathProvider>();
+            containerRegistry.RegisterSingleton<IUserLocalizationPreferenceStore, UserLocalizationPreferenceStore>();
+            containerRegistry.RegisterSingleton<IApplicationCultureService>(provider => new ApplicationCultureService(provider.Resolve<IUserLocalizationPreferenceStore>(), _cultureBootstrapResult?.Culture ?? CultureInfo.GetCultureInfo(ApplicationCultures.English)));
             // The shell resolves MainWindowViewModel before Prism initializes modules.
             // Register the review tool-window service at the application boundary.
             containerRegistry.RegisterSingleton<IReviewWindowService, ReviewWindowService>();
