@@ -1,3 +1,4 @@
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Services;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
@@ -38,9 +39,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             EventAggregator = new EventAggregator();
             ViewportSynchronizationSettings = new ViewportSynchronizationSettingsViewModel(Core.Object, ViewportSynchronizationService.Object);
             MeasurementTypeSelectionService = new ImagingMeasurementTypeSelectionService();
-            ViewModel = new ImagingCommandBarViewModel(Core.Object, Application.Object, DialogService.Object, EventAggregator, ViewportSynchronizationSettings, MeasurementTypeSelectionService);
+            ViewModel = new ImagingCommandBarViewModel(Core.Object, Application.Object, DialogService.Object, EventAggregator, ViewportSynchronizationSettings, MeasurementTypeSelectionService, CultureService.Object);
         }
 
+        public Mock<IApplicationCultureService> CultureService { get; } = new();
         public Mock<IApplication> Application { get; } = new();
         public Mock<ApplicationDialogService> ApplicationDialogService { get; } = new();
         public EventAggregator EventAggregator { get; private set; } = null!;

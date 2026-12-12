@@ -7,6 +7,7 @@
              xmlns:prism="http://prismlibrary.com/"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:properties="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Review.Properties"
+             xmlns:localization="clr-namespace:MarcusRunge.Mopr.Workbench.Core.Localization;assembly=MarcusRunge.Mopr.Workbench.Core"
              xmlns:behaviors="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Review.Behaviors"
              xmlns:converters="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Review.Converters"
              xmlns:coreBehaviors="clr-namespace:MarcusRunge.Mopr.Workbench.Core.Behaviors;assembly=MarcusRunge.Mopr.Workbench.Core" 
@@ -25,48 +26,48 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <DockPanel Margin="0,0,0,12">
-            <Button DockPanel.Dock="Left" MinWidth="145" Height="36" Margin="0,0,14,0" Command="{Binding BackToImagingCommand}" Content="{x:Static properties:Resources.Review_BackToImaging}"/>
-            <Button DockPanel.Dock="Right" Width="105" Height="36" Command="{Binding RefreshCommand}" Content="{x:Static properties:Resources.Review_Reload}" ToolTip="{x:Static properties:Resources.Review_Reload_ToolTip}"/>
+            <Button DockPanel.Dock="Left" MinWidth="145" Height="36" Margin="0,0,14,0" Command="{Binding BackToImagingCommand}" Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_BackToImaging}"/>
+            <Button DockPanel.Dock="Right" Width="105" Height="36" Command="{Binding RefreshCommand}" Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_Reload}" ToolTip="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_Reload_ToolTip}"/>
             <StackPanel>
                 <TextBlock Text="{Binding Title}" FontSize="22" FontWeight="SemiBold"/>
-                <TextBlock Text="{x:Static properties:Resources.ReviewCenter_Subtitle}" Foreground="#91A2AE"/>
+                <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ReviewCenter_Subtitle}" Foreground="#91A2AE"/>
             </StackPanel>
         </DockPanel>
         <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Margin="0,0,0,12">
             <StackPanel Orientation="Horizontal">
                 <ToggleButton MinWidth="92" Height="40" Margin="0,0,8,0" IsChecked="{Binding IsAllFilterActive, Mode=OneWay}" Command="{Binding ToggleFilterCommand}" CommandParameter="All">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{x:Static properties:Resources.Review_FilterAll}"/>
+                        <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_FilterAll}"/>
                         <TextBlock Margin="8,0,0,0" Text="{Binding AllReviews.Count}" Foreground="#7FDDE8"/>
                     </StackPanel>
                 </ToggleButton>
                 <ToggleButton MinWidth="165" Height="40" Margin="0,0,8,0" IsChecked="{Binding IsResponseRequiredFilterActive, Mode=OneWay}" Command="{Binding ToggleFilterCommand}" CommandParameter="ResponseRequired">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{x:Static properties:Resources.ReviewCenter_ResponseRequired}"/>
+                        <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ReviewCenter_ResponseRequired}"/>
                         <TextBlock Margin="8,0,0,0" Text="{Binding ResponseRequiredFromMe.Count}" Foreground="#7FDDE8"/>
                     </StackPanel>
                 </ToggleButton>
                 <ToggleButton MinWidth="140" Height="40" Margin="0,0,8,0" IsChecked="{Binding IsAssignedFilterActive, Mode=OneWay}" Command="{Binding ToggleFilterCommand}" CommandParameter="Assigned">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{x:Static properties:Resources.ReviewCenter_Assigned}"/>
+                        <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ReviewCenter_Assigned}"/>
                         <TextBlock Margin="8,0,0,0" Text="{Binding AssignedToMe.Count}" Foreground="#7FDDE8"/>
                     </StackPanel>
                 </ToggleButton>
                 <ToggleButton MinWidth="145" Height="40" Margin="0,0,8,0" IsChecked="{Binding IsCreatedFilterActive, Mode=OneWay}" Command="{Binding ToggleFilterCommand}" CommandParameter="Created">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{x:Static properties:Resources.ReviewCenter_Created}"/>
+                        <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ReviewCenter_Created}"/>
                         <TextBlock Margin="8,0,0,0" Text="{Binding CreatedByMe.Count}" Foreground="#7FDDE8"/>
                     </StackPanel>
                 </ToggleButton>
                 <ToggleButton MinWidth="105" Height="40" Margin="0,0,8,0" IsChecked="{Binding IsOverdueFilterActive, Mode=OneWay}" Command="{Binding ToggleFilterCommand}" CommandParameter="Overdue">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{x:Static properties:Resources.ReviewCenter_Overdue}"/>
+                        <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ReviewCenter_Overdue}"/>
                         <TextBlock Margin="8,0,0,0" Text="{Binding OverdueResponses.Count}" Foreground="#FFB65C"/>
                     </StackPanel>
                 </ToggleButton>
                 <ToggleButton MinWidth="145" Height="40" IsChecked="{Binding IsClosedFilterActive, Mode=OneWay}" Command="{Binding ToggleFilterCommand}" CommandParameter="Closed">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{x:Static properties:Resources.ReviewCenter_Closed}"/>
+                        <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ReviewCenter_Closed}"/>
                         <TextBlock Margin="8,0,0,0" Text="{Binding RecentlyClosed.Count}" Foreground="#91A2AE"/>
                     </StackPanel>
                 </ToggleButton>
@@ -87,7 +88,7 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
                     <Border Background="#131E25" Padding="12">
-                        <TextBlock Text="{x:Static properties:Resources.Review_AllReviews}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_AllReviews}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </Border>
                     <ListBox Grid.Row="1" ItemsSource="{Binding FilteredReviews}" SelectedItem="{Binding SelectedReview}" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch">
                         <i:Interaction.Triggers>
@@ -97,13 +98,13 @@
                         </i:Interaction.Triggers>
                         <ListBox.ContextMenu>
                             <ContextMenu>
-                                <MenuItem Header="{x:Static properties:Resources.Review_ShowInSeries}" Command="{Binding PlacementTarget.DataContext.ActivateImagingCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                <MenuItem Header="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_ShowInSeries}" Command="{Binding PlacementTarget.DataContext.ActivateImagingCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
                                 <Separator/>
-                                <MenuItem Header="{x:Static properties:Resources.Review_AssignToMe}" Command="{Binding PlacementTarget.DataContext.AssignToMeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                <MenuItem Header="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_AssignToMe}" Command="{Binding PlacementTarget.DataContext.AssignToMeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
                                 <Separator/>
-                                <MenuItem Header="{x:Static properties:Resources.Review_Resolve}" Command="{Binding PlacementTarget.DataContext.ResolveCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
-                                <MenuItem Header="{x:Static properties:Resources.Review_Close}" Command="{Binding PlacementTarget.DataContext.CloseCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
-                                <MenuItem Header="{x:Static properties:Resources.Review_Reopen}" Command="{Binding PlacementTarget.DataContext.ReopenCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                <MenuItem Header="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_Resolve}" Command="{Binding PlacementTarget.DataContext.ResolveCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                <MenuItem Header="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_Close}" Command="{Binding PlacementTarget.DataContext.CloseCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                <MenuItem Header="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_Reopen}" Command="{Binding PlacementTarget.DataContext.ReopenCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
                             </ContextMenu>
                         </ListBox.ContextMenu>
                         <ListBox.ItemTemplate>
@@ -112,17 +113,17 @@
                                     <StackPanel>
                                         <TextBlock Text="{Binding SubjectDisplayTextSnapshot}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                         <TextBlock Margin="0,5,0,0" Foreground="#91A2AE" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding Subject.SeriesInstanceUid}">
-                                            <Run Text="{x:Static properties:Resources.Review_Series}"/><Run Text=" "/>
+                                            <Run Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_Series}"/><Run Text=" "/>
                                             <Run Text="{Binding Subject.SeriesInstanceUid, Mode=OneWay}"/>
                                         </TextBlock>
                                         <TextBlock Foreground="#91A2AE" FontSize="11">
-                                            <Run Text="{x:Static properties:Resources.Review_Image}"/><Run Text=" "/>
+                                            <Run Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_Image}"/><Run Text=" "/>
                                             <Run Text="{Binding Subject.FrameIndex, Mode=OneWay}"/>
                                             <Run Text=" · "/>
                                             <Run Text="{Binding State, Mode=OneWay, Converter={StaticResource LocalizedEnumConverter}}"/>
                                             <Run Text=" · "/>
                                             <Run Text="{Binding Comments.Count, Mode=OneWay}"/>
-                                            <Run Text=" "/><Run Text="{x:Static properties:Resources.Review_Posts}"/>
+                                            <Run Text=" "/><Run Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_Posts}"/>
                                         </TextBlock>
                                     </StackPanel>
                                 </Border>
@@ -140,7 +141,7 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <StackPanel>
-                        <TextBlock Text="{Binding SelectedReview.SubjectDisplayTextSnapshot, TargetNullValue={x:Static properties:Resources.ReviewCenter_NoSelection}}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding SelectedReview.SubjectDisplayTextSnapshot, TargetNullValue={localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ReviewCenter_NoSelection}}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
                         <TextBlock Margin="0,4,0,0" Foreground="#91A2AE"><Run Text="{Binding SelectedReview.State, Converter={StaticResource LocalizedEnumConverter}, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding SelectedReview.Priority, Converter={StaticResource LocalizedEnumConverter}, Mode=OneWay}"/></TextBlock>
                     </StackPanel>
                     <Border Grid.Row="1" Margin="0,12,0,8" Padding="12" Background="#131E25" CornerRadius="4">
@@ -154,16 +155,16 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{x:Static properties:Resources.Review_CreatedBy}" Foreground="#7FDDE8" VerticalAlignment="Center"/>
+                            <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_CreatedBy}" Foreground="#7FDDE8" VerticalAlignment="Center"/>
                             <TextBlock Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"><Run Text="{Binding CreatorDisplayText, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding CreatedAtDisplayText, Mode=OneWay}"/></TextBlock>
                             <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="2" Margin="12,0,0,0" HorizontalAlignment="Right">
-                                <Button MinWidth="135" Height="34" Command="{Binding ActivateImagingCommand}" Content="{x:Static properties:Resources.ReviewCenter_ShowInSeries}"/>
-                                <CheckBox Margin="0,10,0,0" HorizontalAlignment="Right" IsChecked="{Binding IsCurrentUserFollowing, Mode=OneWay}" IsEnabled="{Binding CanChangeCurrentUserFollowing, Mode=OneWay}" Command="{Binding ToggleFollowingCommand}" Content="{x:Static properties:Resources.Review_ShowInMyReviews}" ToolTip="{x:Static properties:Resources.Review_ShowInMyReviews_ToolTip}"/>
+                                <Button MinWidth="135" Height="34" Command="{Binding ActivateImagingCommand}" Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ReviewCenter_ShowInSeries}"/>
+                                <CheckBox Margin="0,10,0,0" HorizontalAlignment="Right" IsChecked="{Binding IsCurrentUserFollowing, Mode=OneWay}" IsEnabled="{Binding CanChangeCurrentUserFollowing, Mode=OneWay}" Command="{Binding ToggleFollowingCommand}" Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_ShowInMyReviews}" ToolTip="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_ShowInMyReviews_ToolTip}"/>
                             </StackPanel>
-                            <TextBlock Grid.Row="1" Text="{x:Static properties:Resources.Review_AssignedTo}" Foreground="#7FDDE8" VerticalAlignment="Center" Margin="0,10,0,0"/>
+                            <TextBlock Grid.Row="1" Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_AssignedTo}" Foreground="#7FDDE8" VerticalAlignment="Center" Margin="0,10,0,0"/>
                             <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="10,10,0,0">
                                 <ComboBox Width="240" ItemsSource="{Binding ActiveUsers}" SelectedItem="{Binding SelectedAssignee, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" DisplayMemberPath="DisplayName"/>
-                                <Button MinWidth="100" Height="34" Margin="8,0,0,0" Command="{Binding AssignCommand}" Content="{x:Static properties:Resources.Review_Assign}"/>
+                                <Button MinWidth="100" Height="34" Margin="8,0,0,0" Command="{Binding AssignCommand}" Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_Assign}"/>
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -185,14 +186,14 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Text="{x:Static properties:Resources.Review_ComposeReply}" Foreground="#7FDDE8" Margin="0,0,0,5"/>
+                        <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_ComposeReply}" Foreground="#7FDDE8" Margin="0,0,0,5"/>
                         <TextBox Grid.Row="1" MinHeight="70" AcceptsReturn="True" TextWrapping="Wrap" Text="{Binding CommentText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                         <DockPanel Grid.Row="2" Margin="0,8,0,0">
-                            <Button DockPanel.Dock="Left" MinWidth="125" Height="36" Command="{Binding SendCommentCommand}" Content="{x:Static properties:Resources.ReviewCenter_Send}"/>
+                            <Button DockPanel.Dock="Left" MinWidth="125" Height="36" Command="{Binding SendCommentCommand}" Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ReviewCenter_Send}"/>
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                <Button MinWidth="120" Height="36" Margin="6,0,0,0" Command="{Binding ResolveCommand}" Content="{x:Static properties:Resources.ReviewCenter_Resolve}"/>
-                                <Button Width="90" Height="36" Margin="6,0,0,0" Command="{Binding CloseCommand}" Content="{x:Static properties:Resources.ReviewCenter_Close}"/>
-                                <Button MinWidth="110" Height="36" Margin="6,0,0,0" Command="{Binding ReopenCommand}" Content="{x:Static properties:Resources.ReviewCenter_Reopen}"/>
+                                <Button MinWidth="120" Height="36" Margin="6,0,0,0" Command="{Binding ResolveCommand}" Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ReviewCenter_Resolve}"/>
+                                <Button Width="90" Height="36" Margin="6,0,0,0" Command="{Binding CloseCommand}" Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ReviewCenter_Close}"/>
+                                <Button MinWidth="110" Height="36" Margin="6,0,0,0" Command="{Binding ReopenCommand}" Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ReviewCenter_Reopen}"/>
                             </StackPanel>
                         </DockPanel>
                     </Grid>
@@ -202,7 +203,7 @@
             <Border Grid.Column="4" Background="#10181E" BorderBrush="#26333D" BorderThickness="1" CornerRadius="5">
                 <Grid>
                     <Grid.RowDefinitions><RowDefinition Height="44"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                    <Border Background="#131E25" Padding="12"><TextBlock Text="{x:Static properties:Resources.Review_Timeline}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/></Border>
+                    <Border Background="#131E25" Padding="12"><TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_Timeline}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/></Border>
                     <ListBox Grid.Row="1" Margin="8" ItemsSource="{Binding TimelineItems}" SelectedItem="{Binding SelectedTimelineItem, Mode=TwoWay}" behaviors:ListBoxScrollSelectionIntoViewBehavior.IsEnabled="True" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0"/><Setter Property="Background" Value="#162129"/><Style.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#1B5863"/></Trigger></Style.Triggers></Style></ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>

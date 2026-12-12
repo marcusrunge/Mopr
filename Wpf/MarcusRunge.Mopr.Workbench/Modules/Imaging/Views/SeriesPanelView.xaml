@@ -6,6 +6,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:viewmodels="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels"
              xmlns:properties="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties"
+             xmlns:localization="clr-namespace:MarcusRunge.Mopr.Workbench.Core.Localization;assembly=MarcusRunge.Mopr.Workbench.Core"
              d:DataContext="{d:DesignInstance Type=viewmodels:SeriesPanelViewModel}"
              mc:Ignorable="d"
              prism:ViewModelLocator.AutoWireViewModel="True">
@@ -25,7 +26,7 @@
                      Height="34"
                      VerticalContentAlignment="Center"
                      Padding="10,0"
-                     ToolTip="{x:Static properties:Resources.Series_Filter_ToolTip}" />
+                     ToolTip="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Series_Filter_ToolTip}" />
         </Border>
 
         <!-- Serienliste -->

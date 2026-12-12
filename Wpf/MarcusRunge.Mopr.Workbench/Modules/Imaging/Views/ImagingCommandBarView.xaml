@@ -1,4 +1,4 @@
-<UserControl x:Class="MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.ImagingCommandBarView"
+﻿<UserControl x:Class="MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.ImagingCommandBarView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -7,6 +7,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:prism="http://prismlibrary.com/"
              xmlns:properties="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties"
+             xmlns:localization="clr-namespace:MarcusRunge.Mopr.Workbench.Core.Localization;assembly=MarcusRunge.Mopr.Workbench.Core"
              xmlns:viewmodels="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels"
              d:DataContext="{d:DesignInstance Type=viewmodels:ImagingCommandBarViewModel}"
              mc:Ignorable="d"
@@ -83,7 +84,7 @@
                           Margin="0,0,8,0"
                           IsChecked="{Binding IsOpen, ElementName=StudyMenuPopup, Mode=TwoWay}">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{x:Static properties:Resources.CommandBar_Study}" />
+                    <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_Study}" />
                     <Path Width="9"
                           Height="5"
                           Margin="8,1,0,0"
@@ -111,14 +112,14 @@
                                    Foreground="#7890A0"
                                    FontSize="11"
                                    FontWeight="SemiBold"
-                                   Text="{x:Static properties:Resources.CommandBar_StudyOpenSection}" />
+                                   Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_StudyOpenSection}" />
 
                         <Button Command="{Binding OpenImportedSeriesCommand}"
-                                Content="{x:Static properties:Resources.CommandBar_OpenImportedStudy}"
+                                Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_OpenImportedStudy}"
                                 Style="{StaticResource CommandBarDropDownButtonStyle}" />
 
                         <Button Command="{Binding OpenCommand}"
-                                Content="{x:Static properties:Resources.CommandBar_OpenFromFolder}"
+                                Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_OpenFromFolder}"
                                 Style="{StaticResource CommandBarDropDownButtonStyle}" />
 
                         <Border Height="1"
@@ -129,10 +130,10 @@
                                    Foreground="#7890A0"
                                    FontSize="11"
                                    FontWeight="SemiBold"
-                                   Text="{x:Static properties:Resources.CommandBar_StudyImportSection}" />
+                                   Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_StudyImportSection}" />
 
                         <Button Command="{Binding ImportCommand}"
-                                Content="{x:Static properties:Resources.CommandBar_ImportNewStudy}"
+                                Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_ImportNewStudy}"
                                 Style="{StaticResource CommandBarDropDownButtonStyle}" />
 
                         <Border Height="1" Margin="4,6" Background="#2A3944" />
@@ -141,10 +142,10 @@
                                    Foreground="#7890A0"
                                    FontSize="11"
                                    FontWeight="SemiBold"
-                                   Text="{x:Static properties:Resources.CommandBar_CurrentStudySection}" />
+                                   Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_CurrentStudySection}" />
 
                         <Button Command="{Binding CloseStudyCommand}"
-                                Content="{x:Static properties:Resources.CommandBar_CloseStudy}"
+                                Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_CloseStudy}"
                                 Style="{StaticResource CommandBarDropDownButtonStyle}" />
                     </StackPanel>
                 </Border>
@@ -152,11 +153,11 @@
 
             <Button Margin="0,0,8,0"
                     Command="{Binding SaveCommand}"
-                    Content="{x:Static properties:Resources.CommandBar_Save}" />
+                    Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_Save}" />
 
             <Button Margin="0,0,8,0"
                     Command="{Binding CancelOpenCommand}"
-                    Content="{x:Static properties:Resources.CommandBar_Cancel}"
+                    Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_Cancel}"
                     Visibility="{Binding IsCancelVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
             <Button Margin="0,0,8,0"
@@ -168,7 +169,7 @@
                           Margin="0,0,8,0"
                           IsChecked="{Binding IsOpen, ElementName=WindowLevelPresetsPopup, Mode=TwoWay}">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{x:Static properties:Resources.WindowLevel_Presets}" />
+                    <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=WindowLevel_Presets}" />
                     <Path Width="9"
                           Height="5"
                           Margin="6,1,0,0"
@@ -193,19 +194,19 @@
                         CornerRadius="6">
                     <StackPanel>
                         <Button Command="{Binding ApplyCtLungWindowCommand}"
-                                Content="{x:Static properties:Resources.WindowLevel_CtLung}"
+                                Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=WindowLevel_CtLung}"
                                 Style="{StaticResource CommandBarDropDownButtonStyle}" />
 
                         <Button Command="{Binding ApplyCtMediastinumWindowCommand}"
-                                Content="{x:Static properties:Resources.WindowLevel_CtMediastinum}"
+                                Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=WindowLevel_CtMediastinum}"
                                 Style="{StaticResource CommandBarDropDownButtonStyle}" />
 
                         <Button Command="{Binding ApplyCtBoneWindowCommand}"
-                                Content="{x:Static properties:Resources.WindowLevel_CtBone}"
+                                Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=WindowLevel_CtBone}"
                                 Style="{StaticResource CommandBarDropDownButtonStyle}" />
 
                         <Button Command="{Binding ApplyCtBrainWindowCommand}"
-                                Content="{x:Static properties:Resources.WindowLevel_CtBrain}"
+                                Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=WindowLevel_CtBrain}"
                                 Style="{StaticResource CommandBarDropDownButtonStyle}" />
 
                         <Border Height="1"
@@ -213,7 +214,7 @@
                                 Background="#2A3944" />
 
                         <Button Command="{Binding ResetWindowLevelToDefaultCommand}"
-                                Content="{x:Static properties:Resources.WindowLevel_ResetToDefault}"
+                                Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=WindowLevel_ResetToDefault}"
                                 Style="{StaticResource CommandBarDropDownButtonStyle}" />
                     </StackPanel>
                 </Border>
@@ -221,27 +222,27 @@
 
             <ToggleButton Margin="0,0,8,0"
                           Command="{Binding ZoomCommand}"
-                          Content="{x:Static properties:Resources.CommandBar_Zoom}"
+                          Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_Zoom}"
                           IsChecked="{Binding IsZoomActive, Mode=OneWay}" />
 
             <ToggleButton Margin="0,0,8,0"
                           Command="{Binding PanCommand}"
-                          Content="{x:Static properties:Resources.CommandBar_Pan}"
+                          Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_Pan}"
                           IsChecked="{Binding IsPanActive, Mode=OneWay}" />
 
             <ToggleButton Margin="0,0,8,0"
                           Command="{Binding CrosshairCommand}"
-                          Content="{x:Static properties:Resources.CommandBar_Crosshair}"
+                          Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_Crosshair}"
                           IsChecked="{Binding IsCrosshairActive, Mode=OneWay}" />
 
             <ToggleButton Margin="0,0,8,0"
                           Command="{Binding MeasureCommand}"
-                          Content="{x:Static properties:Resources.CommandBar_Measure}"
+                          Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_Measure}"
                           IsChecked="{Binding IsMeasureActive, Mode=OneWay}" />
 
             <TextBlock Margin="0,0,5,0"
                        VerticalAlignment="Center"
-                       Text="{x:Static properties:Resources.CommandBar_MeasurementType}" />
+                       Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_MeasurementType}" />
             <ComboBox Width="112"
                       Margin="0,0,8,0"
                       VerticalAlignment="Center"
@@ -257,12 +258,12 @@
 
             <Button Margin="0,0,8,0"
                     Command="{Binding ResetViewCommand}"
-                    Content="{x:Static properties:Resources.CommandBar_ResetView}" />
+                    Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_ResetView}" />
 
             <ToggleButton x:Name="ViewportTransformToggleButton"
                           Margin="0,0,8,0"
                           IsChecked="{Binding IsOpen, ElementName=ViewportTransformPopup, Mode=TwoWay}">
-                <TextBlock Text="{x:Static properties:Resources.CommandBar_Transform}" />
+                <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_Transform}" />
             </ToggleButton>
 
             <Popup x:Name="ViewportTransformPopup"
@@ -279,53 +280,53 @@
                         CornerRadius="4">
                     <StackPanel>
                         <Button Command="{Binding RotateLeftCommand}"
-                                Content="{x:Static properties:Resources.CommandBar_RotateLeft}"
+                                Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_RotateLeft}"
                                 Style="{StaticResource CommandBarDropDownButtonStyle}" />
                         <Button Command="{Binding RotateRightCommand}"
-                                Content="{x:Static properties:Resources.CommandBar_RotateRight}"
+                                Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_RotateRight}"
                                 Style="{StaticResource CommandBarDropDownButtonStyle}" />
                         <Button Command="{Binding ResetRotationCommand}"
-                                Content="{x:Static properties:Resources.CommandBar_ResetRotation}"
+                                Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_ResetRotation}"
                                 Style="{StaticResource CommandBarDropDownButtonStyle}" />
                         <Border Height="1"
                                 Margin="4"
                                 Background="#2A3944" />
                         <Button Command="{Binding FlipHorizontalCommand}"
-                                Content="{x:Static properties:Resources.CommandBar_FlipHorizontal}"
+                                Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_FlipHorizontal}"
                                 Style="{StaticResource CommandBarDropDownButtonStyle}" />
                         <Button Command="{Binding FlipVerticalCommand}"
-                                Content="{x:Static properties:Resources.CommandBar_FlipVertical}"
+                                Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_FlipVertical}"
                                 Style="{StaticResource CommandBarDropDownButtonStyle}" />
                         <Button Command="{Binding ResetFlipCommand}"
-                                Content="{x:Static properties:Resources.CommandBar_ResetFlip}"
+                                Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_ResetFlip}"
                                 Style="{StaticResource CommandBarDropDownButtonStyle}" />
                     </StackPanel>
                 </Border>
             </Popup>
 
-            <ToggleButton x:Name="SynchronizationToggleButton" Margin="0,0,8,0" Padding="10,5" Content="{x:Static properties:Resources.CommandBar_Synchronization}" />
+            <ToggleButton x:Name="SynchronizationToggleButton" Margin="0,0,8,0" Padding="10,5" Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_Synchronization}" />
             <Popup AllowsTransparency="True" IsOpen="{Binding IsChecked, ElementName=SynchronizationToggleButton}" Placement="Bottom" PlacementTarget="{Binding ElementName=SynchronizationToggleButton}" StaysOpen="False">
                 <Border Width="360" Padding="12" Background="#10161C" BorderBrush="#2A3944" BorderThickness="1" CornerRadius="6" DataContext="{Binding ViewportSynchronization}">
                     <StackPanel>
-                        <TextBlock Margin="0,0,0,8" FontSize="14" FontWeight="SemiBold" Foreground="#E5F2F4" Text="{x:Static properties:Resources.CommandBar_Synchronization}" />
+                        <TextBlock Margin="0,0,0,8" FontSize="14" FontWeight="SemiBold" Foreground="#E5F2F4" Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_Synchronization}" />
                         <DockPanel Margin="0,0,0,8">
-                            <Button DockPanel.Dock="Right" Margin="6,0,0,0" Command="{Binding CreateGroupCommand}" Content="{x:Static properties:Resources.Synchronization_CreateGroup}" />
-                            <TextBox Text="{Binding NewGroupName, UpdateSourceTrigger=PropertyChanged}" ToolTip="{x:Static properties:Resources.Synchronization_GroupName}" />
+                            <Button DockPanel.Dock="Right" Margin="6,0,0,0" Command="{Binding CreateGroupCommand}" Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Synchronization_CreateGroup}" />
+                            <TextBox Text="{Binding NewGroupName, UpdateSourceTrigger=PropertyChanged}" ToolTip="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Synchronization_GroupName}" />
                         </DockPanel>
                         <ComboBox Margin="0,0,0,8" ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup}" DisplayMemberPath="DisplayText" />
                         <WrapPanel Margin="0,0,0,8">
-                            <Button Margin="0,0,6,0" Command="{Binding AddActiveViewportCommand}" Content="{x:Static properties:Resources.Synchronization_AddActiveViewport}" />
-                            <Button Margin="0,0,6,0" Command="{Binding RemoveActiveViewportCommand}" Content="{x:Static properties:Resources.Synchronization_RemoveActiveViewport}" />
-                            <Button Command="{Binding RemoveGroupCommand}" Content="{x:Static properties:Resources.Synchronization_RemoveGroup}" />
+                            <Button Margin="0,0,6,0" Command="{Binding AddActiveViewportCommand}" Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Synchronization_AddActiveViewport}" />
+                            <Button Margin="0,0,6,0" Command="{Binding RemoveActiveViewportCommand}" Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Synchronization_RemoveActiveViewport}" />
+                            <Button Command="{Binding RemoveGroupCommand}" Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Synchronization_RemoveGroup}" />
                         </WrapPanel>
                         <UniformGrid Columns="2" IsEnabled="{Binding CanConfigureGroup}">
-                            <CheckBox Content="{x:Static properties:Resources.ViewportSynchronization_Slice}" IsChecked="{Binding IsSliceEnabled}" />
-                            <CheckBox Content="{x:Static properties:Resources.ViewportSynchronization_WindowLevel}" IsChecked="{Binding IsWindowLevelEnabled}" />
-                            <CheckBox Content="{x:Static properties:Resources.ViewportSynchronization_Zoom}" IsChecked="{Binding IsZoomEnabled}" />
-                            <CheckBox Content="{x:Static properties:Resources.ViewportSynchronization_Pan}" IsChecked="{Binding IsPanEnabled}" />
-                            <CheckBox Content="{x:Static properties:Resources.ViewportSynchronization_Rotation}" IsChecked="{Binding IsRotationEnabled}" />
-                            <CheckBox Content="{x:Static properties:Resources.ViewportSynchronization_HorizontalFlip}" IsChecked="{Binding IsHorizontalFlipEnabled}" />
-                            <CheckBox Content="{x:Static properties:Resources.ViewportSynchronization_VerticalFlip}" IsChecked="{Binding IsVerticalFlipEnabled}" />
+                            <CheckBox Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ViewportSynchronization_Slice}" IsChecked="{Binding IsSliceEnabled}" />
+                            <CheckBox Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ViewportSynchronization_WindowLevel}" IsChecked="{Binding IsWindowLevelEnabled}" />
+                            <CheckBox Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ViewportSynchronization_Zoom}" IsChecked="{Binding IsZoomEnabled}" />
+                            <CheckBox Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ViewportSynchronization_Pan}" IsChecked="{Binding IsPanEnabled}" />
+                            <CheckBox Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ViewportSynchronization_Rotation}" IsChecked="{Binding IsRotationEnabled}" />
+                            <CheckBox Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ViewportSynchronization_HorizontalFlip}" IsChecked="{Binding IsHorizontalFlipEnabled}" />
+                            <CheckBox Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ViewportSynchronization_VerticalFlip}" IsChecked="{Binding IsVerticalFlipEnabled}" />
                         </UniformGrid>
                     </StackPanel>
                 </Border>

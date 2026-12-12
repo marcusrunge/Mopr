@@ -10,6 +10,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:properties="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties"
+             xmlns:localization="clr-namespace:MarcusRunge.Mopr.Workbench.Core.Localization;assembly=MarcusRunge.Mopr.Workbench.Core"
              d:DataContext="{d:DesignInstance Type=viewmodels:ImageViewerViewModel}"
              Focusable="True"
              mc:Ignorable="d"
@@ -90,7 +91,7 @@
                                     Orientation="Horizontal"
                                     VerticalAlignment="Center">
 
-                            <TextBlock Text="{x:Static properties:Resources.Imaging_Zoom}"
+                            <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Imaging_Zoom}"
                                        Foreground="#8FA0AD"
                                        Margin="0,0,6,0" />
 

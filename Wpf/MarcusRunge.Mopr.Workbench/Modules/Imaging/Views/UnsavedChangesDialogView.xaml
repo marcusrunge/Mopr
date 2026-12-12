@@ -1,4 +1,4 @@
-<UserControl x:Class="MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.UnsavedChangesDialogView"
+﻿<UserControl x:Class="MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.UnsavedChangesDialogView"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:viewmodels="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -6,6 +6,7 @@
              xmlns:prism="http://prismlibrary.com/"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:properties="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties"
+             xmlns:localization="clr-namespace:MarcusRunge.Mopr.Workbench.Core.Localization;assembly=MarcusRunge.Mopr.Workbench.Core"
              d:DataContext="{d:DesignInstance Type=viewmodels:UnsavedChangesDialogViewModel}"
              Width="720"
              mc:Ignorable="d"
@@ -62,12 +63,12 @@
             <TextBlock FontSize="16"
                        FontWeight="SemiBold"
                        Foreground="#F3F7FA"
-                       Text="{x:Static properties:Resources.UnsavedChangesDialog_Message}"
+                       Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=UnsavedChangesDialog_Message}"
                        TextWrapping="Wrap" />
 
             <TextBlock Margin="0,12,0,0"
                        Foreground="#AFC0CB"
-                       Text="{x:Static properties:Resources.UnsavedChangesDialog_Warning}"
+                       Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=UnsavedChangesDialog_Warning}"
                        TextWrapping="Wrap" />
         </StackPanel>
 
@@ -80,17 +81,17 @@
             <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
                 <Button Margin="0,0,10,0"
                         Command="{Binding SaveCommand}"
-                        Content="{x:Static properties:Resources.UnsavedChangesDialog_Save}"
+                        Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=UnsavedChangesDialog_Save}"
                         IsDefault="True"
                         Style="{StaticResource PrimaryButtonStyle}" />
 
                 <Button Margin="0,0,10,0"
                         Command="{Binding DiscardCommand}"
-                        Content="{x:Static properties:Resources.UnsavedChangesDialog_Discard}"
+                        Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=UnsavedChangesDialog_Discard}"
                         Style="{StaticResource DestructiveButtonStyle}" />
 
                 <Button Command="{Binding CancelCommand}"
-                        Content="{x:Static properties:Resources.UnsavedChangesDialog_Cancel}"
+                        Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=UnsavedChangesDialog_Cancel}"
                         IsCancel="True"
                         Style="{StaticResource SecondaryButtonStyle}" />
             </StackPanel>

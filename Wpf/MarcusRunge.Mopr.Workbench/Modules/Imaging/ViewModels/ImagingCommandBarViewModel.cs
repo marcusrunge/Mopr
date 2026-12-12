@@ -1,4 +1,6 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Core.Events;
 using MarcusRunge.Mopr.Workbench.Core.Mvvm;
@@ -33,6 +35,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private ImagingTool _activeTool;
         private MeasurementType _activeMeasurementType;
         private DelegateCommand? _applyCtBoneWindowCommand, _applyCtBrainWindowCommand, _applyCtLungWindowCommand, _applyCtMediastinumWindowCommand, _cancelOpenCommand, _closeStudyCommand, _crosshairCommand, _flipHorizontalCommand, _flipVerticalCommand, _importCommand, _layoutCommand, _measureCommand, _openCommand, _openImportedSeriesCommand, _panCommand, _resetFlipCommand, _resetRotationCommand, _resetViewCommand, _resetWindowLevelToDefaultCommand, _rotateLeftCommand, _rotateRightCommand, _saveCommand, _windowLevelCommand, _zoomCommand;
+        private readonly IApplicationCultureService _cultureService;
         private ImagingLayout _currentLayout;
 
         private bool _isBusy;
@@ -41,8 +44,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         private string _statusText = Resources.CommandBar_Status;
 
-        public ImagingCommandBarViewModel(ICore core, IApplication wpf, PrismDialogService dialogService, IEventAggregator eventAggregator, ViewportSynchronizationSettingsViewModel viewportSynchronization, IImagingMeasurementTypeSelectionService measurementTypeSelectionService)
+        public ImagingCommandBarViewModel(ICore core, IApplication wpf, PrismDialogService dialogService, IEventAggregator eventAggregator, ViewportSynchronizationSettingsViewModel viewportSynchronization, IImagingMeasurementTypeSelectionService measurementTypeSelectionService, IApplicationCultureService cultureService)
         {
+            _cultureService = cultureService ?? throw new ArgumentNullException(nameof(cultureService));
+            _cultureService.CultureChanged += OnCultureChanged;
             _core = core ?? throw new ArgumentNullException(nameof(core));
             _wpf = wpf ?? throw new ArgumentNullException(nameof(wpf));
             _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
@@ -190,8 +195,16 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public DelegateCommand ZoomCommand => _zoomCommand ??= new DelegateCommand(ActivateZoom);
 
+        private void OnCultureChanged(object? sender, ApplicationCultureChangedEventArgs e)
+        {
+            // Only display projections change; tool selection, layout and session state remain untouched.
+            RaisePropertyChanged(nameof(CurrentLayoutDisplayText));
+            RaisePropertyChanged(nameof(OpenButtonText));
+        }
+
         public override void Destroy()
         {
+            _cultureService.CultureChanged -= OnCultureChanged;
             _core.ImagingService!.ImagingToolService!.ActiveToolChanged -= OnActiveToolChanged;
             _measurementTypeSelectionService.ActiveMeasurementTypeChanged -= OnActiveMeasurementTypeChanged;
             _core.ImagingService.ImagingLayoutService!.CurrentLayoutChanged -= OnCurrentLayoutChanged;

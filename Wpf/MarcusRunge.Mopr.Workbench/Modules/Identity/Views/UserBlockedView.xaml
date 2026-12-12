@@ -5,6 +5,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:prism="http://prismlibrary.com/"
              xmlns:properties="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Identity.Properties"
+             xmlns:localization="clr-namespace:MarcusRunge.Mopr.Workbench.Core.Localization;assembly=MarcusRunge.Mopr.Workbench.Core"
              d:DesignHeight="800"
              d:DesignWidth="1280"
              mc:Ignorable="d"
@@ -42,12 +43,12 @@
                         <TextBlock Foreground="{StaticResource IdentityWarningBrush}"
                                    FontSize="11"
                                    FontWeight="Bold"
-                                   Text="{x:Static properties:Resources.IdentityStatusCaption}" />
+                                   Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=IdentityStatusCaption}" />
                     </Border>
 
                     <TextBlock Margin="0,10,0,0"
                                Style="{StaticResource IdentityPageTitleStyle}"
-                               Text="{x:Static properties:Resources.IdentityBlockedTitle}" />
+                               Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=IdentityBlockedTitle}" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -72,11 +73,11 @@
 
                     <TextBlock Margin="0,22,0,0"
                                Style="{StaticResource IdentitySectionTitleStyle}"
-                               Text="{x:Static properties:Resources.IdentityBlockedTitle}" />
+                               Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=IdentityBlockedTitle}" />
 
                     <TextBlock Margin="0,14,0,0"
                                Style="{StaticResource IdentityDescriptionStyle}"
-                               Text="{x:Static properties:Resources.IdentityBlockedDescription}" />
+                               Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=IdentityBlockedDescription}" />
 
                     <Border Margin="0,28,0,0"
                             Style="{StaticResource IdentityStatusCardStyle}">
@@ -84,7 +85,7 @@
                         <TextBlock Foreground="{StaticResource IdentitySecondaryTextBrush}"
                                    FontSize="14"
                                    LineHeight="21"
-                                   Text="{x:Static properties:Resources.IdentityBlockedAction}"
+                                   Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=IdentityBlockedAction}"
                                    TextWrapping="Wrap" />
                     </Border>
                 </StackPanel>
@@ -100,7 +101,7 @@
                        VerticalAlignment="Center"
                        Foreground="{StaticResource IdentityMutedTextBrush}"
                        FontSize="11"
-                       Text="{x:Static properties:Resources.IdentityBlockedAction}" />
+                       Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=IdentityBlockedAction}" />
         </Border>
     </Grid>
 </UserControl>

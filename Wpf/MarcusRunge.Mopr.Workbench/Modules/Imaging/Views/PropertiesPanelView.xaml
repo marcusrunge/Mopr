@@ -9,6 +9,7 @@
              xmlns:primitives="clr-namespace:System.Windows.Controls.Primitives;assembly=PresentationFramework"
              xmlns:prism="http://prismlibrary.com/"
              xmlns:properties="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties"
+             xmlns:localization="clr-namespace:MarcusRunge.Mopr.Workbench.Core.Localization;assembly=MarcusRunge.Mopr.Workbench.Core"
              xmlns:viewmodels="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              d:DataContext="{d:DesignInstance Type=viewmodels:PropertiesPanelViewModel}"
@@ -166,7 +167,7 @@
                     Margin="8">
 
             <!-- DICOM / Slice Eigenschaften -->
-            <TabItem Header="{x:Static properties:Resources.PropertiesPanel_Tab_Dicom}">
+            <TabItem Header="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=PropertiesPanel_Tab_Dicom}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
 
@@ -242,7 +243,7 @@
             </TabItem>
 
             <!-- Messungen -->
-            <TabItem Header="{x:Static properties:Resources.PropertiesPanel_Tab_Measurements}">
+            <TabItem Header="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=PropertiesPanel_Tab_Measurements}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
 
@@ -256,7 +257,7 @@
 
                             <StackPanel>
 
-                                <TextBlock Text="{x:Static properties:Resources.Measurement_ListTitle}"
+                                <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Measurement_ListTitle}"
                                            Foreground="#7FDDE8"
                                            FontSize="12"
                                            FontWeight="SemiBold"
@@ -277,7 +278,7 @@
 
                                     <ListBox.ContextMenu>
                                         <ContextMenu>
-                                            <MenuItem Header="{x:Static properties:Resources.Measurement_Delete}"
+                                            <MenuItem Header="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Measurement_Delete}"
                                                       Command="{Binding PlacementTarget.DataContext.DeleteSelectedMeasurementsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                       CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                         </ContextMenu>
@@ -391,7 +392,7 @@
                                     </ListBox.ItemTemplate>
                                 </ListBox>
 
-                                <TextBlock Text="{x:Static properties:Resources.Measurement_SelectedTitle}"
+                                <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Measurement_SelectedTitle}"
                                            Foreground="#7FDDE8"
                                            FontSize="12"
                                            FontWeight="SemiBold"
@@ -405,14 +406,14 @@
                                                     <TextBlock Foreground="#9FB0BC" FontSize="11">
                                                         <Run Text="{Binding OpenReviewCount, Mode=OneWay}" />
                                                         <Run Text=" " />
-                                                        <Run Text="{x:Static properties:Resources.Review_OpenCountSuffix}" />
+                                                        <Run Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_OpenCountSuffix}" />
                                                     </TextBlock>
                                                 </Border>
-                                                <TextBlock Text="{x:Static properties:Resources.Review_Title}" Foreground="#7FDDE8" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_Title}" Foreground="#7FDDE8" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
                                             </DockPanel>
                                             <TextBlock Margin="0,7,0,0" Text="{Binding ReviewErrorMessage}" Foreground="#FF8A80" FontSize="11" TextWrapping="Wrap" />
-                                            <Button Margin="0,10,0,0" Padding="10,7" HorizontalAlignment="Stretch" Command="{Binding CreateReviewCommand}" Content="{x:Static properties:Resources.Review_Create}" />
-                                            <Button Margin="0,6,0,0" Padding="10,6" HorizontalAlignment="Stretch" Command="{Binding OpenReviewCenterCommand}" Content="{x:Static properties:Resources.Review_Open}" />
+                                            <Button Margin="0,10,0,0" Padding="10,7" HorizontalAlignment="Stretch" Command="{Binding CreateReviewCommand}" Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_Create}" />
+                                            <Button Margin="0,6,0,0" Padding="10,6" HorizontalAlignment="Stretch" Command="{Binding OpenReviewCenterCommand}" Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Review_Open}" />
                                         </StackPanel>
                                     </Border>
 
@@ -420,7 +421,7 @@
                                         <TextBlock Text="{Binding SelectedMeasurement.AnnotationText}" Foreground="#DDE5EC" FontSize="12" TextWrapping="Wrap" />
                                     </Border>
 
-                                    <Button Margin="0,0,0,10" Padding="10,6" HorizontalAlignment="Stretch" Command="{Binding EditAnnotationCommand}" Content="{x:Static properties:Resources.AnnotationEditor_EditText}" Visibility="{Binding HasSelectedAnnotationMeasurement, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <Button Margin="0,0,0,10" Padding="10,6" HorizontalAlignment="Stretch" Command="{Binding EditAnnotationCommand}" Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=AnnotationEditor_EditText}" Visibility="{Binding HasSelectedAnnotationMeasurement, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
                                     <ItemsControl ItemsSource="{Binding SelectedMeasurementProperties}" Margin="0,0,0,8">
                                         <ItemsControl.ItemTemplate>
@@ -466,7 +467,7 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
 
-                                    <TextBlock Text="{x:Static properties:Resources.Measurement_Title}"
+                                    <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Measurement_Title}"
                                                Visibility="{Binding HasSelectedNonAnnotationMeasurement, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                Foreground="#8FA0AD"
                                                FontSize="11" />
@@ -480,7 +481,7 @@
                                              Margin="0,4,0,8"
                                              Padding="6,4" />
 
-                                    <TextBlock Text="{x:Static properties:Resources.Measurement_AngleMode}"
+                                    <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Measurement_AngleMode}"
                                                Foreground="#8FA0AD"
                                                FontSize="11"
                                                Visibility="{Binding HasSelectedAngleMeasurement, Converter={StaticResource BooleanToVisibilityConverter}}" />
@@ -517,7 +518,7 @@
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
 
-                                    <TextBlock Text="{x:Static properties:Resources.Measurement_Description}"
+                                    <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Measurement_Description}"
                                                Visibility="{Binding HasSelectedNonAnnotationMeasurement, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                Foreground="#8FA0AD"
                                                FontSize="11" />

@@ -1,10 +1,11 @@
-<UserControl x:Class="MarcusRunge.Mopr.Workbench.Modules.Miras.Views.MirasActionRequiredView"
+﻿<UserControl x:Class="MarcusRunge.Mopr.Workbench.Modules.Miras.Views.MirasActionRequiredView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:prism="http://prismlibrary.com/"
              xmlns:properties="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Miras.Properties"
+             xmlns:localization="clr-namespace:MarcusRunge.Mopr.Workbench.Core.Localization;assembly=MarcusRunge.Mopr.Workbench.Core"
              xmlns:viewModels="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels"
              d:DataContext="{d:DesignInstance Type=viewModels:MirasActionRequiredViewModel}"
              d:DesignHeight="800"
@@ -38,7 +39,7 @@
                         <TextBlock Foreground="#F2C14E"
                                    FontSize="11"
                                    FontWeight="Bold"
-                                   Text="{x:Static properties:Resources.MirasActionRequiredBadge}" />
+                                   Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredBadge}" />
                     </Border>
 
                     <TextBlock Margin="0,10,0,0"
@@ -53,7 +54,7 @@
                         Height="42"
                         VerticalAlignment="Center"
                         Command="{Binding ReturnToAdministrationCommand}"
-                        Content="{x:Static properties:Resources.MirasActionRequiredReturnToAdministration}">
+                        Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredReturnToAdministration}">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                             <Setter Property="Visibility" Value="Collapsed" />
@@ -86,11 +87,11 @@
                         <TextBlock Foreground="#E6EDF2"
                                    FontSize="20"
                                    FontWeight="SemiBold"
-                                   Text="{x:Static properties:Resources.MirasActionRequiredAffectedAreas}" />
+                                   Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredAffectedAreas}" />
 
                         <TextBlock Margin="0,8,0,18"
                                    Foreground="#A6B4BF"
-                                   Text="{x:Static properties:Resources.MirasActionRequiredAffectedAreasDescription}"
+                                   Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredAffectedAreasDescription}"
                                    TextWrapping="Wrap" />
 
                         <ListBox ItemsSource="{Binding Issues}"
@@ -148,7 +149,7 @@
                             <TextBlock Foreground="#F2C14E"
                                        FontSize="12"
                                        FontWeight="Bold"
-                                       Text="{x:Static properties:Resources.MirasActionRequiredDetectedProblem}" />
+                                       Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredDetectedProblem}" />
 
                             <TextBlock Margin="0,10,0,0"
                                        Foreground="#E6EDF2"
@@ -180,7 +181,7 @@
                                         <TextBlock Foreground="#738490"
                                                    FontSize="11"
                                                    FontWeight="Bold"
-                                                   Text="{x:Static properties:Resources.MirasActionRequiredRepositoryName}" />
+                                                   Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredRepositoryName}" />
 
                                         <TextBlock Margin="0,6,0,18"
                                                    Foreground="#E6EDF2"
@@ -190,26 +191,26 @@
                                         <TextBlock Foreground="#738490"
                                                    FontSize="11"
                                                    FontWeight="Bold"
-                                                   Text="{x:Static properties:Resources.MirasActionRequiredRepositoryStatus}" />
+                                                   Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredRepositoryStatus}" />
 
                                         <TextBlock Margin="0,6,0,0"
                                                    Foreground="#A6B4BF">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
                                                     <Setter Property="Text"
-                                                            Value="{x:Static properties:Resources.MirasActionRequiredRepositoryEnabled}" />
+                                                            Value="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredRepositoryEnabled}" />
 
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding SelectedIssue.IsRepositoryEnabled}"
                                                                      Value="False">
                                                             <Setter Property="Text"
-                                                                    Value="{x:Static properties:Resources.MirasActionRequiredRepositoryDisabled}" />
+                                                                    Value="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredRepositoryDisabled}" />
                                                         </DataTrigger>
 
                                                         <DataTrigger Binding="{Binding SelectedIssue.IsRepositoryEnabled}"
                                                                      Value="{x:Null}">
                                                             <Setter Property="Text"
-                                                                    Value="{x:Static properties:Resources.MirasActionRequiredRepositoryStatusUnknown}" />
+                                                                    Value="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredRepositoryStatusUnknown}" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -221,7 +222,7 @@
                                         <TextBlock Foreground="#738490"
                                                    FontSize="11"
                                                    FontWeight="Bold"
-                                                   Text="{x:Static properties:Resources.MirasActionRequiredConfiguredPath}" />
+                                                   Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredConfiguredPath}" />
 
                                         <TextBlock Margin="0,6,0,18"
                                                    Foreground="#E6EDF2"
@@ -231,26 +232,26 @@
                                         <TextBlock Foreground="#738490"
                                                    FontSize="11"
                                                    FontWeight="Bold"
-                                                   Text="{x:Static properties:Resources.MirasActionRequiredRepositoryRole}" />
+                                                   Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredRepositoryRole}" />
 
                                         <TextBlock Margin="0,6,0,0"
                                                    Foreground="#A6B4BF">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
                                                     <Setter Property="Text"
-                                                            Value="{x:Static properties:Resources.MirasActionRequiredAdditionalRepository}" />
+                                                            Value="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredAdditionalRepository}" />
 
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding SelectedIssue.IsRepositoryDefault}"
                                                                      Value="True">
                                                             <Setter Property="Text"
-                                                                    Value="{x:Static properties:Resources.MirasActionRequiredDefaultRepository}" />
+                                                                    Value="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredDefaultRepository}" />
                                                         </DataTrigger>
 
                                                         <DataTrigger Binding="{Binding SelectedIssue.IsRepositoryDefault}"
                                                                      Value="{x:Null}">
                                                             <Setter Property="Text"
-                                                                    Value="{x:Static properties:Resources.MirasActionRequiredRepositoryRoleUnknown}" />
+                                                                    Value="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredRepositoryRoleUnknown}" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -267,7 +268,7 @@
                                     BorderThickness="1"
                                     CornerRadius="6">
                                 <TextBlock Foreground="#F2C14E"
-                                           Text="{x:Static properties:Resources.MirasActionRequiredIssueActionNotice}"
+                                           Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredIssueActionNotice}"
                                            TextWrapping="Wrap" />
                             </Border>
 
@@ -275,11 +276,11 @@
                                 <TextBlock Foreground="#E6EDF2"
                                            FontSize="16"
                                            FontWeight="SemiBold"
-                                           Text="{x:Static properties:Resources.MirasActionRequiredAvailableActions}" />
+                                           Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredAvailableActions}" />
 
                                 <TextBlock Margin="0,7,0,14"
                                            Foreground="#A6B4BF"
-                                           Text="{x:Static properties:Resources.MirasActionRequiredAvailableActionsDescription}"
+                                           Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredAvailableActionsDescription}"
                                            TextWrapping="Wrap" />
 
                                 <Grid>
@@ -304,7 +305,7 @@
                                             Margin="0,0,7,0"
                                             HorizontalAlignment="Stretch"
                                             Command="{Binding RecreateDirectoryCommand}"
-                                            Content="{x:Static properties:Resources.MirasActionRequiredRecreateDirectory}" />
+                                            Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredRecreateDirectory}" />
 
                                     <Button Grid.Row="0"
                                             Grid.Column="2"
@@ -313,7 +314,7 @@
                                             Margin="3,0,3,0"
                                             HorizontalAlignment="Stretch"
                                             Command="{Binding RelocateCommand}"
-                                            Content="{x:Static properties:Resources.MirasActionRequiredRelocate}" />
+                                            Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredRelocate}" />
 
                                     <Button Grid.Row="0"
                                             Grid.Column="4"
@@ -322,7 +323,7 @@
                                             Margin="7,0,0,0"
                                             HorizontalAlignment="Stretch"
                                             Command="{Binding RemoveRepositoryCommand}"
-                                            Content="{x:Static properties:Resources.MirasActionRequiredRemoveRepository}" />
+                                            Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredRemoveRepository}" />
 
                                     <Button Grid.Row="2"
                                             Grid.Column="0"
@@ -331,7 +332,7 @@
                                             Margin="0,0,5,0"
                                             HorizontalAlignment="Stretch"
                                             Command="{Binding DeferForSessionCommand}"
-                                            Content="{x:Static properties:Resources.MirasActionRequiredDeferForSession}">
+                                            Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredDeferForSession}">
                                         <Button.Style>
                                             <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                                                 <Setter Property="Visibility" Value="Collapsed" />
@@ -351,7 +352,7 @@
                                             Margin="5,0,0,0"
                                             HorizontalAlignment="Stretch"
                                             Command="{Binding RetryCommand}"
-                                            Content="{x:Static properties:Resources.MirasActionRequiredRetry}">
+                                            Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredRetry}">
                                         <Button.Style>
                                             <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                                                 <Setter Property="Visibility" Value="Collapsed" />
@@ -370,7 +371,7 @@
                                             Height="42"
                                             HorizontalAlignment="Stretch"
                                             Command="{Binding RetryCommand}"
-                                            Content="{x:Static properties:Resources.MirasActionRequiredRetry}">
+                                            Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredRetry}">
                                         <Button.Style>
                                             <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                                                 <Setter Property="Visibility" Value="Visible" />
@@ -401,7 +402,7 @@
                                         </Style>
                                     </Border.Style>
                                     <TextBlock Foreground="#A6B4BF"
-                                               Text="{x:Static properties:Resources.MirasActionRequiredDeferForSessionNotice}"
+                                               Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredDeferForSessionNotice}"
                                                TextWrapping="Wrap" />
                                 </Border>
 
@@ -453,11 +454,11 @@
                                 <TextBlock Foreground="#E6EDF2"
                                            FontSize="16"
                                            FontWeight="SemiBold"
-                                           Text="{x:Static properties:Resources.MirasActionRequiredRepositoryPathLabel}" />
+                                           Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredRepositoryPathLabel}" />
 
                                 <TextBlock Margin="0,7,0,0"
                                            Foreground="#A6B4BF"
-                                           Text="{x:Static properties:Resources.MirasActionRequiredSelectRepositoryNotice}"
+                                           Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredSelectRepositoryNotice}"
                                            TextWrapping="Wrap" />
 
                                 <Grid Margin="0,16,0,0">
@@ -479,7 +480,7 @@
                                             MinWidth="120"
                                             Height="44"
                                             Command="{Binding SelectRepositoryCommand}"
-                                            Content="{x:Static properties:Resources.MirasActionRequiredSelectRepository}" />
+                                            Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredSelectRepository}" />
                                 </Grid>
 
                                 <TextBlock Margin="0,18,0,0"
@@ -492,7 +493,7 @@
                                         Height="44"
                                         HorizontalAlignment="Right"
                                         Command="{Binding RecoverCommand}"
-                                        Content="{x:Static properties:Resources.MirasActionRequiredRecover}" />
+                                        Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=MirasActionRequiredRecover}" />
                             </StackPanel>
                         </Border>
                     </StackPanel>

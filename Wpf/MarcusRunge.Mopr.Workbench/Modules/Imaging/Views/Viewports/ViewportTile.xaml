@@ -1,10 +1,11 @@
-<UserControl x:Class="MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports.ViewportTile"
+﻿<UserControl x:Class="MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports.ViewportTile"
              xmlns:behaviors="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors"
              xmlns:converters="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.Converters"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:properties="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties"
+             xmlns:localization="clr-namespace:MarcusRunge.Mopr.Workbench.Core.Localization;assembly=MarcusRunge.Mopr.Workbench.Core"
              xmlns:viewmodels="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels"
              xmlns:viewports="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.Viewports"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -37,11 +38,11 @@
             Tag="{Binding ViewportId, RelativeSource={RelativeSource AncestorType=UserControl}}">
         <Border.ContextMenu>
             <ContextMenu>
-                <MenuItem Header="{x:Static properties:Resources.ViewportTile_ClearViewport}"
+                <MenuItem Header="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ViewportTile_ClearViewport}"
                           Command="{Binding ClearViewportCommand}"
                           CommandParameter="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                 <Separator />
-                <MenuItem Header="{x:Static properties:Resources.ViewportTile_AddToSynchronizationGroup}"
+                <MenuItem Header="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ViewportTile_AddToSynchronizationGroup}"
                           ItemsSource="{Binding ViewportSynchronization.Groups}">
                     <MenuItem.ItemContainerStyle>
                         <Style TargetType="MenuItem">
@@ -138,7 +139,7 @@
                             VerticalAlignment="Center"
                             Visibility="{Binding Tile.IsEmptyViewerVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BooleanToVisibilityConverter}}">
 
-                    <TextBlock Text="{x:Static properties:Resources.ViewportTile_NoImage}"
+                    <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ViewportTile_NoImage}"
                                FontSize="18"
                                FontWeight="SemiBold"
                                Foreground="#7D8790"
