@@ -4,6 +4,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:loc="clr-namespace:MarcusRunge.Toolbox.Localization.Wpf;assembly=MarcusRunge.Toolbox.Localization.Wpf"
              xmlns:globalization="clr-namespace:System.Globalization;assembly=System.Runtime"
+             xmlns:converters="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.Converters"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:prism="http://prismlibrary.com/"
              xmlns:properties="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties"
@@ -17,6 +18,7 @@
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
 
         <loc:EnumDescriptionValueConverter x:Key="EnumDescriptionValueConverter" />
+        <converters:LocalizedEnumCultureConverter x:Key="LocalizedEnumCultureConverter" />
 
         <Style x:Key="CommandBarDropDownButtonStyle"
                TargetType="Button">
@@ -251,7 +253,14 @@
                       SelectedItem="{Binding ActiveMeasurementType, Mode=TwoWay}">
                 <ComboBox.ItemTemplate>
                     <DataTemplate>
-                        <TextBlock Text="{Binding Converter={StaticResource EnumDescriptionValueConverter}, ConverterCulture={x:Static globalization:CultureInfo.CurrentUICulture}}" />
+                        <TextBlock>
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{StaticResource LocalizedEnumCultureConverter}">
+                                    <Binding />
+                                    <Binding Path="CurrentCulture" Source="{StaticResource MoprApplicationLocalizationSource}" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
                     </DataTemplate>
                 </ComboBox.ItemTemplate>
             </ComboBox>

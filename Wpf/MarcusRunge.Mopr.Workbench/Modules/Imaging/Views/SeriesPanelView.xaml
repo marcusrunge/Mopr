@@ -7,9 +7,14 @@
              xmlns:viewmodels="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels"
              xmlns:properties="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties"
              xmlns:localization="clr-namespace:MarcusRunge.Mopr.Workbench.Core.Localization;assembly=MarcusRunge.Mopr.Workbench.Core"
+             xmlns:converters="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.Converters"
              d:DataContext="{d:DesignInstance Type=viewmodels:SeriesPanelViewModel}"
              mc:Ignorable="d"
              prism:ViewModelLocator.AutoWireViewModel="True">
+
+    <UserControl.Resources>
+        <converters:SeriesImageCountConverter x:Key="SeriesImageCountConverter" />
+    </UserControl.Resources>
 
     <Grid Background="Transparent">
 
@@ -145,12 +150,18 @@
                                                ToolTip="{Binding Description}" />
 
                                     <TextBlock Grid.Row="2"
-                                               Text="{Binding ImageCountDisplayText}"
                                                FontSize="12"
                                                Foreground="#6F7B86"
                                                Margin="0,3,0,0"
                                                TextTrimming="CharacterEllipsis"
-                                               ToolTip="{Binding ImageCountDisplayText}" />
+                                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}">
+                                        <TextBlock.Text>
+                                            <MultiBinding Converter="{StaticResource SeriesImageCountConverter}">
+                                                <Binding Path="ImageCount" />
+                                                <Binding Path="CurrentCulture" Source="{StaticResource MoprApplicationLocalizationSource}" />
+                                            </MultiBinding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
                                 </Grid>
                             </Grid>
                         </Border>

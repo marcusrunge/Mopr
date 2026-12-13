@@ -1915,6 +1915,24 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         }
         
         /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die {0} images ähnelt.
+        /// </summary>
+        public static string Series_ImageCountPlural {
+            get {
+                return ResourceManager.GetString("Series_ImageCountPlural", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die {0} image ähnelt.
+        /// </summary>
+        public static string Series_ImageCountSingular {
+            get {
+                return ResourceManager.GetString("Series_ImageCountSingular", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Measurement: {0:0.0}° ähnelt.
         /// </summary>
         public static string Status_MeasurementAngleFormat {
@@ -2649,6 +2667,15 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties {
         public static string WindowLevel_ResetToDefault {
             get {
                 return ResourceManager.GetString("WindowLevel_ResetToDefault", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Series ähnelt.
+        /// </summary>
+        public static string Workbench_CurrentSeries {
+            get {
+                return ResourceManager.GetString("Workbench_CurrentSeries", resourceCulture);
             }
         }
         

@@ -1005,4 +1005,13 @@
   <data name="Measurement_PatientAxisOrigin" xml:space="preserve">
     <value>Origin</value>
   </data>
+  <data name="Series_ImageCountSingular" xml:space="preserve">
+    <value>{0} image</value>
+  </data>
+  <data name="Series_ImageCountPlural" xml:space="preserve">
+    <value>{0} images</value>
+  </data>
+  <data name="Workbench_CurrentSeries" xml:space="preserve">
+    <value>Series</value>
+  </data>
 </root>

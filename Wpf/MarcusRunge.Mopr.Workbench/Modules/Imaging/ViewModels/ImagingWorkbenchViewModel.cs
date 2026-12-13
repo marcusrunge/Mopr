@@ -1,4 +1,6 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Models;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+using MarcusRunge.Mopr.Workbench.Contracts.Models;
 using MarcusRunge.Mopr.Workbench.Core.Mvvm;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts;
@@ -15,6 +17,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private const double SplitterWidth = 4;
 
         private readonly ICore _core;
+        private readonly IApplicationCultureService _cultureService;
 
         private bool _isPropertiesPaneVisible = true;
         private bool _isSeriesPaneVisible = true;
@@ -22,18 +25,20 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private StudyInfo? _selectedStudy;
         private DelegateCommand? _toggleSeriesPaneCommand, _togglePropertiesPaneCommand;
 
-        public ImagingWorkbenchViewModel(ICore core)
+        public ImagingWorkbenchViewModel(ICore core, IApplicationCultureService cultureService)
         {
-            _core = core;
+            _core = core ?? throw new ArgumentNullException(nameof(core));
+            _cultureService = cultureService ?? throw new ArgumentNullException(nameof(cultureService));
+            _cultureService.CultureChanged += OnCultureChanged;
 
             _core.ImagingService!.ImagingSelectionService!.SelectedSeriesChanged += OnSelectedSeriesChanged;
 
             ApplySelection(_core.ImagingService!.ImagingSelectionService!.SelectedStudy, _core.ImagingService!.ImagingSelectionService!.SelectedSeries);
         }
 
-        public string CurrentSeriesDisplayText => SelectedSeries == null ? $"{Resources.Workbench_Series}: {Resources.Workbench_Series_None}" : $"{Resources.Workbench_Series}: {SelectedSeries.Name}";
+        public string CurrentSeriesDisplayText => SelectedSeries == null ? $"{GetLocalizedResource(nameof(Resources.Workbench_CurrentSeries))}: {GetLocalizedResource(nameof(Resources.Workbench_Series_None))}" : $"{GetLocalizedResource(nameof(Resources.Workbench_CurrentSeries))}: {SelectedSeries.Name}";
 
-        public string CurrentStudyDisplayText => SelectedStudy == null ? $"{Resources.Workbench_Study}: {Resources.Workbench_Study_None}" : $"{Resources.Workbench_Study}: {SelectedStudy.Name}";
+        public string CurrentStudyDisplayText => SelectedStudy == null ? $"{GetLocalizedResource(nameof(Resources.Workbench_Study))}: {GetLocalizedResource(nameof(Resources.Workbench_Study_None))}" : $"{GetLocalizedResource(nameof(Resources.Workbench_Study))}: {SelectedStudy.Name}";
 
         public bool IsPropertiesPaneCollapsed => !IsPropertiesPaneVisible;
 
@@ -102,8 +107,18 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public DelegateCommand ToggleSeriesPaneCommand => _toggleSeriesPaneCommand ??= new DelegateCommand(ToggleSeriesPane);
 
+        private string GetLocalizedResource(string key) => Resources.ResourceManager.GetString(key, _cultureService.CurrentCulture) ?? throw new InvalidOperationException($"The imaging resource '{key}' is missing.");
+
+        private void OnCultureChanged(object? sender, ApplicationCultureChangedEventArgs e)
+        {
+            // Only localized headings change; study and series identities remain intact.
+            RaisePropertyChanged(nameof(CurrentStudyDisplayText));
+            RaisePropertyChanged(nameof(CurrentSeriesDisplayText));
+        }
+
         public override void Destroy()
         {
+            _cultureService.CultureChanged -= OnCultureChanged;
             _core.ImagingService!.ImagingSelectionService!.SelectedSeriesChanged -= OnSelectedSeriesChanged;
 
             base.Destroy();

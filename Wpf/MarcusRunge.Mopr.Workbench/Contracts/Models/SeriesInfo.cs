@@ -6,7 +6,6 @@
         public string DisplayText => string.IsNullOrWhiteSpace(Description) ? Name : $"{Name} · {Description}";
         public string Id { get; } = id;
         public int ImageCount { get; } = imageCount;
-        public string ImageCountDisplayText => $"{ImageCount} Bilder";
         public string Modality { get; } = modality;
         public string Name { get; } = name;
         public int? SeriesNumber { get; } = seriesNumber;

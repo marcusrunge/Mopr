@@ -1,4 +1,6 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Review;
@@ -50,13 +52,16 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private PropertyItemViewModel? _rectangleOrientationProperty;
         private PropertyItemViewModel? _rectanglePixelCountProperty;
         private PropertyItemViewModel? _rectangleWidthProperty;
+        private readonly IApplicationCultureService _cultureService;
         private SeriesInfo? _selectedSeries;
         private StudyInfo? _selectedStudy;
         private int _selectedTabIndex;
 
-        public PropertiesPanelViewModel(ICore core, IImagingMeasurementContext measurementContext, IDialogService dialogService, IReview review, IReviewWindowService reviewWindowService, ILifetimeService lifetimeService, IDicom dicom)
+        public PropertiesPanelViewModel(ICore core, IImagingMeasurementContext measurementContext, IDialogService dialogService, IReview review, IReviewWindowService reviewWindowService, ILifetimeService lifetimeService, IDicom dicom, IApplicationCultureService cultureService)
         {
             _core = core;
+            _cultureService = cultureService ?? throw new ArgumentNullException(nameof(cultureService));
+            _cultureService.CultureChanged += OnCultureChanged;
             _measurementContext = measurementContext;
             _patientCoordinateService = dicom?.PatientCoordinateService ?? throw new InvalidOperationException("The DICOM patient-coordinate service is not available.");
             _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
@@ -161,12 +166,23 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             }
         }
 
-        public string Subtitle => SelectedSeries == null ? Resources.PropertiesPanel_Series_None : $"{SelectedSeries.Modality} · {SelectedSeries.ImageCount} {Resources.PropertiesPanel_Images}";
+        public string Subtitle => SelectedSeries == null ? GetLocalizedResource("PropertiesPanel_Series_None") : $"{SelectedSeries.Modality} · {SelectedSeries.ImageCount} {GetLocalizedResource("PropertiesPanel_Images")}";
 
-        public string Title => SelectedSeries == null ? Resources.PropertiesPanel_Propterties : SelectedSeries.Name;
+        public string Title => SelectedSeries == null ? GetLocalizedResource("PropertiesPanel_Propterties") : SelectedSeries.Name;
+
+        private void OnCultureChanged(object? sender, ApplicationCultureChangedEventArgs e)
+        {
+            // Recreate only display descriptors from the already selected data.
+            // No imaging service, measurement or session mutation is performed.
+            RaisePropertyChanged(nameof(Title));
+            RaisePropertyChanged(nameof(Subtitle));
+            RebuildProperties();
+            RebuildSelectedMeasurementProperties();
+        }
 
         public override void Destroy()
         {
+            _cultureService.CultureChanged -= OnCultureChanged;
             _core.ImagingService!.ImagingSelectionService!.SelectedSeriesChanged -= OnSelectedSeriesChanged;
             _core.ImagingService!.ImagingViewportService!.StateChanged -= OnViewportStateChanged;
             _core.ImagingService!.ImagingToolService!.ActiveToolChanged -= OnActiveToolChanged;
@@ -181,39 +197,39 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             if (SelectedTabIndex != 1) SelectedTabIndex = 1;
         }
 
-        private static string GetLocalizedResource(string key) => Resources.ResourceManager.GetString(key, System.Globalization.CultureInfo.CurrentUICulture) ?? throw new InvalidOperationException($"The imaging resource '{key}' is missing.");
+        private string GetLocalizedResource(string key) => Resources.ResourceManager.GetString(key, _cultureService.CurrentCulture) ?? throw new InvalidOperationException($"The imaging resource '{key}' is missing.");
 
         private void AddDicomMetadata(DicomFileMetadata metadata)
         {
-            AddSection(Resources.PropertiesPanel_CurrentImage);
+            AddSection(GetLocalizedResource("PropertiesPanel_CurrentImage"));
 
-            AddProperty(Resources.PropertiesPanel_File, Path.GetFileName(metadata.FilePath));
-            AddProperty(Resources.PropertiesPanel_Path, metadata.FilePath);
+            AddProperty(GetLocalizedResource("PropertiesPanel_File"), Path.GetFileName(metadata.FilePath));
+            AddProperty(GetLocalizedResource("PropertiesPanel_Path"), metadata.FilePath);
 
             if (metadata.InstanceNumber.HasValue)
             {
-                AddProperty(Resources.PropertiesPanel_InstanceNumber, metadata.InstanceNumber.Value.ToString());
+                AddProperty(GetLocalizedResource("PropertiesPanel_InstanceNumber"), metadata.InstanceNumber.Value.ToString());
             }
 
-            AddProperty(Resources.PropertiesPanel_SOPInstanceUID, metadata.SopInstanceUid);
+            AddProperty(GetLocalizedResource("PropertiesPanel_SOPInstanceUID"), metadata.SopInstanceUid);
 
             if (metadata.Rows.HasValue)
             {
-                AddProperty(Resources.PropertiesPanel_Rows, metadata.Rows.Value.ToString());
+                AddProperty(GetLocalizedResource("PropertiesPanel_Rows"), metadata.Rows.Value.ToString());
             }
 
             if (metadata.Columns.HasValue)
             {
-                AddProperty(Resources.PropertiesPanel_Colums, metadata.Columns.Value.ToString());
+                AddProperty(GetLocalizedResource("PropertiesPanel_Colums"), metadata.Columns.Value.ToString());
             }
 
-            AddSection(Resources.PropertiesPanel_DicomSeries);
+            AddSection(GetLocalizedResource("PropertiesPanel_DicomSeries"));
 
-            AddProperty(Resources.PropertiesPanel_Modality, metadata.Modality);
-            AddProperty(Resources.PropertiesPanel_StudyDescription, metadata.StudyDescription);
-            AddProperty(Resources.PropertiesPanel_SeriesDescription, metadata.SeriesDescription);
-            AddProperty(Resources.PropertiesPanel_StudyInstanceUID, metadata.StudyInstanceUid);
-            AddProperty(Resources.PropertiesPanel_SeriesInstanceUID, metadata.SeriesInstanceUid);
+            AddProperty(GetLocalizedResource("PropertiesPanel_Modality"), metadata.Modality);
+            AddProperty(GetLocalizedResource("PropertiesPanel_StudyDescription"), metadata.StudyDescription);
+            AddProperty(GetLocalizedResource("PropertiesPanel_SeriesDescription"), metadata.SeriesDescription);
+            AddProperty(GetLocalizedResource("PropertiesPanel_StudyInstanceUID"), metadata.StudyInstanceUid);
+            AddProperty(GetLocalizedResource("PropertiesPanel_SeriesInstanceUID"), metadata.SeriesInstanceUid);
         }
 
         private void AddProperty(string name, string? value)
@@ -516,32 +532,32 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
             if (SelectedSeries == null)
             {
-                AddProperty(Resources.PropertiesPanel_Status, Resources.PropertiesPanel_Series_None);
+                AddProperty(GetLocalizedResource("PropertiesPanel_Status"), GetLocalizedResource("PropertiesPanel_Series_None"));
                 return;
             }
 
-            AddSection(Resources.PropertiesPanel_Series);
+            AddSection(GetLocalizedResource("PropertiesPanel_Series"));
 
-            AddProperty(Resources.PropertiesPanel_Name, SelectedSeries.Name);
-            AddProperty(Resources.PropertiesPanel_Modality, SelectedSeries.Modality);
-            AddProperty(Resources.PropertiesPanel_Description, SelectedSeries.Description);
-            AddProperty(Resources.PropertiesPanel_Images, SelectedSeries.ImageCount.ToString());
+            AddProperty(GetLocalizedResource("PropertiesPanel_Name"), SelectedSeries.Name);
+            AddProperty(GetLocalizedResource("PropertiesPanel_Modality"), SelectedSeries.Modality);
+            AddProperty(GetLocalizedResource("PropertiesPanel_Description"), SelectedSeries.Description);
+            AddProperty(GetLocalizedResource("PropertiesPanel_Images"), SelectedSeries.ImageCount.ToString());
 
             if (SelectedSeries.SeriesNumber.HasValue)
             {
-                AddProperty(Resources.PropertiesPanel_SeriesNumber, SelectedSeries.SeriesNumber.Value.ToString());
+                AddProperty(GetLocalizedResource("PropertiesPanel_SeriesNumber"), SelectedSeries.SeriesNumber.Value.ToString());
             }
 
-            AddProperty(Resources.PropertiesPanel_SeriesId, SelectedSeries.Id);
+            AddProperty(GetLocalizedResource("PropertiesPanel_SeriesId"), SelectedSeries.Id);
 
             if (!string.IsNullOrWhiteSpace(SelectedSeries.StudyId))
             {
-                AddProperty(Resources.PropertiesPanel_StudyId, SelectedSeries.StudyId);
+                AddProperty(GetLocalizedResource("PropertiesPanel_StudyId"), SelectedSeries.StudyId);
             }
 
             var files = _core.ImagingService!.ImagingStudyService!.GetFilesForSeries(SelectedSeries.Id);
 
-            AddProperty(Resources.PropertiesPanel_Files, files.Count.ToString());
+            AddProperty(GetLocalizedResource("PropertiesPanel_Files"), files.Count.ToString());
 
             var currentMetadata = GetCurrentDicomMetadata();
 
@@ -562,8 +578,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 _ellipseMajorAxisProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_EllipseMajorAxis"), ellipse.EllipseMajorAxisText);
                 _ellipseMinorAxisProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_EllipseMinorAxis"), ellipse.EllipseMinorAxisText);
                 _ellipseOrientationProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_EllipseOrientation"), ellipse.EllipseOrientationText);
-                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_FrameIndex"), ellipse.FrameIndex?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "-");
-                _ellipsePixelCountProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_EllipsePixelCount"), ellipse.EllipsePixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture));
+                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_FrameIndex"), ellipse.FrameIndex?.ToString(_cultureService.CurrentCulture) ?? "-");
+                _ellipsePixelCountProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_EllipsePixelCount"), ellipse.EllipsePixelCount.ToString(_cultureService.CurrentCulture));
                 _ellipseMinimumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_EllipseMinimum"), ellipse.EllipseMinimumText);
                 _ellipseMaximumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_EllipseMaximum"), ellipse.EllipseMaximumText);
                 _ellipseAverageProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_EllipseAverage"), ellipse.EllipseAverageText);
@@ -575,8 +591,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             {
                 _polygonAreaProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonArea"), polygon.PolygonAreaText);
                 _polygonPerimeterProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonPerimeter"), polygon.PolygonPerimeterText);
-                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_FrameIndex"), polygon.FrameIndex?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "-");
-                _polygonPixelCountProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonPixelCount"), polygon.PolygonPixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture));
+                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_FrameIndex"), polygon.FrameIndex?.ToString(_cultureService.CurrentCulture) ?? "-");
+                _polygonPixelCountProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonPixelCount"), polygon.PolygonPixelCount.ToString(_cultureService.CurrentCulture));
                 _polygonMinimumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonMinimum"), polygon.PolygonMinimumText);
                 _polygonMaximumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonMaximum"), polygon.PolygonMaximumText);
                 _polygonAverageProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonAverage"), polygon.PolygonAverageText);
@@ -586,9 +602,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
             if (SelectedMeasurement is { MeasurementType: MeasurementType.Annotation } annotation)
             {
-                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_AnnotationPositionX"), annotation.AnnotationImageX.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture));
-                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_AnnotationPositionY"), annotation.AnnotationImageY.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture));
-                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_FrameIndex"), annotation.FrameIndex?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "-");
+                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_AnnotationPositionX"), annotation.AnnotationImageX.ToString("0.##", _cultureService.CurrentCulture));
+                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_AnnotationPositionY"), annotation.AnnotationImageY.ToString("0.##", _cultureService.CurrentCulture));
+                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_FrameIndex"), annotation.FrameIndex?.ToString(_cultureService.CurrentCulture) ?? "-");
                 return;
             }
 
@@ -596,8 +612,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             {
                 _freehandAreaProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonArea"), freehand.FreehandAreaText);
                 _freehandPerimeterProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonPerimeter"), freehand.FreehandPerimeterText);
-                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_FrameIndex"), freehand.FrameIndex?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "-");
-                _freehandPixelCountProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonPixelCount"), freehand.FreehandPixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture));
+                AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_FrameIndex"), freehand.FrameIndex?.ToString(_cultureService.CurrentCulture) ?? "-");
+                _freehandPixelCountProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonPixelCount"), freehand.FreehandPixelCount.ToString(_cultureService.CurrentCulture));
                 _freehandMinimumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonMinimum"), freehand.FreehandMinimumText);
                 _freehandMaximumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonMaximum"), freehand.FreehandMaximumText);
                 _freehandAverageProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PolygonAverage"), freehand.FreehandAverageText);
@@ -611,8 +627,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _rectangleOrientationProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleOrientation"), rectangle.RectangleOrientationText);
             _rectangleImagePositionXProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleImagePositionX"), rectangle.RectangleImagePositionXText);
             _rectangleImagePositionYProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleImagePositionY"), rectangle.RectangleImagePositionYText);
-            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_FrameIndex"), rectangle.FrameIndex?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "-");
-            _rectanglePixelCountProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectanglePixelCount"), rectangle.RectanglePixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture));
+            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_FrameIndex"), rectangle.FrameIndex?.ToString(_cultureService.CurrentCulture) ?? "-");
+            _rectanglePixelCountProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectanglePixelCount"), rectangle.RectanglePixelCount.ToString(_cultureService.CurrentCulture));
             _rectangleMinimumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleMinimum"), rectangle.RectangleMinimumText);
             _rectangleMaximumProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleMaximum"), rectangle.RectangleMaximumText);
             _rectangleAverageProperty = AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_RectangleAverage"), rectangle.RectangleAverageText);
@@ -657,7 +673,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         private void UpdateEllipseStatisticsProperties(ViewportMeasurementViewModel ellipse)
         {
-            _ellipsePixelCountProperty?.Value = ellipse.EllipsePixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture);
+            _ellipsePixelCountProperty?.Value = ellipse.EllipsePixelCount.ToString(_cultureService.CurrentCulture);
             _ellipseMinimumProperty?.Value = ellipse.EllipseMinimumText;
             _ellipseMaximumProperty?.Value = ellipse.EllipseMaximumText;
             _ellipseAverageProperty?.Value = ellipse.EllipseAverageText;
@@ -688,7 +704,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PatientZ"), FormatPatientCoordinate(coordinate.Z, 2));
             }
 
-            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PatientTechnicalLps"), string.Format(System.Globalization.CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_PatientTechnicalLpsFormat"), coordinate.X, coordinate.Y, coordinate.Z), PropertyItemLayout.Technical);
+            AddSelectedMeasurementProperty(GetLocalizedResource("Measurement_PatientTechnicalLps"), string.Format(_cultureService.CurrentCulture, GetLocalizedResource("Measurement_PatientTechnicalLpsFormat"), coordinate.X, coordinate.Y, coordinate.Z), PropertyItemLayout.Technical);
         }
 
         private void AddAnatomicalCoordinateProperty(double value, string positiveResourceKey, string negativeResourceKey, string zeroResourceKey)
@@ -699,7 +715,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             AddSelectedMeasurementProperty(label, isOrigin ? GetLocalizedResource("Measurement_PatientAxisOrigin") : FormatPatientCoordinate(Math.Abs(value), 2));
         }
 
-        private static string FormatPatientCoordinate(double value, int decimals) => string.Format(System.Globalization.CultureInfo.CurrentCulture, decimals == 2 ? GetLocalizedResource("Measurement_PatientCoordinateClinicalFormat") : GetLocalizedResource("Measurement_PatientCoordinateFormat"), value);
+        private string FormatPatientCoordinate(double value, int decimals) => string.Format(_cultureService.CurrentCulture, decimals == 2 ? GetLocalizedResource("Measurement_PatientCoordinateClinicalFormat") : GetLocalizedResource("Measurement_PatientCoordinateFormat"), value);
 
         private void AddDiameterProperties(ViewportMeasurementViewModel measurement)
         {
@@ -734,7 +750,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         private void UpdateFreehandStatisticsProperties(ViewportMeasurementViewModel freehand)
         {
-            _freehandPixelCountProperty?.Value = freehand.FreehandPixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture);
+            _freehandPixelCountProperty?.Value = freehand.FreehandPixelCount.ToString(_cultureService.CurrentCulture);
             _freehandMinimumProperty?.Value = freehand.FreehandMinimumText;
             _freehandMaximumProperty?.Value = freehand.FreehandMaximumText;
             _freehandAverageProperty?.Value = freehand.FreehandAverageText;
@@ -749,7 +765,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         private void UpdatePolygonStatisticsProperties(ViewportMeasurementViewModel polygon)
         {
-            _polygonPixelCountProperty?.Value = polygon.PolygonPixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture);
+            _polygonPixelCountProperty?.Value = polygon.PolygonPixelCount.ToString(_cultureService.CurrentCulture);
             _polygonMinimumProperty?.Value = polygon.PolygonMinimumText;
             _polygonMaximumProperty?.Value = polygon.PolygonMaximumText;
             _polygonAverageProperty?.Value = polygon.PolygonAverageText;
@@ -767,7 +783,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         private void UpdateRectangleStatisticsProperties(ViewportMeasurementViewModel rectangle)
         {
-            _rectanglePixelCountProperty?.Value = rectangle.RectanglePixelCount.ToString(System.Globalization.CultureInfo.CurrentCulture);
+            _rectanglePixelCountProperty?.Value = rectangle.RectanglePixelCount.ToString(_cultureService.CurrentCulture);
             _rectangleMinimumProperty?.Value = rectangle.RectangleMinimumText;
             _rectangleMaximumProperty?.Value = rectangle.RectangleMaximumText;
             _rectangleAverageProperty?.Value = rectangle.RectangleAverageText;
