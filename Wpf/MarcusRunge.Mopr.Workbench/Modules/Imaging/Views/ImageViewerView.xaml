@@ -1,5 +1,6 @@
 ﻿<UserControl x:Class="MarcusRunge.Mopr.Workbench.Modules.Imaging.Views.ImageViewerView"
              xmlns:behaviors="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.Behaviors"
+             xmlns:converters="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.Converters"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
              xmlns:loc="clr-namespace:MarcusRunge.Toolbox.Localization.Wpf;assembly=MarcusRunge.Toolbox.Localization.Wpf"
@@ -17,6 +18,7 @@
              prism:ViewModelLocator.AutoWireViewModel="True">
     <UserControl.Resources>
         <loc:EnumDescriptionValueConverter x:Key="EnumDescriptionValueConverter" />
+        <converters:ViewportStatusCultureConverter x:Key="ViewportStatusCultureConverter" />
     </UserControl.Resources>
 
     <Grid Background="#030506"
@@ -67,24 +69,44 @@
 
                         <!-- Aktiver Viewport -->
                         <TextBlock Grid.Column="0"
-                                   Text="{Binding ActiveViewportDisplayText}"
                                    Foreground="#8FA0AD"
                                    VerticalAlignment="Center"
-                                   FontSize="12" />
+                                   FontSize="12">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{StaticResource ViewportStatusCultureConverter}" ConverterParameter="Viewport">
+                                    <Binding Path="ActiveViewportId" />
+                                    <Binding Path="CurrentCulture" Source="{StaticResource MoprApplicationLocalizationSource}" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
 
                         <!-- Werkzeug -->
                         <TextBlock Grid.Column="2"
-                                   Text="{Binding ActiveToolDisplayText}"
+                                   
                                    Foreground="#7FDDE8"
                                    VerticalAlignment="Center"
-                                   FontSize="12" />
+                                   FontSize="12">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{StaticResource ViewportStatusCultureConverter}" ConverterParameter="Tool">
+                                    <Binding Path="ActiveTool" />
+                                    <Binding Path="CurrentCulture" Source="{StaticResource MoprApplicationLocalizationSource}" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
 
                         <!-- Layout -->
                         <TextBlock Grid.Column="4"
-                                   Text="{Binding CurrentLayout, Converter={StaticResource EnumDescriptionValueConverter}}"
+                                   
                                    Foreground="#8FA0AD"
                                    VerticalAlignment="Center"
-                                   FontSize="12" />
+                                   FontSize="12">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{StaticResource ViewportStatusCultureConverter}" ConverterParameter="Layout">
+                                    <Binding Path="CurrentLayout" />
+                                    <Binding Path="CurrentCulture" Source="{StaticResource MoprApplicationLocalizationSource}" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
 
                         <!-- Zoom -->
                         <StackPanel Grid.Column="6"
