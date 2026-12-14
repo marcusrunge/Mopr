@@ -879,9 +879,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             return hit;
         }
 
-        private static Size MeasureAnnotationText(string text)
+        private Size MeasureAnnotationText(string text)
         {
-            var formatted = new FormattedText(text, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 13.0, Brushes.White, 1.0) { MaxTextWidth = AnnotationOverlayGeometry.MaximumLabelWidth - AnnotationOverlayGeometry.TextHorizontalPadding * 2.0 };
+            var formatted = new FormattedText(text, _displayCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 13.0, Brushes.White, 1.0) { MaxTextWidth = AnnotationOverlayGeometry.MaximumLabelWidth - AnnotationOverlayGeometry.TextHorizontalPadding * 2.0 };
             return new Size(formatted.Width, formatted.Height);
         }
 

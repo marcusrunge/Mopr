@@ -141,7 +141,30 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <StackPanel>
-                        <TextBlock Text="{Binding SelectedReview.SubjectDisplayTextSnapshot, TargetNullValue={localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ReviewCenter_NoSelection}}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding SelectedReview.SubjectDisplayTextSnapshot}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedReview}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=ReviewCenter_NoSelection}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedReview}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                         <TextBlock Margin="0,4,0,0" Foreground="#91A2AE"><Run Text="{Binding SelectedReview.State, Converter={StaticResource LocalizedEnumConverter}, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding SelectedReview.Priority, Converter={StaticResource LocalizedEnumConverter}, Mode=OneWay}"/></TextBlock>
                     </StackPanel>
                     <Border Grid.Row="1" Margin="0,12,0,8" Padding="12" Background="#131E25" CornerRadius="4">
