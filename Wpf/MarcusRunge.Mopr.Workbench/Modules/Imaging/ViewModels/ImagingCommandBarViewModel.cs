@@ -353,7 +353,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
                 _openCancellationTokenSource = new CancellationTokenSource();
 
-                var progress = new Progress<ImagingStudyLoadProgress>(value => StatusText = value.DisplayText);
+                var progress = new Progress<ImagingStudyLoadProgress>(value =>
+                {
+                    StatusText = value.DisplayText;
+                    if (value.ResourceKey is not null) _eventAggregator.GetEvent<GlobalLocalizedStatusChangedEvent>().Publish(value.ResourceKey);
+                });
 
                 await _core.ImagingService!.ImagingStudyService!.LoadStudyFromFolderAsync(
                     folderPath,
@@ -432,7 +436,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 StatusText = Resources.CommandBar_ImportedSeriesResolving;
                 _openCancellationTokenSource = new CancellationTokenSource();
 
-                var progress = new Progress<ImagingStudyLoadProgress>(value => StatusText = value.Message);
+                var progress = new Progress<ImagingStudyLoadProgress>(value =>
+                {
+                    StatusText = value.Message;
+                    if (value.ResourceKey is not null) _eventAggregator.GetEvent<GlobalLocalizedStatusChangedEvent>().Publish(value.ResourceKey);
+                });
 
                 ImportedStudyLoadResult loadResult = await _importedSeriesLoader.ResolveAsync(
                     requests,

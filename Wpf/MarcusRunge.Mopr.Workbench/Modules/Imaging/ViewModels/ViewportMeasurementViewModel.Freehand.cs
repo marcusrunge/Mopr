@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
@@ -22,11 +22,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public double? FreehandMinimum => _freehandStatistics.HasValues ? _freehandStatistics.Minimum : null;
         public double? FreehandMaximum => _freehandStatistics.HasValues ? _freehandStatistics.Maximum : null;
         public double? FreehandAverage => _freehandStatistics.HasValues ? _freehandStatistics.Average : null;
-        public string FreehandAreaText => FreehandArea.HasValue ? _freehandStatistics.Unit == FreehandMeasurementUnit.Millimeters ? $"{FreehandArea.Value.ToString("F2", CultureInfo.CurrentCulture)} mm²" : $"{FreehandArea.Value.ToString("F2", CultureInfo.CurrentCulture)} px²" : "-";
-        public string FreehandPerimeterText => FreehandPerimeter.HasValue ? _freehandStatistics.Unit == FreehandMeasurementUnit.Millimeters ? $"{FreehandPerimeter.Value.ToString("F2", CultureInfo.CurrentCulture)} mm" : $"{FreehandPerimeter.Value.ToString("F2", CultureInfo.CurrentCulture)} px" : "-";
-        public string FreehandMinimumText => FreehandMinimum?.ToString("F2", CultureInfo.CurrentCulture) ?? "-";
-        public string FreehandMaximumText => FreehandMaximum?.ToString("F2", CultureInfo.CurrentCulture) ?? "-";
-        public string FreehandAverageText => FreehandAverage?.ToString("F2", CultureInfo.CurrentCulture) ?? "-";
+        public string FreehandAreaText => FreehandArea.HasValue ? _freehandStatistics.Unit == FreehandMeasurementUnit.Millimeters ? $"{FreehandArea.Value.ToString("F2", _displayCulture)} mm²" : $"{FreehandArea.Value.ToString("F2", _displayCulture)} px²" : "-";
+        public string FreehandPerimeterText => FreehandPerimeter.HasValue ? _freehandStatistics.Unit == FreehandMeasurementUnit.Millimeters ? $"{FreehandPerimeter.Value.ToString("F2", _displayCulture)} mm" : $"{FreehandPerimeter.Value.ToString("F2", _displayCulture)} px" : "-";
+        public string FreehandMinimumText => FreehandMinimum?.ToString("F2", _displayCulture) ?? "-";
+        public string FreehandMaximumText => FreehandMaximum?.ToString("F2", _displayCulture) ?? "-";
+        public string FreehandAverageText => FreehandAverage?.ToString("F2", _displayCulture) ?? "-";
         public string FreehandSummaryText => _freehandData is null ? string.Empty : $"{FreehandAreaText}, {FreehandPerimeterText}, n={FreehandPixelCount}, min={FreehandMinimumText}, max={FreehandMaximumText}, avg={FreehandAverageText}";
 
         public static ViewportMeasurementViewModel CreateNewFreehandDraft(Point2D point)
@@ -108,6 +108,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         private static Point2D CloneFreehandPoint(Point2D point) => new() { X = point.X, Y = point.Y };
 
-        private static string FormatFreehandStatistic(double? value) => value.HasValue ? value.Value.ToString("0.##", CultureInfo.CurrentCulture) : "-";
+        private string FormatFreehandStatistic(double? value) => value.HasValue ? value.Value.ToString("0.##", _displayCulture) : "-";
     }
 }

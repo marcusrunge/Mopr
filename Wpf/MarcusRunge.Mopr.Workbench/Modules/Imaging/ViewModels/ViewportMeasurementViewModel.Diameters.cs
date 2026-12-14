@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Infrastructure.Viewports;
 using System.Globalization;
@@ -63,7 +63,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         {
             if (!value.HasValue) return "-";
             string unit = PixelSpacingX.HasValue && PixelSpacingY.HasValue ? "mm" : "px";
-            return $"{value.Value.ToString("F2", CultureInfo.CurrentCulture)} {unit}";
+            return $"{value.Value.ToString("F2", _displayCulture)} {unit}";
         }
 
         private static Point2D CloneDiameterPoint(Point2D point) => new() { X = point.X, Y = point.Y };

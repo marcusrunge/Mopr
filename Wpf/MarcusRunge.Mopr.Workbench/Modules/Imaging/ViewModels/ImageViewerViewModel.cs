@@ -1,4 +1,6 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models;
 using MarcusRunge.Mopr.Workbench.Core.Mvvm;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Enums;
@@ -57,11 +59,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private DelegateCommand<ViewportPixelHoverInfo?>? _pixelHoverCommand;
         private SeriesInfo? _selectedSeries;
         private DelegateCommand<ViewportWindowLevelDragInfo?>? _windowLevelDragCommand;
+        private readonly IApplicationCultureService _cultureService;
         private double _zoomFactor = 1.0, _windowLevelDragStartCenter, _windowLevelDragStartWidth;
 
-        public ImageViewerViewModel(ICore core, IApplication wpf, IDicom dicom, IImagingMeasurementContext measurementContext, IImagingMeasurementSessionStore measurementSessionStore, IImagingMeasurementTypeSelectionService measurementTypeSelectionService, IImagingMeasurementInstanceResolver measurementInstanceResolver, IImagingMeasurementHydrationService measurementHydrationService, IViewportSynchronizationService viewportSynchronizationService, IViewportSliceSynchronizationCompatibilityService viewportSliceSynchronizationCompatibilityService, ViewportSynchronizationSettingsViewModel viewportSynchronization, IEventAggregator eventAggregator, IDialogService dialogService)
+        public ImageViewerViewModel(ICore core, IApplication wpf, IDicom dicom, IImagingMeasurementContext measurementContext, IImagingMeasurementSessionStore measurementSessionStore, IImagingMeasurementTypeSelectionService measurementTypeSelectionService, IImagingMeasurementInstanceResolver measurementInstanceResolver, IImagingMeasurementHydrationService measurementHydrationService, IViewportSynchronizationService viewportSynchronizationService, IViewportSliceSynchronizationCompatibilityService viewportSliceSynchronizationCompatibilityService, ViewportSynchronizationSettingsViewModel viewportSynchronization, IEventAggregator eventAggregator, IDialogService dialogService, IApplicationCultureService cultureService)
         {
             _core = core;
+            _cultureService = cultureService ?? throw new ArgumentNullException(nameof(cultureService));
+            _cultureService.CultureChanged += OnMeasurementCultureChanged;
             _wpf = wpf;
             _dicom = dicom;
             _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
@@ -371,8 +376,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             }
         }
 
+        private void OnMeasurementCultureChanged(object? sender, ApplicationCultureChangedEventArgs e)
+        {
+            foreach (var tile in _viewportTiles.Values) tile.ApplyDisplayCulture(e.CurrentCulture);
+        }
+
         public override void Destroy()
         {
+            _cultureService.CultureChanged -= OnMeasurementCultureChanged;
             _core.ImagingService!.ImagingSelectionService!.SelectedSeriesChanged -= OnSelectedSeriesChanged;
             _core.ImagingService!.ImagingToolService!.ActiveToolChanged -= OnActiveToolChanged;
             _measurementTypeSelectionService.ActiveMeasurementTypeChanged -= OnActiveMeasurementTypeChanged;
@@ -1213,6 +1224,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private ViewportTileViewModel RegisterViewport(string viewportId, string title)
         {
             var tile = new ViewportTileViewModel(viewportId, title, _measurementSessionStore, _measurementInstanceResolver);
+            tile.ApplyDisplayCulture(_cultureService.CurrentCulture);
             tile.SetActiveMeasurementType(_measurementTypeSelectionService.ActiveMeasurementType);
             tile.SetActiveTool(ActiveTool);
             tile.PropertyChanged += OnViewportTilePropertyChanged;

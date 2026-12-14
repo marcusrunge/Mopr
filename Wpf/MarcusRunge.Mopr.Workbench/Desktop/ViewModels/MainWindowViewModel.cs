@@ -44,6 +44,8 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
         private readonly Prism.Dialogs.IDialogService _dialogService;
         private readonly IEventAggregator _eventAggregator;
         private readonly SubscriptionToken _globalStatusSubscription;
+        private readonly SubscriptionToken _localizedStatusSubscription;
+        private string? _globalStatusResourceKey;
         private readonly IImagingSessionService _imagingSessionService;
         private readonly IRegionManager _regionManager;
         private readonly IReviewWindowService _reviewWindowService;
@@ -120,6 +122,7 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
             _globalStatusSubscription = eventAggregator
                 .GetEvent<GlobalStatusChangedEvent>()
                 .Subscribe(OnGlobalStatusChanged, ThreadOption.PublisherThread);
+            _localizedStatusSubscription = eventAggregator.GetEvent<GlobalLocalizedStatusChangedEvent>().Subscribe(OnGlobalLocalizedStatusChanged, ThreadOption.PublisherThread);
 
             if (_currentUserContext is null)
             {
@@ -313,6 +316,7 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
             _eventAggregator
                 .GetEvent<GlobalStatusChangedEvent>()
                 .Unsubscribe(_globalStatusSubscription);
+            _eventAggregator.GetEvent<GlobalLocalizedStatusChangedEvent>().Unsubscribe(_localizedStatusSubscription);
 
             base.Destroy();
         }
@@ -343,6 +347,7 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
             RaisePropertyChanged(nameof(NavigationCloseText));
             RaisePropertyChanged(nameof(NavigationMenuText));
             RaisePropertyChanged(nameof(ReviewStatusText));
+            if (_globalStatusResourceKey is not null) RefreshLocalizedStatus();
             _changeCultureCommand?.RaiseCanExecuteChanged();
         }
 
@@ -462,8 +467,24 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
 
         private void OnReviewChanged() => _ = RefreshReviewStatusAsync();
 
-        private void OnGlobalStatusChanged(string statusText) =>
+        private void OnGlobalStatusChanged(string statusText)
+        {
+            _globalStatusResourceKey = null;
             GlobalStatusText = statusText;
+        }
+
+        private void OnGlobalLocalizedStatusChanged(string resourceKey)
+        {
+            _globalStatusResourceKey = resourceKey;
+            RefreshLocalizedStatus();
+        }
+
+        private void RefreshLocalizedStatus()
+        {
+            if (_globalStatusResourceKey is null) return;
+            GlobalStatusText = MarcusRunge.Mopr.Workbench.Services.Core.Properties.Resources.ResourceManager.GetString(_globalStatusResourceKey, _applicationCultureService.CurrentCulture)
+                ?? throw new InvalidOperationException($"The global status resource '{_globalStatusResourceKey}' is missing.");
+        }
 
         private async Task RefreshReviewStatusAsync()
         {

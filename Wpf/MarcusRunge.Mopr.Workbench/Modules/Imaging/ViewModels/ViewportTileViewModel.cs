@@ -1,4 +1,6 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using System.Globalization;
+using System.Collections.Specialized;
+using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
@@ -46,6 +48,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private IReadOnlyList<DicomImagePosition> _imagePositions = [];
         private ImagingMeasurementInstanceKey? _measurementInstanceKey;
         private ObservableCollection<ViewportMeasurementViewModel> _measurements = [];
+        private CultureInfo _displayCulture = CultureInfo.CurrentUICulture;
         private PolygonOverlayGeometry? _polygonEditGeometry;
         private PolygonInteractionMode _polygonInteractionMode;
         private RectangleOverlayGeometry? _rectangleEditGeometry;
@@ -65,6 +68,22 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _measurementSessionStore = measurementSessionStore ?? throw new ArgumentNullException(nameof(measurementSessionStore));
             _measurementInstanceResolver = measurementInstanceResolver ?? throw new ArgumentNullException(nameof(measurementInstanceResolver));
             _transformState.PropertyChanged += OnTransformStatePropertyChanged;
+            _measurements.CollectionChanged += OnMeasurementsCollectionChanged;
+        }
+
+        internal void ApplyDisplayCulture(CultureInfo culture)
+        {
+            ArgumentNullException.ThrowIfNull(culture);
+            _displayCulture = culture;
+            foreach (var measurement in _measurements) measurement.ApplyDisplayCulture(culture);
+            _activeMeasurementDraft?.ApplyDisplayCulture(culture);
+            RaisePropertyChanged(nameof(MeasurementDisplayText));
+        }
+
+        private void OnMeasurementsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (e.NewItems is null) return;
+            foreach (ViewportMeasurementViewModel measurement in e.NewItems) measurement.ApplyDisplayCulture(_displayCulture);
         }
 
         public event EventHandler<ViewportSliceNavigationRequestedEventArgs>? SliceNavigationRequested;
@@ -78,6 +97,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             {
                 if (SetProperty(ref _activeMeasurementDraft, value))
                 {
+                    value?.ApplyDisplayCulture(_displayCulture);
                     RaisePropertyChanged(nameof(MeasurementDisplayText));
                 }
             }
@@ -296,7 +316,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             private set
             {
                 if (ReferenceEquals(_measurements, value)) return;
+                _measurements.CollectionChanged -= OnMeasurementsCollectionChanged;
                 _measurements = value;
+                _measurements.CollectionChanged += OnMeasurementsCollectionChanged;
+                ApplyDisplayCulture(_displayCulture);
                 RaisePropertyChanged();
                 RaiseMeasurementPropertiesChanged();
             }

@@ -1,4 +1,4 @@
-using MarcusRunge.Base;
+﻿using MarcusRunge.Base;
 using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Contracts.Models;
 using MarcusRunge.Mopr.Workbench.Services.Core.Contracts;
@@ -117,7 +117,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Core.Implementations.Imaging
             foreach (var item in validatedMetadata) _seriesDicomMetadata[item.Key] = item.Value;
             _lastScanSummary = null;
             ApplyStudy(study, validatedSeries);
-            progress?.Report(new ImagingStudyLoadProgress(message: Resources.ImagingStudyService_ScanCompletedProgress, processedFiles: totalFiles, totalFiles: totalFiles));
+            progress?.Report(new ImagingStudyLoadProgress(message: Resources.ImagingStudyService_ScanCompletedProgress, processedFiles: totalFiles, totalFiles: totalFiles, resourceKey: nameof(Resources.ImagingStudyService_ScanCompletedProgress)));
         }
 
         public async Task LoadStudyFromFolderAsync(string folderPath, IProgress<ImagingStudyLoadProgress>? progress = null, CancellationToken cancellationToken = default)
@@ -318,7 +318,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Core.Implementations.Imaging
 
             var summary = new ImagingFolderScanSummary(folderPath: folderPath, totalFiles: allFiles.Count, dicomCandidates: dicomCandidateFiles.Count, validDicomFiles: validDicomFileCount, imageFiles: imageFiles.Count, otherFiles: otherFilesCount);
 
-            progress?.Report(new ImagingStudyLoadProgress(message: Resources.ImagingStudyService_ScanCompletedProgress, processedFiles: allFiles.Count, totalFiles: allFiles.Count));
+            progress?.Report(new ImagingStudyLoadProgress(message: Resources.ImagingStudyService_ScanCompletedProgress, processedFiles: allFiles.Count, totalFiles: allFiles.Count, resourceKey: nameof(Resources.ImagingStudyService_ScanCompletedProgress)));
 
             return new FolderScanResult(studyId, studyName, folderPath, series, seriesFiles, seriesDicomMetadata, summary);
         }

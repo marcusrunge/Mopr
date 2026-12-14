@@ -12,6 +12,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 {
     public sealed partial class ViewportMeasurementViewModel : ViewModelBase
     {
+        private CultureInfo _displayCulture = CultureInfo.CurrentUICulture;
         private readonly DateTime _createdAtUtc;
         private readonly Guid _entityId;
         private readonly double _point1ImageX, _point1ImageY;
@@ -82,7 +83,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         { get => _description; set { if (SetProperty(ref _description, value)) Touch(); } }
 
         /// <summary>Gets the measurement's display title, which is either the user-defined title or a default title based on the measurement type and values.</summary>
-        public string DisplayTitle => MeasurementType == MeasurementType.Annotation ? GetAnnotationDisplayTitle() : !string.IsNullOrWhiteSpace(Title) ? Title : MeasurementType switch { MeasurementType.Angle => Resources.Measurement_AngleDefaultTitle, MeasurementType.Rectangle => GetLocalizedResource("Measurement_RectangleDefaultTitle"), _ => DistanceMillimeters.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_DefaultTitleMillimeterFormat, DistanceMillimeters.Value) : DistancePixels.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_DefaultTitlePixelFormat, DistancePixels.Value) : Resources.Measurement_DefaultTitle };
+        public string DisplayTitle => MeasurementType == MeasurementType.Annotation ? GetAnnotationDisplayTitle() : !string.IsNullOrWhiteSpace(Title) ? Title : MeasurementType switch { MeasurementType.Angle => GetLocalizedResource(nameof(Resources.Measurement_AngleDefaultTitle)), MeasurementType.Rectangle => GetLocalizedResource("Measurement_RectangleDefaultTitle"), _ => DistanceMillimeters.HasValue ? string.Format(_displayCulture, GetLocalizedResource(nameof(Resources.Measurement_DefaultTitleMillimeterFormat)), DistanceMillimeters.Value) : DistancePixels.HasValue ? string.Format(_displayCulture, GetLocalizedResource(nameof(Resources.Measurement_DefaultTitlePixelFormat)), DistancePixels.Value) : GetLocalizedResource(nameof(Resources.Measurement_DefaultTitle)) };
 
         /// <summary>Gets or sets the measurement's title.</summary>
         public double? DistanceMillimeters => MeasurementType == MeasurementType.Length && IsComplete && HasPixelSpacing ? CalculateDistance(Point1ImageX, Point1ImageY, Point2ImageX!.Value, Point2ImageY!.Value, PixelSpacingX!.Value, PixelSpacingY!.Value) : null;
@@ -101,7 +102,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         /// <summary>Gets the ellipse major-axis length in the reported unit.</summary>
         public double EllipseMajorAxis => GetEllipseAxisMeasurements().MajorAxis;
 
-        public string EllipseMajorAxisText => string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseAxisFormat"), EllipseMajorAxis, GetEllipseAxisUnitText());
+        public string EllipseMajorAxisText => string.Format(_displayCulture, GetLocalizedResource("Measurement_EllipseAxisFormat"), EllipseMajorAxis, GetEllipseAxisUnitText());
 
         /// <summary>Gets the ellipse maximum pixel value, if available.</summary>
         public double? EllipseMaximum => _ellipseStatistics.HasValues ? _ellipseStatistics.Maximum : null;
@@ -117,21 +118,21 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public double EllipseMinorAxis => GetEllipseAxisMeasurements().MinorAxis;
 
         /// <summary>Gets the ellipse minor axis length in image coordinates.</summary>
-        public string EllipseMinorAxisText => string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseAxisFormat"), EllipseMinorAxis, GetEllipseAxisUnitText());
+        public string EllipseMinorAxisText => string.Format(_displayCulture, GetLocalizedResource("Measurement_EllipseAxisFormat"), EllipseMinorAxis, GetEllipseAxisUnitText());
 
         /// <summary>Gets the ellipse orientation in image coordinates.</summary>
         public double? EllipseOrientationDegrees => MeasurementType == MeasurementType.Ellipse ? _ellipseData?.RotationDegrees : null;
 
-        public string EllipseOrientationText => _ellipseData is null ? string.Empty : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseOrientationFormat"), _ellipseData.RotationDegrees);
+        public string EllipseOrientationText => _ellipseData is null ? string.Empty : string.Format(_displayCulture, GetLocalizedResource("Measurement_EllipseOrientationFormat"), _ellipseData.RotationDegrees);
 
-        public string EllipseOverlayLabelText => _ellipseData is null ? string.Empty : IsSelected ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseOverlaySelectedFormat"), EllipseMajorAxis, EllipseMinorAxis, GetEllipseAxisUnitText(), EllipseOrientationDegrees ?? 0, EllipseAverageText, EllipsePixelCount) : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseOverlayAverageFormat"), EllipseAverageText);
+        public string EllipseOverlayLabelText => _ellipseData is null ? string.Empty : IsSelected ? string.Format(_displayCulture, GetLocalizedResource("Measurement_EllipseOverlaySelectedFormat"), EllipseMajorAxis, EllipseMinorAxis, GetEllipseAxisUnitText(), EllipseOrientationDegrees ?? 0, EllipseAverageText, EllipsePixelCount) : string.Format(_displayCulture, GetLocalizedResource("Measurement_EllipseOverlayAverageFormat"), EllipseAverageText);
 
         /// <summary>Gets the ellipse pixel count.</summary>
         public int EllipsePixelCount => _ellipseStatistics.PixelCount;
 
-        public string EllipseStatisticsDetailsText => HasEllipseStatistics ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseStatisticsDetailsFormat"), EllipsePixelCount, EllipseMinimumText, EllipseMaximumText, EllipseAverageText) : GetLocalizedResource("Measurement_EllipseStatisticsUnavailable");
+        public string EllipseStatisticsDetailsText => HasEllipseStatistics ? string.Format(_displayCulture, GetLocalizedResource("Measurement_EllipseStatisticsDetailsFormat"), EllipsePixelCount, EllipseMinimumText, EllipseMaximumText, EllipseAverageText) : GetLocalizedResource("Measurement_EllipseStatisticsUnavailable");
 
-        public string EllipseSummaryText => _ellipseData is null ? string.Empty : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseSummaryFormat"), EllipseMajorAxisText, EllipseMinorAxisText, EllipseOrientationText, EllipseStatisticsDetailsText);
+        public string EllipseSummaryText => _ellipseData is null ? string.Empty : string.Format(_displayCulture, GetLocalizedResource("Measurement_EllipseSummaryFormat"), EllipseMajorAxisText, EllipseMinorAxisText, EllipseOrientationText, EllipseStatisticsDetailsText);
 
         /// <summary>Gets the measurement's end point's image X coordinate, if applicable.</summary>
         public double? EndImageX => MeasurementType == MeasurementType.Length ? Point2ImageX : null;
@@ -204,7 +205,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         }
 
         /// <summary>Gets the measurement's label text, which displays the angle or distance based on the measurement type.</summary>
-        public string LabelText => MeasurementType == MeasurementType.Ellipse ? EllipseSummaryText : MeasurementType == MeasurementType.Rectangle ? RectangleSummaryText : MeasurementType == MeasurementType.Polygon ? PolygonSummaryText : MeasurementType == MeasurementType.Freehand ? FreehandSummaryText : MeasurementType == MeasurementType.Angle ? AngleDegrees.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_LabelAngleFormat, AngleDegrees.Value) : string.Empty : DistanceMillimeters.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_LabelMillimeterFormat, DistanceMillimeters.Value) : DistancePixels.HasValue ? string.Format(CultureInfo.CurrentCulture, Resources.Measurement_LabelPixelFormat, DistancePixels.Value) : string.Empty;
+        public string LabelText => MeasurementType == MeasurementType.Ellipse ? EllipseSummaryText : MeasurementType == MeasurementType.Rectangle ? RectangleSummaryText : MeasurementType == MeasurementType.Polygon ? PolygonSummaryText : MeasurementType == MeasurementType.Freehand ? FreehandSummaryText : MeasurementType == MeasurementType.Angle ? AngleDegrees.HasValue ? string.Format(_displayCulture, GetLocalizedResource(nameof(Resources.Measurement_LabelAngleFormat)), AngleDegrees.Value) : string.Empty : DistanceMillimeters.HasValue ? string.Format(_displayCulture, GetLocalizedResource(nameof(Resources.Measurement_LabelMillimeterFormat)), DistanceMillimeters.Value) : DistancePixels.HasValue ? string.Format(_displayCulture, GetLocalizedResource(nameof(Resources.Measurement_LabelPixelFormat)), DistancePixels.Value) : string.Empty;
 
         /// <summary>Gets the measurement type, which can be Length, Angle, or Rectangle.</summary>
         public MeasurementType MeasurementType { get; }
@@ -256,7 +257,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public double? PreviewInnerAngleDegrees => MeasurementType == MeasurementType.Angle && VertexImageX.HasValue && VertexImageY.HasValue && HasPreviewPoint && TryCalculateAngle(Point1ImageX, Point1ImageY, VertexImageX.Value, VertexImageY.Value, PreviewPointImageX!.Value, PreviewPointImageY!.Value, PixelSpacingX, PixelSpacingY, out var angle) ? angle : null;
 
         /// <summary>Gets the preview label text, which displays the preview angle or distance based on the measurement type.</summary>
-        public string PreviewLabelText => MeasurementType == MeasurementType.Angle ? PreviewAngleDegrees.HasValue ? string.Format(Resources.Measurement_LabelAngleFormat, PreviewAngleDegrees.Value) : string.Empty : PreviewDistanceMillimeters.HasValue ? string.Format(Resources.Measurement_LabelMillimeterFormat, PreviewDistanceMillimeters.Value) : PreviewDistancePixels.HasValue ? string.Format(Resources.Measurement_LabelPixelFormat, PreviewDistancePixels.Value) : string.Empty;
+        public string PreviewLabelText => MeasurementType == MeasurementType.Angle ? PreviewAngleDegrees.HasValue ? string.Format(GetLocalizedResource(nameof(Resources.Measurement_LabelAngleFormat)), PreviewAngleDegrees.Value) : string.Empty : PreviewDistanceMillimeters.HasValue ? string.Format(GetLocalizedResource(nameof(Resources.Measurement_LabelMillimeterFormat)), PreviewDistanceMillimeters.Value) : PreviewDistancePixels.HasValue ? string.Format(GetLocalizedResource(nameof(Resources.Measurement_LabelPixelFormat)), PreviewDistancePixels.Value) : string.Empty;
 
         /// <summary>Gets the preview point's image X coordinate, if available.</summary>
         public double? PreviewPointImageX
@@ -297,29 +298,29 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public double? PolygonMaximum => _polygonStatistics.HasValues ? _polygonStatistics.Maximum : null;
         public double? PolygonAverage => _polygonStatistics.HasValues ? _polygonStatistics.Average : null;
         public bool HasPolygonStatistics => _polygonStatistics.HasValues;
-        public string PolygonAreaText => string.Format(CultureInfo.CurrentCulture, _polygonStatistics.Unit == PolygonMeasurementUnit.Millimeters ? "{0:F2} mm²" : "{0:F2} px²", PolygonArea);
-        public string PolygonPerimeterText => string.Format(CultureInfo.CurrentCulture, _polygonStatistics.Unit == PolygonMeasurementUnit.Millimeters ? "{0:F2} mm" : "{0:F2} px", PolygonPerimeter);
-        public string PolygonMinimumText => PolygonMinimum?.ToString("F2", CultureInfo.CurrentCulture) ?? "-";
-        public string PolygonMaximumText => PolygonMaximum?.ToString("F2", CultureInfo.CurrentCulture) ?? "-";
-        public string PolygonAverageText => PolygonAverage?.ToString("F2", CultureInfo.CurrentCulture) ?? "-";
+        public string PolygonAreaText => string.Format(_displayCulture, _polygonStatistics.Unit == PolygonMeasurementUnit.Millimeters ? "{0:F2} mm²" : "{0:F2} px²", PolygonArea);
+        public string PolygonPerimeterText => string.Format(_displayCulture, _polygonStatistics.Unit == PolygonMeasurementUnit.Millimeters ? "{0:F2} mm" : "{0:F2} px", PolygonPerimeter);
+        public string PolygonMinimumText => PolygonMinimum?.ToString("F2", _displayCulture) ?? "-";
+        public string PolygonMaximumText => PolygonMaximum?.ToString("F2", _displayCulture) ?? "-";
+        public string PolygonAverageText => PolygonAverage?.ToString("F2", _displayCulture) ?? "-";
         public string PolygonSummaryText => _polygonData is null ? string.Empty : $"{PolygonAreaText}, {PolygonPerimeterText}, n={PolygonPixelCount}, min={PolygonMinimumText}, max={PolygonMaximumText}, avg={PolygonAverageText}";
 
         public RectangleMeasurementData? RectangleData => _rectangleData?.CreateValidatedCopy();
 
         /// <summary>Gets the rectangle's dimensions and orientation as a formatted string, in either millimeters or pixels based on pixel spacing availability.</summary>
-        public string RectangleDimensionsText => _rectangleData is null ? string.Empty : HasPixelSpacing ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleDimensionsMmFormat"), _rectangleData.Width * PixelSpacingX!.Value, _rectangleData.Height * PixelSpacingY!.Value, _rectangleData.RotationDegrees) : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleDimensionsPxFormat"), _rectangleData.Width, _rectangleData.Height, _rectangleData.RotationDegrees);
+        public string RectangleDimensionsText => _rectangleData is null ? string.Empty : HasPixelSpacing ? string.Format(_displayCulture, GetLocalizedResource("Measurement_RectangleDimensionsMmFormat"), _rectangleData.Width * PixelSpacingX!.Value, _rectangleData.Height * PixelSpacingY!.Value, _rectangleData.RotationDegrees) : string.Format(_displayCulture, GetLocalizedResource("Measurement_RectangleDimensionsPxFormat"), _rectangleData.Width, _rectangleData.Height, _rectangleData.RotationDegrees);
 
         /// <summary>Gets the rectangle's height in pixels, if available.</summary>
         public double RectangleHeight => _rectangleData?.Height ?? 0;
 
         /// <summary>Gets the rectangle's height as a formatted string, in either millimeters or pixels based on pixel spacing availability.</summary>
-        public string RectangleHeightText => _rectangleData is null ? string.Empty : HasPixelSpacing ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleDimensionMmFormat"), _rectangleData.Height * PixelSpacingY!.Value) : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleDimensionPxFormat"), _rectangleData.Height);
+        public string RectangleHeightText => _rectangleData is null ? string.Empty : HasPixelSpacing ? string.Format(_displayCulture, GetLocalizedResource("Measurement_RectangleDimensionMmFormat"), _rectangleData.Height * PixelSpacingY!.Value) : string.Format(_displayCulture, GetLocalizedResource("Measurement_RectangleDimensionPxFormat"), _rectangleData.Height);
 
         /// <summary>Gets the rectangle center's image position as a formatted string, with the top-left pixel center at (0,0).</summary>
-        public string RectangleImagePositionXText => RectangleCenterImageX.HasValue ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleImagePositionFormat"), RectangleCenterImageX.Value) : string.Empty;
+        public string RectangleImagePositionXText => RectangleCenterImageX.HasValue ? string.Format(_displayCulture, GetLocalizedResource("Measurement_RectangleImagePositionFormat"), RectangleCenterImageX.Value) : string.Empty;
 
         /// <summary>Gets the rectangle center's image position as a formatted string, with the top-left pixel center at (0,0).</summary>
-        public string RectangleImagePositionYText => RectangleCenterImageY.HasValue ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleImagePositionFormat"), RectangleCenterImageY.Value) : string.Empty;
+        public string RectangleImagePositionYText => RectangleCenterImageY.HasValue ? string.Format(_displayCulture, GetLocalizedResource("Measurement_RectangleImagePositionFormat"), RectangleCenterImageY.Value) : string.Empty;
 
         /// <summary>Gets the rectangle's maximum pixel value, if available.</summary>
         public double? RectangleMaximum => _rectangleStatistics.HasValues ? _rectangleStatistics.Maximum : null;
@@ -337,7 +338,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public double? RectangleOrientationDegrees => MeasurementType == MeasurementType.Rectangle ? _rectangleData?.RotationDegrees : null;
 
         /// <summary>Gets the rectangle's orientation as a formatted string, in degrees.</summary>
-        public string RectangleOrientationText => _rectangleData is null ? string.Empty : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleOrientationFormat"), _rectangleData.RotationDegrees);
+        public string RectangleOrientationText => _rectangleData is null ? string.Empty : string.Format(_displayCulture, GetLocalizedResource("Measurement_RectangleOrientationFormat"), _rectangleData.RotationDegrees);
 
         /// <summary>Gets a formatted string for the rectangle overlay label, which includes the rectangle's dimensions, orientation, center position, and average pixel value if available.</summary>
         public string RectangleOverlayLabelText
@@ -345,7 +346,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             get
             {
                 if (_rectangleData is null) return string.Empty;
-                if (!IsSelected) return string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleOverlayAverageFormat"), RectangleAverageText);
+                if (!IsSelected) return string.Format(_displayCulture, GetLocalizedResource("Measurement_RectangleOverlayAverageFormat"), RectangleAverageText);
 
                 double width = RectangleWidth * (HasPixelSpacing ? PixelSpacingX!.Value : 1);
                 double height = RectangleHeight * (HasPixelSpacing ? PixelSpacingY!.Value : 1);
@@ -356,16 +357,16 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 {
                     return RectangleEditMode switch
                     {
-                        RectangleInteractionMode.Move => string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleOverlayEditingMoveFormat"), RectangleCenterImageX ?? 0.0, RectangleCenterImageY ?? 0.0),
-                        RectangleInteractionMode.Resize => string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleOverlayEditingResizeFormat"), width, height, unit),
-                        RectangleInteractionMode.Rotate => string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleOverlayEditingRotateFormat"), orientation),
+                        RectangleInteractionMode.Move => string.Format(_displayCulture, GetLocalizedResource("Measurement_RectangleOverlayEditingMoveFormat"), RectangleCenterImageX ?? 0.0, RectangleCenterImageY ?? 0.0),
+                        RectangleInteractionMode.Resize => string.Format(_displayCulture, GetLocalizedResource("Measurement_RectangleOverlayEditingResizeFormat"), width, height, unit),
+                        RectangleInteractionMode.Rotate => string.Format(_displayCulture, GetLocalizedResource("Measurement_RectangleOverlayEditingRotateFormat"), orientation),
                         _ => string.Empty
                     };
                 }
 
                 return HasRectangleStatistics
-                    ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleOverlaySelectedFormat"), width, height, unit, orientation, RectangleAverageText, RectanglePixelCount)
-                    : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleOverlaySelectedUnavailableFormat"), width, height, unit, orientation, GetLocalizedResource("Measurement_RectangleStatisticsUnavailable"));
+                    ? string.Format(_displayCulture, GetLocalizedResource("Measurement_RectangleOverlaySelectedFormat"), width, height, unit, orientation, RectangleAverageText, RectanglePixelCount)
+                    : string.Format(_displayCulture, GetLocalizedResource("Measurement_RectangleOverlaySelectedUnavailableFormat"), width, height, unit, orientation, GetLocalizedResource("Measurement_RectangleStatisticsUnavailable"));
             }
         }
 
@@ -373,16 +374,16 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public int RectanglePixelCount => _rectangleStatistics.PixelCount;
 
         /// <summary>Gets the rectangle's statistics details as a formatted string, including pixel count, minimum, maximum, and average values if available.</summary>
-        public string RectangleStatisticsDetailsText => HasRectangleStatistics ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleStatisticsDetailsFormat"), RectanglePixelCount, RectangleMinimumText, RectangleMaximumText, RectangleAverageText) : GetLocalizedResource("Measurement_RectangleStatisticsUnavailable");
+        public string RectangleStatisticsDetailsText => HasRectangleStatistics ? string.Format(_displayCulture, GetLocalizedResource("Measurement_RectangleStatisticsDetailsFormat"), RectanglePixelCount, RectangleMinimumText, RectangleMaximumText, RectangleAverageText) : GetLocalizedResource("Measurement_RectangleStatisticsUnavailable");
 
         /// <summary>Gets a formatted string for the rectangle summary, which includes the rectangle's dimensions and average pixel value if available.</summary>
-        public string RectangleSummaryText => _rectangleData is null ? string.Empty : $"{RectangleDimensionsText}{Environment.NewLine}{(HasRectangleStatistics ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleAverageSummaryFormat"), RectangleAverageText) : GetLocalizedResource("Measurement_RectangleStatisticsUnavailable"))}";
+        public string RectangleSummaryText => _rectangleData is null ? string.Empty : $"{RectangleDimensionsText}{Environment.NewLine}{(HasRectangleStatistics ? string.Format(_displayCulture, GetLocalizedResource("Measurement_RectangleAverageSummaryFormat"), RectangleAverageText) : GetLocalizedResource("Measurement_RectangleStatisticsUnavailable"))}";
 
         /// <summary>Gets the rectangle's width in pixels, if available.</summary>
         public double RectangleWidth => _rectangleData?.Width ?? 0;
 
         /// <summary>Gets the rectangle's dimensions as a formatted string, in either millimeters or pixels based on pixel spacing availability.</summary>
-        public string RectangleWidthText => _rectangleData is null ? string.Empty : HasPixelSpacing ? string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleDimensionMmFormat"), _rectangleData.Width * PixelSpacingX!.Value) : string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleDimensionPxFormat"), _rectangleData.Width);
+        public string RectangleWidthText => _rectangleData is null ? string.Empty : HasPixelSpacing ? string.Format(_displayCulture, GetLocalizedResource("Measurement_RectangleDimensionMmFormat"), _rectangleData.Width * PixelSpacingX!.Value) : string.Format(_displayCulture, GetLocalizedResource("Measurement_RectangleDimensionPxFormat"), _rectangleData.Width);
 
         /// <summary>Gets the measurement's reflex angle in degrees, if applicable.</summary>
         public double? ReflexAngleDegrees => InnerAngleDegrees is double innerAngle ? 360.0 - innerAngle : null;
@@ -863,7 +864,56 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         private static Point2D CreatePoint(double x, double y) => new() { X = x, Y = y };
 
-        private static string GetLocalizedResource(string key) => Resources.ResourceManager.GetString(key, CultureInfo.CurrentUICulture) ?? throw new InvalidOperationException($"The imaging resource '{key}' is missing.");
+        internal void ApplyDisplayCulture(CultureInfo culture)
+        {
+            ArgumentNullException.ThrowIfNull(culture);
+            if (_displayCulture.Name == culture.Name) return;
+            _displayCulture = culture;
+            // Only calculated presentation values change. No geometry, timestamp or session mutation.
+            RaisePropertyChanged(nameof(AnnotationText));
+            RaisePropertyChanged(nameof(DisplayTitle));
+            RaisePropertyChanged(nameof(EllipseAverageText));
+            RaisePropertyChanged(nameof(EllipseMajorAxisText));
+            RaisePropertyChanged(nameof(EllipseMaximumText));
+            RaisePropertyChanged(nameof(EllipseMinimumText));
+            RaisePropertyChanged(nameof(EllipseMinorAxisText));
+            RaisePropertyChanged(nameof(EllipseOrientationText));
+            RaisePropertyChanged(nameof(EllipseOverlayLabelText));
+            RaisePropertyChanged(nameof(EllipseStatisticsDetailsText));
+            RaisePropertyChanged(nameof(EllipseSummaryText));
+            RaisePropertyChanged(nameof(EquivalentCircularDiameterText));
+            RaisePropertyChanged(nameof(FreehandAreaText));
+            RaisePropertyChanged(nameof(FreehandAverageText));
+            RaisePropertyChanged(nameof(FreehandMaximumText));
+            RaisePropertyChanged(nameof(FreehandMinimumText));
+            RaisePropertyChanged(nameof(FreehandPerimeterText));
+            RaisePropertyChanged(nameof(FreehandSummaryText));
+            RaisePropertyChanged(nameof(LabelText));
+            RaisePropertyChanged(nameof(MaximumDiameterText));
+            RaisePropertyChanged(nameof(MeanDiameterText));
+            RaisePropertyChanged(nameof(MinimumDiameterText));
+            RaisePropertyChanged(nameof(PolygonAreaText));
+            RaisePropertyChanged(nameof(PolygonAverageText));
+            RaisePropertyChanged(nameof(PolygonMaximumText));
+            RaisePropertyChanged(nameof(PolygonMinimumText));
+            RaisePropertyChanged(nameof(PolygonPerimeterText));
+            RaisePropertyChanged(nameof(PolygonSummaryText));
+            RaisePropertyChanged(nameof(PreviewLabelText));
+            RaisePropertyChanged(nameof(RectangleAverageText));
+            RaisePropertyChanged(nameof(RectangleDimensionsText));
+            RaisePropertyChanged(nameof(RectangleHeightText));
+            RaisePropertyChanged(nameof(RectangleImagePositionXText));
+            RaisePropertyChanged(nameof(RectangleImagePositionYText));
+            RaisePropertyChanged(nameof(RectangleMaximumText));
+            RaisePropertyChanged(nameof(RectangleMinimumText));
+            RaisePropertyChanged(nameof(RectangleOrientationText));
+            RaisePropertyChanged(nameof(RectangleOverlayLabelText));
+            RaisePropertyChanged(nameof(RectangleStatisticsDetailsText));
+            RaisePropertyChanged(nameof(RectangleSummaryText));
+            RaisePropertyChanged(nameof(RectangleWidthText));
+        }
+
+        private string GetLocalizedResource(string key) => Resources.ResourceManager.GetString(key, _displayCulture) ?? throw new InvalidOperationException($"The imaging resource '{key}' is missing.");
 
         private static DateTime NormalizeUtc(DateTime value) => value.Kind == DateTimeKind.Utc ? value : value.ToUniversalTime();
 
@@ -930,9 +980,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private static void ValidatePoint(Point2D point, string parameterName)
         { ArgumentNullException.ThrowIfNull(point, parameterName); ValidateCoordinates(point.X, point.Y); }
 
-        private string FormatEllipseStatistic(double value) => string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_EllipseStatisticValueFormat"), value, _ellipseStatisticsIsCt ? GetLocalizedResource("Measurement_UnitHu") : string.Empty).TrimEnd();
+        private string FormatEllipseStatistic(double value) => string.Format(_displayCulture, GetLocalizedResource("Measurement_EllipseStatisticValueFormat"), value, _ellipseStatisticsIsCt ? GetLocalizedResource("Measurement_UnitHu") : string.Empty).TrimEnd();
 
-        private string FormatStatistic(double value) => string.Format(CultureInfo.CurrentCulture, GetLocalizedResource("Measurement_RectangleStatisticValueFormat"), value, _rectangleStatisticsIsCt ? GetLocalizedResource("Measurement_UnitHu") : string.Empty).TrimEnd();
+        private string FormatStatistic(double value) => string.Format(_displayCulture, GetLocalizedResource("Measurement_RectangleStatisticValueFormat"), value, _rectangleStatisticsIsCt ? GetLocalizedResource("Measurement_UnitHu") : string.Empty).TrimEnd();
 
         private EllipseAxisMeasurements GetEllipseAxisMeasurements()
         {

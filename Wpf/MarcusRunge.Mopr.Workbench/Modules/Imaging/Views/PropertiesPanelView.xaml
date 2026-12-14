@@ -9,6 +9,7 @@
              xmlns:primitives="clr-namespace:System.Windows.Controls.Primitives;assembly=PresentationFramework"
              xmlns:prism="http://prismlibrary.com/"
              xmlns:properties="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.Properties"
+             xmlns:converters="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.Converters"
              xmlns:localization="clr-namespace:MarcusRunge.Mopr.Workbench.Core.Localization;assembly=MarcusRunge.Mopr.Workbench.Core"
              xmlns:viewmodels="clr-namespace:MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -16,6 +17,7 @@
              mc:Ignorable="d"
              prism:ViewModelLocator.AutoWireViewModel="True">
     <UserControl.Resources>
+        <converters:MeasurementTitleCultureConverter x:Key="MeasurementTitleCultureConverter" />
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
         <loc:EnumDescriptionValueConverter x:Key="EnumDescriptionValueConverter" />
 
@@ -374,12 +376,18 @@
                                                         <RowDefinition Height="Auto" />
                                                     </Grid.RowDefinitions>
 
-                                                    <TextBlock Text="{Binding DisplayTitle}"
-                                                               Foreground="#DDE5EC"
+                                                    <TextBlock Foreground="#DDE5EC"
                                                                FontSize="12"
                                                                FontWeight="SemiBold"
                                                                TextTrimming="CharacterEllipsis"
-                                                               ToolTip="{Binding DisplayTitle}" />
+                                                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}">
+                                                        <TextBlock.Text>
+                                                            <MultiBinding Converter="{StaticResource MeasurementTitleCultureConverter}">
+                                                                <Binding />
+                                                                <Binding Path="CurrentCulture" Source="{StaticResource MoprApplicationLocalizationSource}" />
+                                                            </MultiBinding>
+                                                        </TextBlock.Text>
+                                                    </TextBlock>
 
                                                     <TextBlock Grid.Row="1"
                                                                Text="{Binding LabelText}"
