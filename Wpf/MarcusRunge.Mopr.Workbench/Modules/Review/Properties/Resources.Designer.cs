@@ -151,6 +151,15 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.Properties {
         }
         
         /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Not assigned ähnelt.
+        /// </summary>
+        public static string Review_NotAssigned {
+            get {
+                return ResourceManager.GetString("Review_NotAssigned", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die posts ähnelt.
         /// </summary>
         public static string Review_Posts {
@@ -228,6 +237,123 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.Properties {
         public static string Review_ShowInSeries {
             get {
                 return ResourceManager.GetString("Review_ShowInSeries", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die History ähnelt.
+        /// </summary>
+        public static string Review_Timeline {
+            get {
+                return ResourceManager.GetString("Review_Timeline", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Assignee changed ähnelt.
+        /// </summary>
+        public static string Review_TimelineAssigneeChanged {
+            get {
+                return ResourceManager.GetString("Review_TimelineAssigneeChanged", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Comment added ähnelt.
+        /// </summary>
+        public static string Review_TimelineCommentAdded {
+            get {
+                return ResourceManager.GetString("Review_TimelineCommentAdded", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Review created ähnelt.
+        /// </summary>
+        public static string Review_TimelineCreated {
+            get {
+                return ResourceManager.GetString("Review_TimelineCreated", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Response deadline changed ähnelt.
+        /// </summary>
+        public static string Review_TimelineDueDateChanged {
+            get {
+                return ResourceManager.GetString("Review_TimelineDueDateChanged", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die No activity yet. ähnelt.
+        /// </summary>
+        public static string Review_TimelineEmpty {
+            get {
+                return ResourceManager.GetString("Review_TimelineEmpty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Removed from My Reviews ähnelt.
+        /// </summary>
+        public static string Review_TimelineFollowingDisabled {
+            get {
+                return ResourceManager.GetString("Review_TimelineFollowingDisabled", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Added to My Reviews ähnelt.
+        /// </summary>
+        public static string Review_TimelineFollowingEnabled {
+            get {
+                return ResourceManager.GetString("Review_TimelineFollowingEnabled", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Priority changed ähnelt.
+        /// </summary>
+        public static string Review_TimelinePriorityChanged {
+            get {
+                return ResourceManager.GetString("Review_TimelinePriorityChanged", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Response requirement changed ähnelt.
+        /// </summary>
+        public static string Review_TimelineResponseRequested {
+            get {
+                return ResourceManager.GetString("Review_TimelineResponseRequested", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Status changed ähnelt.
+        /// </summary>
+        public static string Review_TimelineStateChanged {
+            get {
+                return ResourceManager.GetString("Review_TimelineStateChanged", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die Review updated ähnelt.
+        /// </summary>
+        public static string Review_TimelineUpdated {
+            get {
+                return ResourceManager.GetString("Review_TimelineUpdated", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Sucht eine lokalisierte Zeichenfolge, die User ähnelt.
+        /// </summary>
+        public static string Review_User {
+            get {
+                return ResourceManager.GetString("Review_User", resourceCulture);
             }
         }
         
@@ -409,45 +535,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.Properties {
             get {
                 return ResourceManager.GetString("ReviewCenter_User", resourceCulture);
             }
-        }
-        public static string Review_Timeline {
-            get { return ResourceManager.GetString("Review_Timeline", resourceCulture); }
-        }
-        public static string Review_TimelineEmpty {
-            get { return ResourceManager.GetString("Review_TimelineEmpty", resourceCulture); }
-        }
-        public static string Review_TimelineCreated {
-            get { return ResourceManager.GetString("Review_TimelineCreated", resourceCulture); }
-        }
-        public static string Review_TimelineCommentAdded {
-            get { return ResourceManager.GetString("Review_TimelineCommentAdded", resourceCulture); }
-        }
-        public static string Review_TimelineAssigneeChanged {
-            get { return ResourceManager.GetString("Review_TimelineAssigneeChanged", resourceCulture); }
-        }
-        public static string Review_TimelinePriorityChanged {
-            get { return ResourceManager.GetString("Review_TimelinePriorityChanged", resourceCulture); }
-        }
-        public static string Review_TimelineResponseRequested {
-            get { return ResourceManager.GetString("Review_TimelineResponseRequested", resourceCulture); }
-        }
-        public static string Review_TimelineDueDateChanged {
-            get { return ResourceManager.GetString("Review_TimelineDueDateChanged", resourceCulture); }
-        }
-        public static string Review_TimelineStateChanged {
-            get { return ResourceManager.GetString("Review_TimelineStateChanged", resourceCulture); }
-        }
-        public static string Review_TimelineFollowingEnabled {
-            get { return ResourceManager.GetString("Review_TimelineFollowingEnabled", resourceCulture); }
-        }
-        public static string Review_TimelineFollowingDisabled {
-            get { return ResourceManager.GetString("Review_TimelineFollowingDisabled", resourceCulture); }
-        }
-        public static string Review_TimelineUpdated {
-            get { return ResourceManager.GetString("Review_TimelineUpdated", resourceCulture); }
-        }
-        public static string Review_NotAssigned {
-            get { return ResourceManager.GetString("Review_NotAssigned", resourceCulture); }
         }
     }
 }
