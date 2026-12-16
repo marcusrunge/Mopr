@@ -1,3 +1,4 @@
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Modules.Setup.Properties;
@@ -344,9 +345,11 @@ public sealed class UserAdministrationViewModelTests
             if (reloadedUsers is null) UserAdministration.Setup(service => service.GetAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync(users);
             else UserAdministration.SetupSequence(service => service.GetAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync(users).ReturnsAsync(reloadedUsers);
             Application.SetupGet(application => application.UserAdministration).Returns(UserAdministration.Object);
-            ViewModel = new UserAdministrationViewModel(Application.Object, LifetimeService.Object);
+            CultureService.SetupGet(service => service.CurrentCulture).Returns(System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+            ViewModel = new UserAdministrationViewModel(Application.Object, LifetimeService.Object, CultureService.Object);
         }
 
+        internal Mock<IApplicationCultureService> CultureService { get; } = new();
         internal Mock<IApplication> Application { get; } = new(MockBehavior.Strict);
         internal Mock<ILifetimeService> LifetimeService { get; } = new(MockBehavior.Strict);
         internal Mock<IUserAdministrationService> UserAdministration { get; } = new(MockBehavior.Strict);

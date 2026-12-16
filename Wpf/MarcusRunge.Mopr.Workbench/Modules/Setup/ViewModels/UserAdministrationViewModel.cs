@@ -1,3 +1,6 @@
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+using System.Windows;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Modules.Setup.Properties;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts;
@@ -20,6 +23,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels;
 public sealed class UserAdministrationViewModel : BindableBase
 {
     private readonly IUserAdministrationService _administrationService;
+    private readonly IApplicationCultureService _cultureService;
+    private string? _statusResourceKey;
     private readonly CancellationToken _applicationStopping;
     private string _academicTitle = string.Empty, _firstName = string.Empty, _lastName = string.Empty, _loginName = string.Empty, _middleName = string.Empty, _personnelNumber = string.Empty, _securityIdentifier = string.Empty, _shortName = string.Empty, _statusText = string.Empty, _suffix = string.Empty;
     private DelegateCommand? _beginRemoveCommand, _cancelCreateCommand, _cancelRemoveCommand, _confirmRemoveCommand, _discardCommand, _newCommand, _reloadCommand, _saveCommand;
@@ -29,11 +34,13 @@ public sealed class UserAdministrationViewModel : BindableBase
     /// <summary>
     /// Initializes a new instance of the <see cref="UserAdministrationViewModel"/> class.
     /// </summary>
-    public UserAdministrationViewModel(IApplication application, ILifetimeService lifetimeService)
+    public UserAdministrationViewModel(IApplication application, ILifetimeService lifetimeService, IApplicationCultureService cultureService)
     {
         _administrationService = (application ?? throw new ArgumentNullException(nameof(application))).UserAdministration ?? throw new InvalidOperationException("The user-administration service has not been initialized.");
         ArgumentNullException.ThrowIfNull(lifetimeService);
         _applicationStopping = lifetimeService.ApplicationStopping;
+        _cultureService = cultureService ?? throw new ArgumentNullException(nameof(cultureService));
+        WeakEventManager<IApplicationCultureService, ApplicationCultureChangedEventArgs>.AddHandler(_cultureService, nameof(IApplicationCultureService.CultureChanged), OnCultureChanged);
         _ = LoadUsersAsync(_applicationStopping);
     }
 
@@ -114,7 +121,7 @@ public sealed class UserAdministrationViewModel : BindableBase
 
     public string ShortName
     { get => _shortName; set { if (!SetProperty(ref _shortName, value ?? string.Empty)) return; OnEditorChanged(); } }
-    public string StatusText { get => _statusText; private set => SetProperty(ref _statusText, value); }
+    public string StatusText { get => _statusText; private set { _statusResourceKey = null; SetProperty(ref _statusText, value); } }
     public string Suffix
     { get => _suffix; set { if (!SetProperty(ref _suffix, value ?? string.Empty)) return; OnEditorChanged(); } }
     public ObservableCollection<UserAdministrationItemViewModel> Users { get; } = [];
@@ -149,7 +156,7 @@ public sealed class UserAdministrationViewModel : BindableBase
     private void ExecuteCancelRemove()
     {
         IsRemoveConfirmationVisible = false;
-        StatusText = Resources.UserAdministration_RemovalCanceled;
+        SetLocalizedStatus(nameof(Resources.UserAdministration_RemovalCanceled));
     }
 
     private void ExecuteCancelCreate()
@@ -161,13 +168,13 @@ public sealed class UserAdministrationViewModel : BindableBase
         _selectedUser = user;
         RaisePropertyChanged(nameof(SelectedUser));
         ApplySelection(user);
-        StatusText = Resources.UserAdministration_CreationCanceled;
+        SetLocalizedStatus(nameof(Resources.UserAdministration_CreationCanceled));
     }
 
     private void ExecuteDiscard()
     {
         ApplySelection(SelectedUser);
-        StatusText = Resources.UserAdministration_ChangesDiscarded;
+        SetLocalizedStatus(nameof(Resources.UserAdministration_ChangesDiscarded));
     }
 
     private void ExecuteNew()
@@ -181,38 +188,52 @@ public sealed class UserAdministrationViewModel : BindableBase
         _selectedUser = _creationPreview;
         RaisePropertyChanged(nameof(SelectedUser));
         RaiseEditorProperties();
-        StatusText = Resources.UserAdministration_NewInstructions;
+        SetLocalizedStatus(nameof(Resources.UserAdministration_NewInstructions));
     }
 
     private void ExecuteReload() => _ = LoadUsersAsync(_applicationStopping, SelectedUser?.Id);
 
     private async void ExecuteSave() => await SaveAsync(_applicationStopping);
 
+    private string Localize(string key) => Resources.ResourceManager.GetString(key, _cultureService.CurrentCulture) ?? throw new InvalidOperationException($"Missing user-administration resource '{key}'.");
+
+    private void SetLocalizedStatus(string key)
+    {
+        _statusResourceKey = key;
+        SetProperty(ref _statusText, Localize(key), nameof(StatusText));
+    }
+
+    private void OnCultureChanged(object? sender, ApplicationCultureChangedEventArgs e)
+    {
+        // Reproject only the visible status. Do not modify editor fields or execute administration commands.
+        if (_statusResourceKey is not null) SetProperty(ref _statusText, Localize(_statusResourceKey), nameof(StatusText));
+    }
+
     private static string GetCreateStatusText(UserAdministrationCreateStatus status) => status switch
     {
-        UserAdministrationCreateStatus.SystemUserReserved => Resources.UserAdministration_SystemUserReserved,
-        UserAdministrationCreateStatus.DuplicateLoginName => Resources.UserAdministration_DuplicateLoginName,
-        UserAdministrationCreateStatus.DuplicateSecurityIdentifier => Resources.UserAdministration_DuplicateSecurityIdentifier,
-        UserAdministrationCreateStatus.DuplicatePersonnelNumber => Resources.UserAdministration_DuplicatePersonnelNumber,
-        UserAdministrationCreateStatus.Unauthorized => Resources.UserAdministration_Unauthorized,
-        UserAdministrationCreateStatus.ValidationFailed => Resources.UserAdministration_ValidationFailed,
-        UserAdministrationCreateStatus.Conflict => Resources.UserAdministration_CreateConflict,
-        UserAdministrationCreateStatus.Failed or UserAdministrationCreateStatus.NotStarted or UserAdministrationCreateStatus.Completed or _ => Resources.UserAdministration_CreateFailed
+        UserAdministrationCreateStatus.SystemUserReserved => nameof(Resources.UserAdministration_SystemUserReserved),
+        UserAdministrationCreateStatus.DuplicateLoginName => nameof(Resources.UserAdministration_DuplicateLoginName),
+        UserAdministrationCreateStatus.DuplicateSecurityIdentifier => nameof(Resources.UserAdministration_DuplicateSecurityIdentifier),
+        UserAdministrationCreateStatus.DuplicatePersonnelNumber => nameof(Resources.UserAdministration_DuplicatePersonnelNumber),
+        UserAdministrationCreateStatus.Unauthorized => nameof(Resources.UserAdministration_Unauthorized),
+        UserAdministrationCreateStatus.ValidationFailed => nameof(Resources.UserAdministration_ValidationFailed),
+        UserAdministrationCreateStatus.Conflict => nameof(Resources.UserAdministration_CreateConflict),
+        UserAdministrationCreateStatus.Failed or UserAdministrationCreateStatus.NotStarted or UserAdministrationCreateStatus.Completed or _ => nameof(Resources.UserAdministration_CreateFailed)
     };
 
     private static string GetUpdateStatusText(UserAdministrationUpdateStatus status) => status switch
     {
-        UserAdministrationUpdateStatus.NotFound => Resources.UserAdministration_NotFound,
-        UserAdministrationUpdateStatus.Conflict => Resources.UserAdministration_Conflict,
-        UserAdministrationUpdateStatus.SystemUserProtected => Resources.UserAdministration_SystemUserProtected,
-        UserAdministrationUpdateStatus.SelfDeactivationNotAllowed => Resources.UserAdministration_SelfDeactivationNotAllowed,
-        UserAdministrationUpdateStatus.SelfModificationNotAllowed => Resources.UserAdministration_SelfModificationNotAllowed,
-        UserAdministrationUpdateStatus.DuplicateLoginName => Resources.UserAdministration_DuplicateLoginName,
-        UserAdministrationUpdateStatus.DuplicateSecurityIdentifier => Resources.UserAdministration_DuplicateSecurityIdentifier,
-        UserAdministrationUpdateStatus.DuplicatePersonnelNumber => Resources.UserAdministration_DuplicatePersonnelNumber,
-        UserAdministrationUpdateStatus.Unauthorized => Resources.UserAdministration_Unauthorized,
-        UserAdministrationUpdateStatus.ValidationFailed => Resources.UserAdministration_ValidationFailed,
-        UserAdministrationUpdateStatus.Failed or UserAdministrationUpdateStatus.NotStarted or UserAdministrationUpdateStatus.Completed or _ => Resources.UserAdministration_SaveFailed
+        UserAdministrationUpdateStatus.NotFound => nameof(Resources.UserAdministration_NotFound),
+        UserAdministrationUpdateStatus.Conflict => nameof(Resources.UserAdministration_Conflict),
+        UserAdministrationUpdateStatus.SystemUserProtected => nameof(Resources.UserAdministration_SystemUserProtected),
+        UserAdministrationUpdateStatus.SelfDeactivationNotAllowed => nameof(Resources.UserAdministration_SelfDeactivationNotAllowed),
+        UserAdministrationUpdateStatus.SelfModificationNotAllowed => nameof(Resources.UserAdministration_SelfModificationNotAllowed),
+        UserAdministrationUpdateStatus.DuplicateLoginName => nameof(Resources.UserAdministration_DuplicateLoginName),
+        UserAdministrationUpdateStatus.DuplicateSecurityIdentifier => nameof(Resources.UserAdministration_DuplicateSecurityIdentifier),
+        UserAdministrationUpdateStatus.DuplicatePersonnelNumber => nameof(Resources.UserAdministration_DuplicatePersonnelNumber),
+        UserAdministrationUpdateStatus.Unauthorized => nameof(Resources.UserAdministration_Unauthorized),
+        UserAdministrationUpdateStatus.ValidationFailed => nameof(Resources.UserAdministration_ValidationFailed),
+        UserAdministrationUpdateStatus.Failed or UserAdministrationUpdateStatus.NotStarted or UserAdministrationUpdateStatus.Completed or _ => nameof(Resources.UserAdministration_SaveFailed)
     };
 
     private async Task LoadUsersAsync(CancellationToken cancellationToken, int? selectedUserId = null)
@@ -220,7 +241,7 @@ public sealed class UserAdministrationViewModel : BindableBase
         try
         {
             IsBusy = true;
-            StatusText = Resources.UserAdministration_Loading;
+            SetLocalizedStatus(nameof(Resources.UserAdministration_Loading));
             var summaries = await _administrationService.GetAllAsync(cancellationToken).ConfigureAwait(true);
             Users.Clear();
             _creationPreview = null;
@@ -231,10 +252,10 @@ public sealed class UserAdministrationViewModel : BindableBase
             IsRemoveConfirmationVisible = false;
             IsCreating = false;
             ApplySelection(_selectedUser);
-            StatusText = Users.Count == 0 ? Resources.UserAdministration_NoUsers : string.Empty;
+            if (Users.Count == 0) SetLocalizedStatus(nameof(Resources.UserAdministration_NoUsers)); else StatusText = string.Empty;
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { StatusText = Resources.UserAdministration_Canceled; }
-        catch { StatusText = Resources.UserAdministration_LoadFailed; }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { SetLocalizedStatus(nameof(Resources.UserAdministration_Canceled)); }
+        catch { SetLocalizedStatus(nameof(Resources.UserAdministration_LoadFailed)); }
         finally { IsBusy = false; }
     }
 
@@ -301,14 +322,14 @@ public sealed class UserAdministrationViewModel : BindableBase
 
     private static string GetDeleteStatusText(UserAdministrationDeleteStatus status) => status switch
     {
-        UserAdministrationDeleteStatus.NotFound => Resources.UserAdministration_NotFound,
-        UserAdministrationDeleteStatus.Conflict => Resources.UserAdministration_DeleteConflict,
-        UserAdministrationDeleteStatus.SystemUserProtected => Resources.UserAdministration_SystemUserProtected,
-        UserAdministrationDeleteStatus.CurrentUserProtected => Resources.UserAdministration_CurrentUserProtected,
-        UserAdministrationDeleteStatus.InUse => Resources.UserAdministration_InUse,
-        UserAdministrationDeleteStatus.Unauthorized => Resources.UserAdministration_Unauthorized,
-        UserAdministrationDeleteStatus.ValidationFailed => Resources.UserAdministration_ValidationFailed,
-        UserAdministrationDeleteStatus.Failed or UserAdministrationDeleteStatus.NotStarted or UserAdministrationDeleteStatus.Completed or _ => Resources.UserAdministration_DeleteFailed
+        UserAdministrationDeleteStatus.NotFound => nameof(Resources.UserAdministration_NotFound),
+        UserAdministrationDeleteStatus.Conflict => nameof(Resources.UserAdministration_DeleteConflict),
+        UserAdministrationDeleteStatus.SystemUserProtected => nameof(Resources.UserAdministration_SystemUserProtected),
+        UserAdministrationDeleteStatus.CurrentUserProtected => nameof(Resources.UserAdministration_CurrentUserProtected),
+        UserAdministrationDeleteStatus.InUse => nameof(Resources.UserAdministration_InUse),
+        UserAdministrationDeleteStatus.Unauthorized => nameof(Resources.UserAdministration_Unauthorized),
+        UserAdministrationDeleteStatus.ValidationFailed => nameof(Resources.UserAdministration_ValidationFailed),
+        UserAdministrationDeleteStatus.Failed or UserAdministrationDeleteStatus.NotStarted or UserAdministrationDeleteStatus.Completed or _ => nameof(Resources.UserAdministration_DeleteFailed)
     };
 
     private async Task RemoveAsync(CancellationToken cancellationToken)
@@ -319,15 +340,15 @@ public sealed class UserAdministrationViewModel : BindableBase
         try
         {
             IsBusy = true;
-            StatusText = Resources.UserAdministration_Deleting;
+            SetLocalizedStatus(nameof(Resources.UserAdministration_Deleting));
             var result = await _administrationService.DeleteAsync(new UserAdministrationDeleteRequest(selectedUser.Id, [.. selectedUser.RowVersion]), cancellationToken).ConfigureAwait(true);
-            if (!result.IsSuccess) { StatusText = GetDeleteStatusText(result.Status); return; }
+            if (!result.IsSuccess) { SetLocalizedStatus(GetDeleteStatusText(result.Status)); return; }
             IsRemoveConfirmationVisible = false;
             await LoadUsersAsync(cancellationToken).ConfigureAwait(true);
-            StatusText = Resources.UserAdministration_Deleted;
+            SetLocalizedStatus(nameof(Resources.UserAdministration_Deleted));
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { StatusText = Resources.UserAdministration_Canceled; }
-        catch { StatusText = Resources.UserAdministration_DeleteFailed; }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { SetLocalizedStatus(nameof(Resources.UserAdministration_Canceled)); }
+        catch { SetLocalizedStatus(nameof(Resources.UserAdministration_DeleteFailed)); }
         finally { IsBusy = false; }
     }
 
@@ -339,27 +360,27 @@ public sealed class UserAdministrationViewModel : BindableBase
 
             if (IsCreating)
             {
-                StatusText = Resources.UserAdministration_Creating;
+                SetLocalizedStatus(nameof(Resources.UserAdministration_Creating));
                 var createRequest = new UserAdministrationCreateRequest(LoginName.Trim(), FirstName.Trim(), NormalizeOptional(MiddleName), LastName.Trim(), ShortName.Trim(), NormalizeOptional(AcademicTitle), NormalizeOptional(Suffix), NormalizeOptional(PersonnelNumber), NormalizeOptional(SecurityIdentifier), IsActive);
                 var createResult = await _administrationService.CreateAsync(createRequest, cancellationToken).ConfigureAwait(true);
-                if (!createResult.IsSuccess || createResult.User is null) { StatusText = GetCreateStatusText(createResult.Status); return; }
+                if (!createResult.IsSuccess || createResult.User is null) { SetLocalizedStatus(GetCreateStatusText(createResult.Status)); return; }
                 await LoadUsersAsync(cancellationToken, createResult.User.Id).ConfigureAwait(true);
-                StatusText = Resources.UserAdministration_Created;
+                SetLocalizedStatus(nameof(Resources.UserAdministration_Created));
                 return;
             }
 
             var selectedUser = SelectedUser;
             if (selectedUser is null) return;
 
-            StatusText = Resources.UserAdministration_Saving;
+            SetLocalizedStatus(nameof(Resources.UserAdministration_Saving));
             var updateRequest = new UserAdministrationUpdateRequest(selectedUser.Id, LoginName.Trim(), FirstName.Trim(), NormalizeOptional(MiddleName), LastName.Trim(), ShortName.Trim(), NormalizeOptional(AcademicTitle), NormalizeOptional(Suffix), NormalizeOptional(PersonnelNumber), NormalizeOptional(SecurityIdentifier), IsActive, [.. selectedUser.RowVersion]);
             var updateResult = await _administrationService.UpdateAsync(updateRequest, cancellationToken).ConfigureAwait(true);
-            if (!updateResult.IsSuccess || updateResult.User is null) { StatusText = GetUpdateStatusText(updateResult.Status); return; }
+            if (!updateResult.IsSuccess || updateResult.User is null) { SetLocalizedStatus(GetUpdateStatusText(updateResult.Status)); return; }
             await LoadUsersAsync(cancellationToken, updateResult.User.Id).ConfigureAwait(true);
-            StatusText = Resources.UserAdministration_Saved;
+            SetLocalizedStatus(nameof(Resources.UserAdministration_Saved));
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { StatusText = Resources.UserAdministration_Canceled; }
-        catch { StatusText = IsCreating ? Resources.UserAdministration_CreateFailed : Resources.UserAdministration_SaveFailed; }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { SetLocalizedStatus(nameof(Resources.UserAdministration_Canceled)); }
+        catch { SetLocalizedStatus(IsCreating ? nameof(Resources.UserAdministration_CreateFailed) : nameof(Resources.UserAdministration_SaveFailed)); }
         finally { IsBusy = false; }
     }
 }
