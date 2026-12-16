@@ -71,7 +71,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBlock VerticalAlignment="Center" Foreground="{StaticResource WorkbenchTextBrush}" FontSize="24" FontWeight="SemiBold" Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Administration_Title}" />
-                <Button Grid.Column="1" Height="36" MinWidth="168" VerticalAlignment="Center" Style="{StaticResource SetupSecondaryButtonStyle}" Command="{Binding ReturnToImagingCommand}" Content="{Binding ReturnToImagingText}" />
+                <Button Grid.Column="1" Height="36" MinWidth="168" VerticalAlignment="Center" Style="{StaticResource SetupSecondaryButtonStyle}" Command="{Binding ReturnToImagingCommand}" Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=Administration_ReturnToImaging}" />
             </Grid>
         </Border>
         <Grid Grid.Row="1" Margin="48,28,48,32" HorizontalAlignment="Left">

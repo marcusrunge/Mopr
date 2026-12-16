@@ -112,11 +112,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public string CurrentLayoutDisplayText => CurrentLayout switch
         {
-            ImagingLayout.Single => Resources.CommandBar_Layout_Single,
-            ImagingLayout.TwoByTwo => Resources.CommandBar_Layout_TwoByTwo,
-            ImagingLayout.Mpr => Resources.CommandBar_Layout_Mpr,
-            ImagingLayout.AxialSagittalCoronal => Resources.CommandBar_Layout_AxialSagittalCoronal,
-            _ => Resources.CommandBar_Layout
+            ImagingLayout.Single => GetCommandBarResource(nameof(Resources.CommandBar_Layout_Single)),
+            ImagingLayout.TwoByTwo => GetCommandBarResource(nameof(Resources.CommandBar_Layout_TwoByTwo)),
+            ImagingLayout.Mpr => GetCommandBarResource(nameof(Resources.CommandBar_Layout_Mpr)),
+            ImagingLayout.AxialSagittalCoronal => GetCommandBarResource(nameof(Resources.CommandBar_Layout_AxialSagittalCoronal)),
+            _ => GetCommandBarResource(nameof(Resources.CommandBar_Layout))
         };
 
         public DelegateCommand FlipHorizontalCommand => _flipHorizontalCommand ??= new DelegateCommand(() => PublishViewportTransformCommand(ViewportTransformCommand.FlipHorizontal));
@@ -194,6 +194,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public DelegateCommand WindowLevelCommand => _windowLevelCommand ??= new DelegateCommand(ActivateWindowLevel);
 
         public DelegateCommand ZoomCommand => _zoomCommand ??= new DelegateCommand(ActivateZoom);
+
+        private string GetCommandBarResource(string key) => Resources.ResourceManager.GetString(key, _cultureService.CurrentCulture) ?? throw new InvalidOperationException($"Missing command bar resource: {key}.");
 
         private void OnCultureChanged(object? sender, ApplicationCultureChangedEventArgs e)
         {

@@ -1,3 +1,4 @@
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Modules.Setup.Properties;
 using MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels;
@@ -127,16 +128,17 @@ public sealed class SystemCheckViewModelTests
             {
                 SystemCheck.Setup(service => service.RunAsync(It.IsAny<CancellationToken>())).ReturnsAsync(result);
             }
-            ViewModel = new SystemCheckViewModel(Application.Object, LifetimeService.Object, RegionManager.Object);
+            ViewModel = new SystemCheckViewModel(Application.Object, LifetimeService.Object, RegionManager.Object, CultureService.Object);
         }
 
         internal TestContext(Exception exception)
         {
             ConfigureApplication();
             SystemCheck.Setup(service => service.RunAsync(It.IsAny<CancellationToken>())).ThrowsAsync(exception);
-            ViewModel = new SystemCheckViewModel(Application.Object, LifetimeService.Object, RegionManager.Object);
+            ViewModel = new SystemCheckViewModel(Application.Object, LifetimeService.Object, RegionManager.Object, CultureService.Object);
         }
 
+        internal Mock<IApplicationCultureService> CultureService { get; } = new();
         internal Mock<IApplication> Application { get; } = new(MockBehavior.Strict);
         internal Mock<ILifetimeService> LifetimeService { get; } = new(MockBehavior.Strict);
         internal Mock<IRegionManager> RegionManager { get; } = new(MockBehavior.Loose);
@@ -146,6 +148,7 @@ public sealed class SystemCheckViewModelTests
 
         private void ConfigureApplication()
         {
+            CultureService.SetupGet(value => value.CurrentCulture).Returns(System.Globalization.CultureInfo.CurrentUICulture);
             Application.SetupGet(value => value.SystemCheck).Returns(SystemCheck.Object);
             LifetimeService.SetupGet(value => value.ApplicationStopping).Returns(CancellationToken.None);
         }

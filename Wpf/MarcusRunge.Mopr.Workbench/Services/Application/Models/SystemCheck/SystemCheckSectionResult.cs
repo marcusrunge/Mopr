@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Services.Application.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Services.Application.Enums;
 
 namespace MarcusRunge.Mopr.Workbench.Services.Application.Models.SystemCheck;
 
@@ -14,6 +14,12 @@ public sealed record SystemCheckSectionResult(SystemCheckSectionStatus Status, s
     /// <summary>
     /// Gets a value indicating whether the section completed without a blocking finding.
     /// </summary>
+    /// <summary>Gets the resource key for a summary that can be reprojected without rerunning the check.</summary>
+    public string? SummaryResourceKey { get; init; }
+
+    /// <summary>Gets optional detail resource identities and their formatting arguments.</summary>
+    public IReadOnlyList<SystemCheckDisplayMessage> DisplayDetails { get; init; } = [];
+
     public bool IsSuccessful => Status is SystemCheckSectionStatus.Passed or SystemCheckSectionStatus.Notice or SystemCheckSectionStatus.Warning;
 
     /// <summary>

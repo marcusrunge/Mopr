@@ -51,5 +51,11 @@ namespace MarcusRunge.Mopr.Workbench.Services.Miras.Models
         /// Gets the localized title.
         /// </summary>
         public string Title { get; init; } = string.Empty;
+
+        /// <summary>Gets optional resource identities for reprojecting user-facing messages.</summary>
+        public string? TitleResourceKey { get; init; }
+        public string? DescriptionResourceKey { get; init; }
+        public string? StatusResourceKey { get; init; }
+        public string? RecommendedActionResourceKey { get; init; }
     }
 }

@@ -17,6 +17,7 @@
     </i:Interaction.Behaviors>
     <UserControl.Resources>
         <converters:ViewportSynchronizationGroupAssignmentRequestConverter x:Key="ViewportSynchronizationGroupAssignmentRequestConverter" />
+        <converters:ViewportStatusCultureConverter x:Key="ViewportStatusCultureConverter" />
         <Style x:Key="ViewportBorderStyle"
                TargetType="Border">
             <Setter Property="Background" Value="#05080A" />
@@ -79,13 +80,20 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <TextBlock Text="{Binding Tile.DisplayTitle, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                               Foreground="#DDE5EC"
+                    <TextBlock Foreground="#DDE5EC"
                                FontSize="12"
                                FontWeight="SemiBold"
                                VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis"
-                               ToolTip="{Binding Tile.DisplayTitle, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}">
+                        <TextBlock.Text>
+                            <MultiBinding Converter="{StaticResource ViewportStatusCultureConverter}" ConverterParameter="Header">
+                                <Binding Path="Tile.ViewportId" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                <Binding Path="Tile.Series.Name" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                <Binding Path="CurrentCulture" Source="{StaticResource MoprApplicationLocalizationSource}" />
+                            </MultiBinding>
+                        </TextBlock.Text>
+                    </TextBlock>
 
                     <TextBlock Grid.Column="1"
                                Text="{Binding Tile.SliceDisplayText, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -145,11 +153,18 @@
                                Foreground="#7D8790"
                                HorizontalAlignment="Center" />
 
-                    <TextBlock Text="{Binding Tile.DisplaySubtitle, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                               FontSize="12"
+                    <TextBlock FontSize="12"
                                Foreground="#58636E"
                                Margin="0,6,0,0"
-                               HorizontalAlignment="Center" />
+                               HorizontalAlignment="Center">
+                        <TextBlock.Text>
+                            <MultiBinding Converter="{StaticResource ViewportStatusCultureConverter}" ConverterParameter="Subtitle">
+                                <Binding Path="Tile.Series" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                <Binding Path="Tile.SliceCount" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                <Binding Path="CurrentCulture" Source="{StaticResource MoprApplicationLocalizationSource}" />
+                            </MultiBinding>
+                        </TextBlock.Text>
+                    </TextBlock>
                 </StackPanel>
             </Grid>
         </Grid>

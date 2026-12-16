@@ -1,4 +1,4 @@
-using MarcusRunge.Base;
+﻿using MarcusRunge.Base;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Services.Miras.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Miras.Enums;
@@ -171,8 +171,18 @@ namespace MarcusRunge.Mopr.Workbench.Services.Miras.Implementations
                 RecommendedActionText = Resources.MirasOperation_NoActionRequired,
                 StatusText = Resources.MirasOperation_NoActionRequired,
                 TechnicalDetails = string.Empty,
-                Title = Resources.MirasOperation_CheckCompleted_Title
+                Title = Resources.MirasOperation_CheckCompleted_Title,
+                TitleResourceKey = nameof(Resources.MirasOperation_CheckCompleted_Title),
+                DescriptionResourceKey = nameof(Resources.MirasOperation_CheckCompleted_Description),
+                StatusResourceKey = nameof(Resources.MirasOperation_NoActionRequired),
+                RecommendedActionResourceKey = nameof(Resources.MirasOperation_NoActionRequired)
             });
+        }
+
+        private static string GetIssueResourceKey(string prefix, string name, string suffix, string fallback)
+        {
+            var key = $"{prefix}{name}{suffix}";
+            return Resources.ResourceManager.GetString(key, System.Globalization.CultureInfo.InvariantCulture) is null ? fallback : key;
         }
 
         private static MirasUserMessage CreateIssueMessage(MirasIssue issue) => new()
@@ -185,7 +195,11 @@ namespace MarcusRunge.Mopr.Workbench.Services.Miras.Implementations
             RecommendedActionText = GetRecommendedActionText(issue.RecommendedAction),
             StatusText = GetIssueStatusText(issue.IssueState),
             TechnicalDetails = string.Empty,
-            Title = GetIssueTitle(issue.IssueType)
+            Title = GetIssueTitle(issue.IssueType),
+            TitleResourceKey = GetIssueResourceKey("MirasIssueType_", issue.IssueType.ToString(), "" , "MirasIssueType_Unknown"),
+            DescriptionResourceKey = GetIssueResourceKey("MirasIssue_", issue.IssueType.ToString(), "_Description", "MirasIssue_Unknown_Description"),
+            StatusResourceKey = GetIssueResourceKey("MirasStatus_", issue.IssueState.ToString(), "", "MirasStatus_Detected"),
+            RecommendedActionResourceKey = GetIssueResourceKey("MirasRecommendedAction_", issue.RecommendedAction.ToString(), "", "MirasRecommendedAction_None")
         };
 
         private static CancellationTokenSource CreateLinkedCancellationSource(CancellationToken cancellationToken, CancellationToken applicationStopping) =>
@@ -203,7 +217,10 @@ namespace MarcusRunge.Mopr.Workbench.Services.Miras.Implementations
             RecommendedActionText = Resources.MirasRecommendedAction_ContactAdministrator,
             StatusText = Resources.MirasStatus_ActionRequired,
             TechnicalDetails = string.Empty,
-            Title = Resources.MirasOperation_TechnicalFailure_Title
+            Title = Resources.MirasOperation_TechnicalFailure_Title,
+            TitleResourceKey = nameof(Resources.MirasOperation_TechnicalFailure_Title),
+            StatusResourceKey = nameof(Resources.MirasStatus_ActionRequired),
+            RecommendedActionResourceKey = nameof(Resources.MirasRecommendedAction_ContactAdministrator)
         };
 
         private static string GetIssueDescription(MirasIssueType issueType) => issueType switch

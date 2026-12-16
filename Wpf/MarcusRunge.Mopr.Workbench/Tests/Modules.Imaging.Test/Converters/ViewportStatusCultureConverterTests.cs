@@ -40,4 +40,23 @@ public sealed class ViewportStatusCultureConverterTests
         Assert.Equal("Viewport: Single", converter.Convert([viewportId, english], typeof(string), "Viewport", english));
         Assert.Equal("Single.Main", viewportId);
     }
+
+    [Theory]
+    [InlineData("de-DE", "Einzelansicht", "Keine Serien")]
+    [InlineData("en-US", "Single", "No series")]
+    public void EmptyViewport_HeaderAndSubtitleUseSelectedCulture(string cultureName, string expectedTitle, string expectedSubtitle)
+    {
+        var culture = CultureInfo.GetCultureInfo(cultureName);
+        var converter = new ViewportStatusCultureConverter();
+        Assert.Equal(expectedTitle, converter.Convert(["Single.Main", null!, culture], typeof(string), "Header", culture));
+        Assert.Equal(expectedSubtitle, converter.Convert([null!, 0, culture], typeof(string), "Subtitle", culture));
+    }
+
+    [Fact]
+    public void LoadedSeries_HeaderPreservesActualSeriesName()
+    {
+        var culture = CultureInfo.GetCultureInfo("de-DE");
+        var converter = new ViewportStatusCultureConverter();
+        Assert.Equal("Original Series Name", converter.Convert(["Single.Main", "Original Series Name", culture], typeof(string), "Header", culture));
+    }
 }

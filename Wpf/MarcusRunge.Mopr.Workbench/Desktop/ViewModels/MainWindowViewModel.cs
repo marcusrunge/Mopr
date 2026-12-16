@@ -227,8 +227,8 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
         {
             get
             {
-                string reviewCountText = ReviewActionCount == 1 ? Resources.ShellReviewCountSingular : string.Format(CultureInfo.CurrentCulture, Resources.ShellReviewCountPlural, ReviewActionCount);
-                return ReviewOverdueCount > 0 ? string.Format(CultureInfo.CurrentCulture, Resources.ShellReviewCountWithOverdue, reviewCountText, ReviewOverdueCount) : reviewCountText;
+                string reviewCountText = ReviewActionCount == 1 ? GetShellResource(nameof(Resources.ShellReviewCountSingular)) : string.Format(_applicationCultureService.CurrentCulture, GetShellResource(nameof(Resources.ShellReviewCountPlural)), ReviewActionCount);
+                return ReviewOverdueCount > 0 ? string.Format(_applicationCultureService.CurrentCulture, GetShellResource(nameof(Resources.ShellReviewCountWithOverdue)), reviewCountText, ReviewOverdueCount) : reviewCountText;
             }
         }
 
@@ -339,9 +339,11 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
             }
         }
 
+        private string GetShellResource(string key) => Resources.ResourceManager.GetString(key, _applicationCultureService.CurrentCulture) ?? throw new InvalidOperationException($"Missing shell resource: {key}.");
+
         private void OnApplicationCultureChanged(object? sender, ApplicationCultureChangedEventArgs e)
         {
-            Title = Resources.MainWindowTitle;
+            Title = GetShellResource(nameof(Resources.MainWindowTitle));
             RaisePropertyChanged(nameof(CurrentCulture));
             RaisePropertyChanged(nameof(NavigationAdministrationText));
             RaisePropertyChanged(nameof(NavigationCloseText));

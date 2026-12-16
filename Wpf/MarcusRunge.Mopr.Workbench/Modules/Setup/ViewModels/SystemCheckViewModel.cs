@@ -1,3 +1,6 @@
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+using System.Windows;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Core;
 using MarcusRunge.Mopr.Workbench.Modules.Setup.Properties;
@@ -24,6 +27,9 @@ public sealed class SystemCheckViewModel : BindableBase
     private readonly CancellationToken _applicationStopping;
     private readonly IRegionManager _regionManager;
     private readonly ISystemCheckService _systemCheckService;
+    private readonly IApplicationCultureService _cultureService;
+    private SystemCheckResult? _lastResult;
+    private string? _statusResourceKey = nameof(Resources.SystemCheck_InitialDescription);
     private CancellationTokenSource? _runCancellationSource;
     private DelegateCommand? _cancelCommand, _openMirasActionsCommand, _runCommand;
     private bool _isMirasActionRequired, _isRunning;
@@ -33,17 +39,22 @@ public sealed class SystemCheckViewModel : BindableBase
     /// <summary>
     /// Initializes a new instance of the <see cref="SystemCheckViewModel"/> class.
     /// </summary>
-    public SystemCheckViewModel(IApplication application, ILifetimeService lifetimeService, IRegionManager regionManager)
+    public SystemCheckViewModel(IApplication application, ILifetimeService lifetimeService, IRegionManager regionManager, IApplicationCultureService cultureService)
     {
         _systemCheckService = (application ?? throw new ArgumentNullException(nameof(application))).SystemCheck ?? throw new InvalidOperationException("The system-check service has not been initialized.");
         ArgumentNullException.ThrowIfNull(lifetimeService);
         _applicationStopping = lifetimeService.ApplicationStopping;
         _regionManager = regionManager ?? throw new ArgumentNullException(nameof(regionManager));
+        _cultureService = cultureService ?? throw new ArgumentNullException(nameof(cultureService));
+        _overallStatusText = Localize(nameof(Resources.SystemCheck_InitialTitle));
+        _statusText = Localize(nameof(Resources.SystemCheck_InitialDescription));
+        WeakEventManager<IApplicationCultureService, ApplicationCultureChangedEventArgs>.AddHandler(_cultureService, nameof(IApplicationCultureService.CultureChanged), OnCultureChanged);
     }
 
     public DelegateCommand CancelCommand => _cancelCommand ??= new DelegateCommand(ExecuteCancel, () => IsRunning);
 
-    public TimeSpan? Duration { get => _duration; private set => SetProperty(ref _duration, value); }
+    public TimeSpan? Duration { get => _duration; private set { if (SetProperty(ref _duration, value)) RaisePropertyChanged(nameof(DurationDisplayText)); } }
+    public string DurationDisplayText => Duration is TimeSpan duration ? string.Format(_cultureService.CurrentCulture, Localize(nameof(Resources.SystemCheck_DurationFormat)), duration.ToString(@"hh\:mm\:ss\.fff", _cultureService.CurrentCulture)) : string.Empty;
 
     public bool HasResult => Sections.Count > 0;
 
@@ -81,14 +92,42 @@ public sealed class SystemCheckViewModel : BindableBase
 
     private void ApplyResult(SystemCheckResult result)
     {
-        Sections.Clear();
-        Sections.Add(new SystemCheckSectionViewModel(Resources.SystemCheck_Database, result.Database));
-        Sections.Add(new SystemCheckSectionViewModel(Resources.SystemCheck_Persistence, result.Persistence));
-        Sections.Add(new SystemCheckSectionViewModel(Resources.SystemCheck_Repository, result.Repository));
+        _lastResult = result;
+        RebuildSectionDisplay(result);
         IsMirasActionRequired = result.Repository.Status == SystemCheckSectionStatus.ActionRequired;
         OverallStatusText = GetOverallStatusText(result);
         Duration = result.Duration;
         RaisePropertyChanged(nameof(HasResult));
+    }
+
+    private string Localize(string key) => Resources.ResourceManager.GetString(key, _cultureService.CurrentCulture) ?? throw new InvalidOperationException($"The system-check resource '{key}' is missing.");
+
+    private void SetLocalizedStatus(string key)
+    {
+        _statusResourceKey = key;
+        StatusText = Localize(key);
+    }
+
+    private void RebuildSectionDisplay(SystemCheckResult result)
+    {
+        Sections.Clear();
+        Sections.Add(new SystemCheckSectionViewModel(Localize(nameof(Resources.SystemCheck_Database)), result.Database, _cultureService.CurrentCulture));
+        Sections.Add(new SystemCheckSectionViewModel(Localize(nameof(Resources.SystemCheck_Persistence)), result.Persistence, _cultureService.CurrentCulture));
+        Sections.Add(new SystemCheckSectionViewModel(Localize(nameof(Resources.SystemCheck_Repository)), result.Repository, _cultureService.CurrentCulture));
+        RaisePropertyChanged(nameof(HasResult));
+    }
+
+    private void OnCultureChanged(object? sender, ApplicationCultureChangedEventArgs e)
+    {
+        // Only rebuild display data. A language change must never rerun database or repository checks.
+        if (_lastResult is { } result)
+        {
+            RebuildSectionDisplay(result);
+            OverallStatusText = GetOverallStatusText(result);
+        }
+        else if (!IsRunning) OverallStatusText = Localize(nameof(Resources.SystemCheck_InitialTitle));
+        if (_statusResourceKey is not null) StatusText = Localize(_statusResourceKey);
+        RaisePropertyChanged(nameof(DurationDisplayText));
     }
 
     private void ExecuteCancel() => _runCancellationSource?.Cancel();
@@ -99,17 +138,17 @@ public sealed class SystemCheckViewModel : BindableBase
         _regionManager.RequestNavigate(RegionNames.ContentRegion, NavigationNames.MirasActionRequired, parameters);
     }
 
-    private static string GetOverallStatusText(SystemCheckResult result)
+    private string GetOverallStatusText(SystemCheckResult result)
     {
-        if (result.IsSuccessful) return Resources.SystemCheck_OverallPassed;
+        if (result.IsSuccessful) return Localize(nameof(Resources.SystemCheck_OverallPassed));
         return result.Status switch
         {
-            SystemCheckSectionStatus.ActionRequired => Resources.SystemCheck_OverallActionRequired,
-            SystemCheckSectionStatus.Warning => Resources.SystemCheck_OverallWarning,
-            SystemCheckSectionStatus.Notice => Resources.SystemCheck_OverallNotice,
-            SystemCheckSectionStatus.Unavailable => Resources.SystemCheck_OverallUnavailable,
-            SystemCheckSectionStatus.Canceled => Resources.SystemCheck_Canceled,
-            _ => Resources.SystemCheck_OverallFailed
+            SystemCheckSectionStatus.ActionRequired => Localize(nameof(Resources.SystemCheck_OverallActionRequired)),
+            SystemCheckSectionStatus.Warning => Localize(nameof(Resources.SystemCheck_OverallWarning)),
+            SystemCheckSectionStatus.Notice => Localize(nameof(Resources.SystemCheck_OverallNotice)),
+            SystemCheckSectionStatus.Unavailable => Localize(nameof(Resources.SystemCheck_OverallUnavailable)),
+            SystemCheckSectionStatus.Canceled => Localize(nameof(Resources.SystemCheck_Canceled)),
+            _ => Localize(nameof(Resources.SystemCheck_OverallFailed))
         };
     }
 
@@ -121,23 +160,24 @@ public sealed class SystemCheckViewModel : BindableBase
         try
         {
             IsRunning = true;
-            StatusText = Resources.SystemCheck_Running;
+            SetLocalizedStatus(nameof(Resources.SystemCheck_Running));
             OverallStatusText = string.Empty;
+            _lastResult = null;
             Duration = null;
             IsMirasActionRequired = false;
             Sections.Clear();
             RaisePropertyChanged(nameof(HasResult));
             var result = await _systemCheckService.RunAsync(cancellationSource.Token).ConfigureAwait(true);
             ApplyResult(result);
-            StatusText = Resources.SystemCheck_Completed;
+            SetLocalizedStatus(nameof(Resources.SystemCheck_Completed));
         }
         catch (OperationCanceledException) when (cancellationSource.IsCancellationRequested)
         {
-            StatusText = Resources.SystemCheck_Canceled;
+            SetLocalizedStatus(nameof(Resources.SystemCheck_Canceled));
         }
         catch
         {
-            StatusText = Resources.SystemCheck_RunFailed;
+            SetLocalizedStatus(nameof(Resources.SystemCheck_RunFailed));
         }
         finally
         {

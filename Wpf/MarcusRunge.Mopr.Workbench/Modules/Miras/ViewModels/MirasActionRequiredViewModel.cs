@@ -45,6 +45,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
         private string _repositoryPath = string.Empty;
         private MirasIssueItemViewModel? _selectedIssue;
         private string _statusMessage = string.Empty;
+        private string? _statusResourceKey;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="MirasActionRequiredViewModel"/> class.
@@ -118,7 +119,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
             {
                 if (!SetProperty(ref _repositoryPath, value ?? string.Empty)) return;
 
-                StatusMessage = string.Empty;
+                _statusResourceKey = null; StatusMessage = string.Empty;
                 RecoverCommand.RaiseCanExecuteChanged();
             }
         }
@@ -178,24 +179,24 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
 
         private static string GetRecoveryStatusMessage(RepositoryInfrastructureRecoveryStatus status) => status switch
         {
-            RepositoryInfrastructureRecoveryStatus.AdministrativeAuthorizationRequired => Resources.MirasActionRequiredAdministratorRequired,
-            RepositoryInfrastructureRecoveryStatus.RepositoryValidationFailed => Resources.MirasActionRequiredRepositoryValidationFailed,
-            RepositoryInfrastructureRecoveryStatus.RepositoryAlreadyConfigured => Resources.MirasActionRequiredRepositoryAlreadyConfigured,
-            RepositoryInfrastructureRecoveryStatus.PersistenceUnavailable => Resources.MirasActionRequiredPersistenceUnavailable,
-            RepositoryInfrastructureRecoveryStatus.Failed => Resources.MirasActionRequiredRecoveryFailed,
-            RepositoryInfrastructureRecoveryStatus.NotStarted or RepositoryInfrastructureRecoveryStatus.Completed or _ => Resources.MirasActionRequiredRecoveryFailed
+            RepositoryInfrastructureRecoveryStatus.AdministrativeAuthorizationRequired => nameof(Resources.MirasActionRequiredAdministratorRequired),
+            RepositoryInfrastructureRecoveryStatus.RepositoryValidationFailed => nameof(Resources.MirasActionRequiredRepositoryValidationFailed),
+            RepositoryInfrastructureRecoveryStatus.RepositoryAlreadyConfigured => nameof(Resources.MirasActionRequiredRepositoryAlreadyConfigured),
+            RepositoryInfrastructureRecoveryStatus.PersistenceUnavailable => nameof(Resources.MirasActionRequiredPersistenceUnavailable),
+            RepositoryInfrastructureRecoveryStatus.Failed => nameof(Resources.MirasActionRequiredRecoveryFailed),
+            RepositoryInfrastructureRecoveryStatus.NotStarted or RepositoryInfrastructureRecoveryStatus.Completed or _ => nameof(Resources.MirasActionRequiredRecoveryFailed)
         };
 
         private static string GetRepositoryActionStatusMessage(RepositoryRecoveryActionStatus status) => status switch
         {
-            RepositoryRecoveryActionStatus.Conflict => Resources.MirasActionRequiredCorrectionConflict,
-            RepositoryRecoveryActionStatus.DefaultRepository => Resources.MirasActionRequiredRemoveDefaultRepository,
-            RepositoryRecoveryActionStatus.InUse => Resources.MirasActionRequiredRemoveInUse,
-            RepositoryRecoveryActionStatus.DuplicatePath => Resources.MirasActionRequiredDuplicatePath,
-            RepositoryRecoveryActionStatus.ValidationFailed => Resources.MirasActionRequiredRepositoryValidationFailed,
-            RepositoryRecoveryActionStatus.NotFound => Resources.MirasActionRequiredRepositoryNotFound,
-            RepositoryRecoveryActionStatus.Unauthorized => Resources.MirasActionRequiredAdministratorRequired,
-            RepositoryRecoveryActionStatus.Failed or _ => Resources.MirasActionRequiredCorrectionFailed
+            RepositoryRecoveryActionStatus.Conflict => nameof(Resources.MirasActionRequiredCorrectionConflict),
+            RepositoryRecoveryActionStatus.DefaultRepository => nameof(Resources.MirasActionRequiredRemoveDefaultRepository),
+            RepositoryRecoveryActionStatus.InUse => nameof(Resources.MirasActionRequiredRemoveInUse),
+            RepositoryRecoveryActionStatus.DuplicatePath => nameof(Resources.MirasActionRequiredDuplicatePath),
+            RepositoryRecoveryActionStatus.ValidationFailed => nameof(Resources.MirasActionRequiredRepositoryValidationFailed),
+            RepositoryRecoveryActionStatus.NotFound => nameof(Resources.MirasActionRequiredRepositoryNotFound),
+            RepositoryRecoveryActionStatus.Unauthorized => nameof(Resources.MirasActionRequiredAdministratorRequired),
+            RepositoryRecoveryActionStatus.Failed or _ => nameof(Resources.MirasActionRequiredCorrectionFailed)
         };
 
         private bool CanRecover() => HasAdministrativeAuthorization && IsInfrastructureRecoveryVisible && !IsBusy && !string.IsNullOrWhiteSpace(RepositoryPath) && _miras.RepositoryInfrastructureRecovery is not null && _miras.Flow is not null;
@@ -211,7 +212,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
             if (IsAdministrativeContext)
             {
                 await LoadIssuesAsync(cancellationToken).ConfigureAwait(true);
-                StatusMessage = statusMessage;
+                _statusResourceKey = null; StatusMessage = statusMessage;
                 return;
             }
 
@@ -231,7 +232,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
             issue.DeferForSession();
             Issues.Remove(selectedIssue);
             SelectedIssue = Issues.FirstOrDefault();
-            StatusMessage = Resources.MirasActionRequiredDeferredForSession;
+            SetLocalizedStatus(nameof(Resources.MirasActionRequiredDeferredForSession));
             RaiseIssueState();
 
             // The composition root owns protected startup navigation. Publishing the
@@ -256,13 +257,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
             try
             {
                 IsBusy = true;
-                StatusMessage = Resources.MirasActionRequiredCorrectionRunning;
+                SetLocalizedStatus(nameof(Resources.MirasActionRequiredCorrectionRunning));
 
                 var result = await action(issue, cancellationToken).ConfigureAwait(true);
 
                 if (!result.IsSuccess)
                 {
-                    StatusMessage = GetRepositoryActionStatusMessage(result.Status);
+                    SetLocalizedStatus(GetRepositoryActionStatusMessage(result.Status));
                     return;
                 }
 
@@ -273,7 +274,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
             }
             catch
             {
-                StatusMessage = Resources.MirasActionRequiredCorrectionFailed;
+                SetLocalizedStatus(nameof(Resources.MirasActionRequiredCorrectionFailed));
             }
             finally
             {
@@ -306,6 +307,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
             foreach (var issue in source) Issues.Add(LocalizeIssue(issue));
             SelectedIssue = selectedId.HasValue ? Issues.FirstOrDefault(issue => issue.Id == selectedId.Value) : null;
             RaisePropertyChanged(nameof(ProtectedStateFooter));
+            if (_statusResourceKey is not null) StatusMessage = GetLocalizedResource(_statusResourceKey);
+        }
+
+        private void SetLocalizedStatus(string resourceKey)
+        {
+            _statusResourceKey = resourceKey;
+            StatusMessage = GetLocalizedResource(resourceKey);
         }
 
         private string GetLocalizedResource(string key) => Resources.ResourceManager.GetString(key, _cultureService.CurrentCulture) ?? throw new InvalidOperationException($"The MIRAS resource '{key}' is missing.");
@@ -334,7 +342,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
 
                 if (result is null)
                 {
-                    StatusMessage = Resources.MirasActionRequiredResultUnavailable;
+                    SetLocalizedStatus(nameof(Resources.MirasActionRequiredResultUnavailable));
                     RaiseIssueState();
                     return;
                 }
@@ -361,7 +369,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
                 }
 
                 SelectedIssue = Issues.FirstOrDefault();
-                StatusMessage = HasIssues ? string.Empty : HasAdministrativeAuthorization ? Resources.MirasActionRequiredSelectRepositoryNotice : Resources.MirasActionRequiredAdministratorRequired;
+                if (HasIssues) { _statusResourceKey = null; StatusMessage = string.Empty; }
+                else SetLocalizedStatus(HasAdministrativeAuthorization ? nameof(Resources.MirasActionRequiredSelectRepositoryNotice) : nameof(Resources.MirasActionRequiredAdministratorRequired));
 
                 RaiseIssueState();
             }
@@ -370,7 +379,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
             }
             catch
             {
-                StatusMessage = Resources.MirasActionRequiredIssueLoadFailed;
+                SetLocalizedStatus(nameof(Resources.MirasActionRequiredIssueLoadFailed));
                 RaiseIssueState();
             }
             finally
@@ -433,12 +442,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
 
             if (recoveryService is null || flow is null)
             {
-                StatusMessage = Resources.MirasActionRequiredRecoveryUnavailable;
+                SetLocalizedStatus(nameof(Resources.MirasActionRequiredRecoveryUnavailable));
                 return;
             }
 
             IsBusy = true;
-            StatusMessage = Resources.MirasActionRequiredRecoveryRunning;
+            SetLocalizedStatus(nameof(Resources.MirasActionRequiredRecoveryRunning));
 
             try
             {
@@ -448,11 +457,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
 
                 if (!recoveryResult.IsSuccessful)
                 {
-                    StatusMessage = GetRecoveryStatusMessage(recoveryResult.Status);
+                    SetLocalizedStatus(GetRecoveryStatusMessage(recoveryResult.Status));
                     return;
                 }
 
-                StatusMessage = Resources.MirasActionRequiredVerificationRunning;
+                SetLocalizedStatus(nameof(Resources.MirasActionRequiredVerificationRunning));
 
                 /*
                  * Infrastructure recovery is intentionally narrow. A complete MIRAS
@@ -464,7 +473,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
 
                 if (!MirasImagingReleasePolicy.CanOpenImaging(verificationResult))
                 {
-                    StatusMessage = Resources.MirasActionRequiredVerificationFailed;
+                    SetLocalizedStatus(nameof(Resources.MirasActionRequiredVerificationFailed));
                     await LoadIssuesAsync(cancellationToken).ConfigureAwait(true);
                     return;
                 }
@@ -476,7 +485,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
             }
             catch
             {
-                StatusMessage = Resources.MirasActionRequiredRecoveryFailed;
+                SetLocalizedStatus(nameof(Resources.MirasActionRequiredRecoveryFailed));
             }
             finally
             {
@@ -542,7 +551,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
             }
             catch
             {
-                StatusMessage = Resources.MirasActionRequiredVerificationFailed;
+                SetLocalizedStatus(nameof(Resources.MirasActionRequiredVerificationFailed));
             }
             finally
             {
@@ -554,7 +563,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
         {
             var flow = _miras.Flow ?? throw new InvalidOperationException("The MIRAS flow is unavailable.");
 
-            StatusMessage = Resources.MirasActionRequiredVerificationRunning;
+            SetLocalizedStatus(nameof(Resources.MirasActionRequiredVerificationRunning));
 
             var result = await flow.StartAsync(cancellationToken).ConfigureAwait(true);
 
@@ -567,7 +576,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
             }
 
             await LoadIssuesAsync(cancellationToken).ConfigureAwait(true);
-            StatusMessage = Resources.MirasActionRequiredVerificationFailed;
+            SetLocalizedStatus(nameof(Resources.MirasActionRequiredVerificationFailed));
         }
 
         private void SelectRepository()
@@ -576,7 +585,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
 
             if (fileDialogService is null)
             {
-                StatusMessage = Resources.MirasActionRequiredRecoveryUnavailable;
+                SetLocalizedStatus(nameof(Resources.MirasActionRequiredRecoveryUnavailable));
                 return;
             }
 
