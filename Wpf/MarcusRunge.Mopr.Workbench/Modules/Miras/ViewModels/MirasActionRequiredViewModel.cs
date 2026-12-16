@@ -1,3 +1,7 @@
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+using System.Windows;
+using MirasResources = MarcusRunge.Mopr.Workbench.Services.Miras.Properties.Resources;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Administration.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Core;
@@ -27,6 +31,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
         private readonly IEventAggregator _eventAggregator;
         private readonly ILifetimeService _lifetimeService;
         private readonly IMiras _miras;
+        private readonly IApplicationCultureService _cultureService;
         private readonly IRegionManager _regionManager;
         private readonly IRepositoryLocationAdministrationService _repositoryLocationAdministrationService;
         private readonly IRepositoryRecoveryActionService _repositoryRecoveryActionService;
@@ -44,11 +49,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
         /// <summary>
         /// Initializes a new instance of the <see cref="MirasActionRequiredViewModel"/> class.
         /// </summary>
-        public MirasActionRequiredViewModel(IApplication application, IMiras miras, IAdministrativeAuthorizationService administrativeAuthorizationService, IEventAggregator eventAggregator, ILifetimeService lifetimeService, IRegionManager regionManager)
+        public MirasActionRequiredViewModel(IApplication application, IMiras miras, IAdministrativeAuthorizationService administrativeAuthorizationService, IEventAggregator eventAggregator, ILifetimeService lifetimeService, IRegionManager regionManager, IApplicationCultureService cultureService)
         {
             _application = application ?? throw new ArgumentNullException(nameof(application));
             _eventAggregator = eventAggregator ?? throw new ArgumentNullException(nameof(eventAggregator));
             _miras = miras ?? throw new ArgumentNullException(nameof(miras));
+            _cultureService = cultureService ?? throw new ArgumentNullException(nameof(cultureService));
+            WeakEventManager<IApplicationCultureService, ApplicationCultureChangedEventArgs>.AddHandler(_cultureService, nameof(IApplicationCultureService.CultureChanged), OnCultureChanged);
             _administrativeAuthorizationService = administrativeAuthorizationService ?? throw new ArgumentNullException(nameof(administrativeAuthorizationService));
             _lifetimeService = lifetimeService ?? throw new ArgumentNullException(nameof(lifetimeService));
             _regionManager = regionManager ?? throw new ArgumentNullException(nameof(regionManager));
@@ -97,7 +104,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
 
         public bool IsInfrastructureRecoveryVisible => !IsAdministrativeContext && _isInfrastructureRecoveryRequired;
         public ObservableCollection<MirasIssueItemViewModel> Issues { get; } = [];
-        public string ProtectedStateFooter => HasAdministrativeAuthorization ? Resources.MirasActionRequiredFooter : Resources.MirasActionRequiredAdministratorRequiredFooter;
+        public string ProtectedStateFooter => GetLocalizedResource(HasAdministrativeAuthorization ? nameof(Resources.MirasActionRequiredFooter) : nameof(Resources.MirasActionRequiredAdministratorRequiredFooter));
         public DelegateCommand RecoverCommand { get; }
         public DelegateCommand RecreateDirectoryCommand => _recreateDirectoryCommand ??= new DelegateCommand(() => _ = ExecuteRepositoryActionAsync((issue, token) => _repositoryRecoveryActionService.RecreateDirectoryAsync(issue.RepositoryLocationId!.Value, issue.RepositoryPath, token)), () => CanCorrectSelectedRepository);
         public DelegateCommand RelocateCommand => _relocateCommand ??= new DelegateCommand(() => _ = RelocateAsync(), () => CanCorrectSelectedRepository && _application.DialogService?.FileDialogService is not null);
@@ -290,6 +297,29 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
             return [.. rowVersion];
         }
 
+        private void OnCultureChanged(object? sender, ApplicationCultureChangedEventArgs e)
+        {
+            // Only reproject visible findings; never restart MIRAS or execute recovery actions.
+            var selectedId = SelectedIssue?.Id;
+            var source = Issues.ToArray();
+            Issues.Clear();
+            foreach (var issue in source) Issues.Add(LocalizeIssue(issue));
+            SelectedIssue = selectedId.HasValue ? Issues.FirstOrDefault(issue => issue.Id == selectedId.Value) : null;
+            RaisePropertyChanged(nameof(ProtectedStateFooter));
+        }
+
+        private string GetLocalizedResource(string key) => Resources.ResourceManager.GetString(key, _cultureService.CurrentCulture) ?? throw new InvalidOperationException($"The MIRAS resource '{key}' is missing.");
+
+        private MirasIssueItemViewModel LocalizeIssue(MirasIssueItemViewModel issue)
+        {
+            // A technical failure can carry a diagnostic description that must not be replaced.
+            if (issue.Id == Guid.Empty) return issue;
+            var title = MirasResources.ResourceManager.GetString($"MirasIssueType_{issue.IssueType}", _cultureService.CurrentCulture) ?? issue.Title;
+            var description = MirasResources.ResourceManager.GetString($"MirasIssue_{issue.IssueType}_Description", _cultureService.CurrentCulture) ?? issue.Description;
+            var repositoryName = issue.IsRepositoryNameFallback ? GetLocalizedResource(nameof(Resources.MirasActionRequiredUnknownRepository)) : issue.RepositoryName;
+            return new MirasIssueItemViewModel(issue.Id, issue.IssueType, issue.IssueState, issue.RecommendedAction, title, description, issue.CanDeferForSession, issue.RepositoryLocationId, repositoryName, issue.RepositoryPath, issue.IsRepositoryEnabled, issue.IsRepositoryDefault) { IsRepositoryNameFallback = issue.IsRepositoryNameFallback };
+        }
+
         private async Task LoadIssuesAsync(CancellationToken cancellationToken)
         {
             try
@@ -327,7 +357,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
 
                     var repositoryPath = repository?.RootPath ?? (!string.IsNullOrWhiteSpace(issue.ExpectedFilePath) ? issue.ExpectedFilePath : issue.ActualFilePath);
 
-                    Issues.Add(new MirasIssueItemViewModel(issue.Id, issue.IssueType, issue.IssueState, issue.RecommendedAction, message?.Title ?? issue.IssueType.ToString(), message?.Description ?? Resources.MirasActionRequiredIssueDescriptionUnavailable, issue.CanDeferForSession, issue.RepositoryLocationId, repository?.Name ?? Resources.MirasActionRequiredUnknownRepository, repositoryPath ?? string.Empty, repository?.IsEnabled, repository?.IsDefault));
+                    Issues.Add(LocalizeIssue(new MirasIssueItemViewModel(issue.Id, issue.IssueType, issue.IssueState, issue.RecommendedAction, message?.Title ?? issue.IssueType.ToString(), message?.Description ?? GetLocalizedResource(nameof(Resources.MirasActionRequiredIssueDescriptionUnavailable)), issue.CanDeferForSession, issue.RepositoryLocationId, repository?.Name ?? string.Empty, repositoryPath ?? string.Empty, repository?.IsEnabled, repository?.IsDefault) { IsRepositoryNameFallback = repository is null }));
                 }
 
                 SelectedIssue = Issues.FirstOrDefault();

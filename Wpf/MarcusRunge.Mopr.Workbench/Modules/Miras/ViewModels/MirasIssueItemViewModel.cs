@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Services.Miras.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Services.Miras.Enums;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels;
 
@@ -17,6 +17,7 @@ public sealed class MirasIssueItemViewModel(Guid id, MirasIssueType issueType, M
     public MirasRecommendedAction RecommendedAction { get; } = recommendedAction;
     public int? RepositoryLocationId { get; } = repositoryLocationId;
     public string RepositoryName { get; } = repositoryName;
+    public bool IsRepositoryNameFallback { get; init; }
     public string RepositoryPath { get; } = repositoryPath;
     public string Title { get; } = title;
 }

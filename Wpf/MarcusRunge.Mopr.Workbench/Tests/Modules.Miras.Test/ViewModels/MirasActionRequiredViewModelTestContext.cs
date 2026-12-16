@@ -1,3 +1,4 @@
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Administration.Services;
 using MarcusRunge.Mopr.Workbench.Core;
 using MarcusRunge.Mopr.Workbench.Core.Events;
@@ -38,8 +39,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.Test.ViewModels
             RegionNavigationService.SetupGet(service => service.Region).Returns(Region.Object);
             RegionManager.Setup(manager => manager.RequestNavigate(RegionNames.ContentRegion, It.Is<Uri>(uri => uri.OriginalString == NavigationNames.Setup), It.IsAny<Action<NavigationResult>>(), It.IsAny<INavigationParameters>()));
             EventAggregator.GetEvent<MirasSessionReleaseRequestedEvent>().Subscribe(() => _sessionReleaseRequested = true);
-            ViewModel = new MirasActionRequiredViewModel(Application.Object, Miras.Object, AdministrativeAuthorizationService.Object, EventAggregator, LifetimeService, RegionManager.Object);
+            CultureService.SetupGet(service => service.CurrentCulture).Returns(System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+            ViewModel = new MirasActionRequiredViewModel(Application.Object, Miras.Object, AdministrativeAuthorizationService.Object, EventAggregator, LifetimeService, RegionManager.Object, CultureService.Object);
         }
+
+        internal Mock<IApplicationCultureService> CultureService { get; } = new();
 
         internal Mock<IAdministrativeAuthorizationService> AdministrativeAuthorizationService { get; } = new(MockBehavior.Strict);
 
