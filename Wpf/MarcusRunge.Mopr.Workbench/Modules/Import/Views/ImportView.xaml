@@ -52,6 +52,39 @@
             <Setter Property="BorderThickness" Value="1" />
         </Style>
 
+        <Style x:Key="DriveSelectButtonStyle" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="3">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"
+                                              Margin="{TemplateBinding Padding}"
+                                              RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="#1A252D" />
+                                <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="#33434E" />
+                                <Setter Property="Foreground" Value="#8295A2" />
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsEnabled" Value="True" />
+                                    <Condition Property="IsMouseOver" Value="True" />
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="#344956" />
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="PrimaryMetricValueStyle" TargetType="TextBlock">
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="Foreground" Value="#F2F7FA" />
@@ -275,7 +308,7 @@
                                                     CommandParameter="{Binding}"
                                                     Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=SelectDriveButton}"
                                                     IsEnabled="{Binding IsReady, Mode=OneWay}"
-                                                    Style="{StaticResource SecondaryButtonStyle}" />
+                                                    Style="{StaticResource DriveSelectButtonStyle}" />
                                         </Grid>
                                     </Border>
                                 </DataTemplate>

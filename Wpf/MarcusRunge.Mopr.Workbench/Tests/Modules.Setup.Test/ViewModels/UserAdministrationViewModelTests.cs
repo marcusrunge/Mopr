@@ -345,7 +345,7 @@ public sealed class UserAdministrationViewModelTests
             if (reloadedUsers is null) UserAdministration.Setup(service => service.GetAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync(users);
             else UserAdministration.SetupSequence(service => service.GetAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync(users).ReturnsAsync(reloadedUsers);
             Application.SetupGet(application => application.UserAdministration).Returns(UserAdministration.Object);
-            CultureService.SetupGet(service => service.CurrentCulture).Returns(System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+            CultureService.SetupGet(service => service.CurrentCulture).Returns(System.Globalization.CultureInfo.GetCultureInfo("de-DE"));
             ViewModel = new UserAdministrationViewModel(Application.Object, LifetimeService.Object, CultureService.Object);
         }
 

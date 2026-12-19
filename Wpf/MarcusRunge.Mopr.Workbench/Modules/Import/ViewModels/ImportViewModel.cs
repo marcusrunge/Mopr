@@ -1,3 +1,7 @@
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+using System.Globalization;
+using System.Windows;
 using MarcusRunge.Mopr.Workbench.Core.Mvvm;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts.Dialog;
@@ -15,6 +19,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
     /// </summary>
     public sealed class ImportViewModel : ViewModelBase, IDialogAware
     {
+        private readonly IApplicationCultureService _cultureService;
+        private string? _networkPathStatusResourceKey;
         private readonly IDicomImportDriveProvider _dicomImportDriveProvider;
         private readonly IImportService _importService;
         private readonly IDicomImportService _dicomImportService;
@@ -36,9 +42,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
         private ImportResultViewModel? _result;
         private int _totalFiles;
 
-        public ImportViewModel(IApplication application)
+        public ImportViewModel(IApplication application, IApplicationCultureService cultureService)
         {
             ArgumentNullException.ThrowIfNull(application);
+            _cultureService = cultureService ?? throw new ArgumentNullException(nameof(cultureService));
+            WeakEventManager<IApplicationCultureService, ApplicationCultureChangedEventArgs>.AddHandler(_cultureService, nameof(IApplicationCultureService.CultureChanged), OnCultureChanged);
 
             _fileDialogService = application.DialogService?.FileDialogService ?? throw new InvalidOperationException("The file dialog service has not been initialized.");
 
@@ -72,7 +80,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
 
         public ObservableCollection<ImportDriveItemViewModel> AvailableDrives { get; }
 
-        public string CancelImportButtonText => IsCancellationRequested ? Properties.Resources.ImportCancellationRequestedButton : Properties.Resources.CancelImportButton;
+        public string CancelImportButtonText => IsCancellationRequested ? Localize(nameof(Properties.Resources.ImportCancellationRequestedButton)) : Localize(nameof(Properties.Resources.CancelImportButton));
 
         public DelegateCommand CancelImportCommand { get; }
 
@@ -96,7 +104,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
             }
         }
 
-        public string DriveSearchFoundCountText => string.Format(Properties.Resources.DriveSearchFoundCountFormat, AvailableDrives.Count);
+        public string DriveSearchFoundCountText => string.Format(_cultureService.CurrentCulture, Localize(nameof(Properties.Resources.DriveSearchFoundCountFormat)), AvailableDrives.Count);
 
         public bool HasResult => Result is not null;
 
@@ -112,15 +120,15 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
             {
                 if (IsCancellationRequested)
                 {
-                    return Properties.Resources.ImportCancellationRequestedMessage;
+                    return Localize(nameof(Properties.Resources.ImportCancellationRequestedMessage));
                 }
 
                 if (TotalFiles <= 0)
                 {
-                    return ProcessedFiles <= 0 ? string.Format(Properties.Resources.ImportProgressDiscoveringFormat, DiscoveryElapsedSeconds) : string.Format(Properties.Resources.ImportProgressDiscoveredFormat, ProcessedFiles);
+                    return ProcessedFiles <= 0 ? string.Format(_cultureService.CurrentCulture, Localize(nameof(Properties.Resources.ImportProgressDiscoveringFormat)), DiscoveryElapsedSeconds) : string.Format(_cultureService.CurrentCulture, Localize(nameof(Properties.Resources.ImportProgressDiscoveredFormat)), ProcessedFiles);
                 }
 
-                return IsInspectingSource ? string.Format(Properties.Resources.ImportProgressInspectingFormat, ProcessedFiles, TotalFiles) : string.Format(Properties.Resources.ImportProgressProcessingFormat, ProcessedFiles, TotalFiles);
+                return IsInspectingSource ? string.Format(_cultureService.CurrentCulture, Localize(nameof(Properties.Resources.ImportProgressInspectingFormat)), ProcessedFiles, TotalFiles) : string.Format(_cultureService.CurrentCulture, Localize(nameof(Properties.Resources.ImportProgressProcessingFormat)), ProcessedFiles, TotalFiles);
             }
         }
 
@@ -208,9 +216,26 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
                     return;
                 }
 
-                NetworkPathStatusText = string.Empty;
+                SetNetworkPathStatus(null);
                 CheckNetworkPathCommand.RaiseCanExecuteChanged();
             }
+        }
+
+        private string Localize(string key) => Properties.Resources.ResourceManager.GetString(key, _cultureService.CurrentCulture) ?? throw new InvalidOperationException($"Missing import resource '{key}'.");
+
+        private void SetNetworkPathStatus(string? resourceKey)
+        {
+            _networkPathStatusResourceKey = resourceKey;
+            NetworkPathStatusText = resourceKey is null ? string.Empty : Localize(resourceKey);
+        }
+
+        private void OnCultureChanged(object? sender, ApplicationCultureChangedEventArgs e)
+        {
+            // Only reproject presentation text. Import operations and their cancellation state must remain untouched.
+            if (_networkPathStatusResourceKey is not null) NetworkPathStatusText = Localize(_networkPathStatusResourceKey);
+            RaisePropertyChanged(nameof(CancelImportButtonText));
+            RaisePropertyChanged(nameof(DriveSearchFoundCountText));
+            RaisePropertyChanged(nameof(ImportProgressText));
         }
 
         public string NetworkPathStatusText
@@ -314,7 +339,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
             TotalFiles = 0;
             Result = null;
             NetworkPath = string.Empty;
-            NetworkPathStatusText = string.Empty;
+            SetNetworkPathStatus(null);
             Source.Clear();
             RaiseCommandState();
 
@@ -372,7 +397,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
             }
             catch (Exception)
             {
-                NetworkPathStatusText = Properties.Resources.NetworkPathCheckFailed;
+                SetNetworkPathStatus(nameof(Properties.Resources.NetworkPathCheckFailed));
             }
         }
 
@@ -392,7 +417,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
                  * Unexpected drive-enumeration failures are converted into the existing
                  * structured result so technical details do not escape through the WPF surface.
                  */
-                var resultViewModel = new ImportResultViewModel();
+                var resultViewModel = new ImportResultViewModel(_cultureService);
                 resultViewModel.Apply(DicomImportResult.Failed(exception));
                 Result = resultViewModel;
             }
@@ -410,7 +435,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
                  * Unexpected UI-boundary failures are converted into the structured
                  * result so technical details never escape through the WPF surface.
                  */
-                var resultViewModel = new ImportResultViewModel();
+                var resultViewModel = new ImportResultViewModel(_cultureService);
                 resultViewModel.Apply(DicomImportResult.Failed(exception));
                 Result = resultViewModel;
             }
@@ -446,7 +471,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
             var networkPath = NetworkPath.Trim();
 
             IsCheckingNetworkPath = true;
-            NetworkPathStatusText = Properties.Resources.NetworkPathChecking;
+            SetNetworkPathStatus(nameof(Properties.Resources.NetworkPathChecking));
 
             try
             {
@@ -456,13 +481,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
                 if (resolution.Exists && resolution.IsReady && resolution.IsRepositoryImportSupported)
                 {
                     Source.Select(resolution.EffectiveSourcePath);
-                    NetworkPathStatusText = Properties.Resources.NetworkPathAvailable;
+                    SetNetworkPathStatus(nameof(Properties.Resources.NetworkPathAvailable));
                     Result = null;
                     RaiseCommandState();
                     return;
                 }
 
-                NetworkPathStatusText = Properties.Resources.NetworkPathUnavailable;
+                SetNetworkPathStatus(nameof(Properties.Resources.NetworkPathUnavailable));
             }
             finally
             {
@@ -505,7 +530,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
                      * immediately keeps the user informed and allows ready sources to be
                      * selected while slower network or optical drives are still inspected.
                      */
-                    AvailableDrives.Add(new ImportDriveItemViewModel(drive));
+                    AvailableDrives.Add(new ImportDriveItemViewModel(drive, _cultureService));
                     SelectDriveCommand.RaiseCanExecuteChanged();
                 }
             }
@@ -662,7 +687,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
                  */
                 var result = await Task.Factory.StartNew(() => _dicomImportService.ImportAsync(request, progress, cancellationToken), cancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap();
 
-                var resultViewModel = new ImportResultViewModel();
+                var resultViewModel = new ImportResultViewModel(_cultureService);
                 resultViewModel.Apply(result);
                 Result = resultViewModel;
             }
@@ -688,7 +713,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
             TotalFiles = 0;
             Result = null;
             NetworkPath = string.Empty;
-            NetworkPathStatusText = string.Empty;
+            SetNetworkPathStatus(null);
             Source.Clear();
             RaiseCommandState();
             ExecuteRefreshDrives();

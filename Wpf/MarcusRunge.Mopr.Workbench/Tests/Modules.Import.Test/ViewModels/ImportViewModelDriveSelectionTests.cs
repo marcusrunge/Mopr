@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Services.Application.Models.Import;
+﻿using MarcusRunge.Mopr.Workbench.Services.Application.Models.Import;
 using Xunit;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Import.Test.ViewModels;
@@ -49,7 +49,8 @@ public sealed class ImportViewModelDriveSelectionTests
     [Fact]
     public void ImportDriveItemViewModel_Should_Map_Drive_State()
     {
-        var drive = new Modules.Import.ViewModels.ImportDriveItemViewModel(new DicomImportDriveInfo(@"D:\", DriveType.CDRom, false));
+        var context = new ImportViewModelTestContext();
+        var drive = new Modules.Import.ViewModels.ImportDriveItemViewModel(new DicomImportDriveInfo(@"D:\", DriveType.CDRom, false), context.CultureService.Object);
 
         Assert.Equal(@"D:\", drive.RootPath);
         Assert.Equal(DriveType.CDRom, drive.DriveType);

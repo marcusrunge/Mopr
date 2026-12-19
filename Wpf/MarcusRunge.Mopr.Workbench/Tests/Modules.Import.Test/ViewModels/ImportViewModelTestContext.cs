@@ -1,3 +1,6 @@
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+using System.Globalization;
 using MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts.Dialog;
@@ -13,6 +16,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.Test.ViewModels;
 internal sealed class ImportViewModelTestContext
 {
     private IReadOnlyList<DicomImportDriveInfo> _drives = [];
+    private CultureInfo _culture = CultureInfo.GetCultureInfo("de-DE");
 
     public ImportViewModelTestContext()
     {
@@ -23,9 +27,11 @@ internal sealed class ImportViewModelTestContext
         ImportService.SetupGet(service => service.DicomImportService).Returns(DicomImportService.Object);
         DriveProvider.Setup(provider => provider.GetDrivesAsync(It.IsAny<CancellationToken>())).Returns((CancellationToken cancellationToken) => EnumerateDrivesAsync(_drives, cancellationToken));
         ResolveSource(new DicomImportSourceResolution { SourceType = DicomImportSourceType.NetworkShare });
-        ViewModel = new ImportViewModel(Application.Object);
+        CultureService.SetupGet(service => service.CurrentCulture).Returns(() => _culture);
+        ViewModel = new ImportViewModel(Application.Object, CultureService.Object);
     }
 
+    public Mock<IApplicationCultureService> CultureService { get; } = new();
     public Mock<IApplication> Application { get; } = new(MockBehavior.Strict);
     public Mock<IDialogService> DialogService { get; } = new(MockBehavior.Strict);
     public Mock<IDicomImportDriveProvider> DriveProvider { get; } = new(MockBehavior.Strict);
@@ -33,6 +39,13 @@ internal sealed class ImportViewModelTestContext
     public Mock<IFileDialogService> FileDialogService { get; } = new(MockBehavior.Strict);
     public Mock<IImportService> ImportService { get; } = new(MockBehavior.Strict);
     public ImportViewModel ViewModel { get; }
+
+    public void ChangeCulture(CultureInfo culture)
+    {
+        var previous = _culture;
+        _culture = culture;
+        CultureService.Raise(service => service.CultureChanged += null, new ApplicationCultureChangedEventArgs(previous, culture));
+    }
 
     public void ResolveSource(DicomImportSourceResolution resolution) => ImportService.Setup(service => service.ResolveSourceAsync(It.IsAny<DicomImportRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(resolution);
 
