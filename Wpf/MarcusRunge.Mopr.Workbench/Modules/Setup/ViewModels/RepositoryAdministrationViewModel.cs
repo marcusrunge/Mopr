@@ -1,4 +1,7 @@
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+using System.Windows;
 using MarcusRunge.Mopr.Workbench.Modules.Setup.Properties;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts.RepositoryAdministration;
@@ -20,6 +23,8 @@ public sealed class RepositoryAdministrationViewModel : BindableBase
 {
     private readonly IRepositoryLocationAdministrationService _administrationService;
     private readonly IApplication _application;
+    private readonly IApplicationCultureService _cultureService;
+    private string? _statusResourceKey;
     private readonly CancellationToken _applicationStopping;
     private DelegateCommand? _cancelCommand, _cancelCreateCommand, _discardCommand, _newCommand, _saveCommand, _selectFolderCommand, _validateCommand;
     private DelegateCommand? _cancelDeleteCommand;
@@ -32,12 +37,14 @@ public sealed class RepositoryAdministrationViewModel : BindableBase
     private RepositoryLocationItemViewModel? _selectedLocation;
 
     /// <summary>Initializes a new instance of the <see cref="RepositoryAdministrationViewModel"/> class.</summary>
-    public RepositoryAdministrationViewModel(IApplication application, ILifetimeService lifetimeService)
+    public RepositoryAdministrationViewModel(IApplication application, ILifetimeService lifetimeService, IApplicationCultureService cultureService)
     {
         _administrationService = (application ?? throw new ArgumentNullException(nameof(application))).RepositoryAdministration ?? throw new InvalidOperationException("The repository-location administration service has not been initialized.");
         _application = application;
         ArgumentNullException.ThrowIfNull(lifetimeService);
         _applicationStopping = lifetimeService.ApplicationStopping;
+        _cultureService = cultureService ?? throw new ArgumentNullException(nameof(cultureService));
+        WeakEventManager<IApplicationCultureService, ApplicationCultureChangedEventArgs>.AddHandler(_cultureService, nameof(IApplicationCultureService.CultureChanged), OnCultureChanged);
         _ = LoadLocationsAsync(_applicationStopping);
     }
 
@@ -157,6 +164,16 @@ public sealed class RepositoryAdministrationViewModel : BindableBase
     /// <summary>Gets the current localized operation status.</summary>
     public string StatusText { get => _statusText; private set => SetProperty(ref _statusText, value); }
 
+    private void SetLocalizedStatus(string? resourceKey)
+    {
+        _statusResourceKey = resourceKey;
+        ReprojectStatus();
+    }
+
+    private void ReprojectStatus() => StatusText = _statusResourceKey is null ? string.Empty : Resources.ResourceManager.GetString(_statusResourceKey, _cultureService.CurrentCulture) ?? string.Empty;
+
+    private void OnCultureChanged(object? sender, ApplicationCultureChangedEventArgs e) => ReprojectStatus();
+
     /// <summary>Gets the command that validates the edited root path.</summary>
     public DelegateCommand ValidateCommand => _validateCommand ??= new DelegateCommand(ExecuteValidate, () => !IsBusy && (IsCreating || SelectedLocation is not null) && !string.IsNullOrWhiteSpace(RepositoryPath));
 
@@ -168,7 +185,7 @@ public sealed class RepositoryAdministrationViewModel : BindableBase
         _isDefaultRepository = location?.IsDefault ?? false;
         _isPathValidated = location is not null;
         RaiseEditorProperties();
-        StatusText = string.Empty;
+        SetLocalizedStatus(null);
     }
 
     private bool CanSave() => !IsBusy && (IsCreating || SelectedLocation is not null) && (IsCreating || IsDirty) && _isPathValidated && !string.IsNullOrWhiteSpace(RepositoryName) && !string.IsNullOrWhiteSpace(RepositoryPath) && (!IsDefaultRepository || IsRepositoryEnabled);
@@ -183,7 +200,7 @@ public sealed class RepositoryAdministrationViewModel : BindableBase
 
         try
         {
-            StatusText = Resources.RepositoryAdministration_Deleting;
+            SetLocalizedStatus(nameof(Resources.RepositoryAdministration_Deleting));
 
             var request = new RepositoryLocationDeleteRequest(
                 selectedLocation.Id,
@@ -198,19 +215,19 @@ public sealed class RepositoryAdministrationViewModel : BindableBase
                 await LoadLocationsAsync(cancellationToken)
                     .ConfigureAwait(true);
 
-                StatusText = Resources.RepositoryAdministration_Deleted;
+                SetLocalizedStatus(nameof(Resources.RepositoryAdministration_Deleted));
                 return;
             }
 
-            StatusText = result.IsConflict ? Resources.RepositoryAdministration_DeleteConflict : result.IsDefaultRepository ? Resources.RepositoryAdministration_DeleteDefaultRepository : result.IsInUse ? Resources.RepositoryAdministration_DeleteInUse : result.IsNotFound ? Resources.RepositoryAdministration_NotFound : result.IsUnauthorized ? Resources.RepositoryAdministration_Unauthorized : Resources.RepositoryAdministration_DeleteFailed;
+            SetLocalizedStatus(result.IsConflict ? nameof(Resources.RepositoryAdministration_DeleteConflict) : result.IsDefaultRepository ? nameof(Resources.RepositoryAdministration_DeleteDefaultRepository) : result.IsInUse ? nameof(Resources.RepositoryAdministration_DeleteInUse) : result.IsNotFound ? nameof(Resources.RepositoryAdministration_NotFound) : result.IsUnauthorized ? nameof(Resources.RepositoryAdministration_Unauthorized) : nameof(Resources.RepositoryAdministration_DeleteFailed));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            StatusText = Resources.RepositoryAdministration_Canceled;
+            SetLocalizedStatus(nameof(Resources.RepositoryAdministration_Canceled));
         }
         catch
         {
-            StatusText = Resources.RepositoryAdministration_DeleteFailed;
+            SetLocalizedStatus(nameof(Resources.RepositoryAdministration_DeleteFailed));
         }
     }
 
@@ -225,13 +242,13 @@ public sealed class RepositoryAdministrationViewModel : BindableBase
 
         IsCreating = false;
         ApplySelection(selectedLocation);
-        StatusText = Resources.RepositoryAdministration_CreationCanceled;
+        SetLocalizedStatus(nameof(Resources.RepositoryAdministration_CreationCanceled));
     }
 
     private void ExecuteCancelDelete()
     {
         IsDeleteConfirmationVisible = false;
-        StatusText = string.Empty;
+        SetLocalizedStatus(null);
     }
 
     private void ExecuteConfirmDelete() => _ = RunOperationAsync(DeleteSelectedLocationAsync);
@@ -240,7 +257,7 @@ public sealed class RepositoryAdministrationViewModel : BindableBase
     {
         IsDeleteConfirmationVisible = false;
         ApplySelection(SelectedLocation);
-        StatusText = Resources.RepositoryAdministration_ChangesDiscarded;
+        SetLocalizedStatus(nameof(Resources.RepositoryAdministration_ChangesDiscarded));
     }
 
     private void ExecuteNew()
@@ -255,7 +272,7 @@ public sealed class RepositoryAdministrationViewModel : BindableBase
         _isDefaultRepository = Locations.Count == 0;
         _isPathValidated = false;
         RaiseEditorProperties();
-        StatusText = Resources.RepositoryAdministration_NewInstructions;
+        SetLocalizedStatus(nameof(Resources.RepositoryAdministration_NewInstructions));
     }
 
     private void ExecuteRequestDelete()
@@ -266,7 +283,7 @@ public sealed class RepositoryAdministrationViewModel : BindableBase
         }
 
         IsDeleteConfirmationVisible = true;
-        StatusText = string.Empty;
+        SetLocalizedStatus(null);
     }
 
     private void ExecuteSave() => _ = RunOperationAsync(SaveAsync);
@@ -284,7 +301,7 @@ public sealed class RepositoryAdministrationViewModel : BindableBase
     {
         try
         {
-            StatusText = Resources.RepositoryAdministration_Loading;
+            SetLocalizedStatus(nameof(Resources.RepositoryAdministration_Loading));
             var summaries = await _administrationService.GetAllAsync(cancellationToken).ConfigureAwait(true);
             Locations.Clear();
             foreach (var summary in summaries) Locations.Add(new RepositoryLocationItemViewModel(summary.Id, summary.Name, summary.RootPath, summary.IsDefault, summary.IsEnabled, summary.RowVersion));
@@ -292,14 +309,14 @@ public sealed class RepositoryAdministrationViewModel : BindableBase
             RaisePropertyChanged(nameof(SelectedLocation));
             IsCreating = false;
             ApplySelection(SelectedLocation);
-            StatusText = Locations.Count == 0 ? Resources.RepositoryAdministration_NoLocations : string.Empty;
+            SetLocalizedStatus(Locations.Count == 0 ? nameof(Resources.RepositoryAdministration_NoLocations) : null);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { StatusText = Resources.RepositoryAdministration_Canceled; }
-        catch { StatusText = Resources.RepositoryAdministration_LoadFailed; }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { SetLocalizedStatus(nameof(Resources.RepositoryAdministration_Canceled)); }
+        catch { SetLocalizedStatus(nameof(Resources.RepositoryAdministration_LoadFailed)); }
     }
 
     private void OnEditorChanged(bool resetPathValidation)
-    { if (resetPathValidation) _isPathValidated = false; StatusText = string.Empty; RaisePropertyChanged(nameof(IsDirty)); RaiseEditorState(); }
+    { if (resetPathValidation) _isPathValidated = false; SetLocalizedStatus(null); RaisePropertyChanged(nameof(IsDirty)); RaiseEditorState(); }
 
     private void RaiseDeleteCommandStates()
     {
@@ -359,37 +376,37 @@ public sealed class RepositoryAdministrationViewModel : BindableBase
     {
         try
         {
-            StatusText = IsCreating ? Resources.RepositoryAdministration_Creating : Resources.RepositoryAdministration_Saving;
+            SetLocalizedStatus(IsCreating ? nameof(Resources.RepositoryAdministration_Creating) : nameof(Resources.RepositoryAdministration_Saving));
             if (IsCreating)
             {
                 var createResult = await _administrationService.CreateAsync(new RepositoryLocationCreateRequest(RepositoryName.Trim(), RepositoryPath.Trim(), IsRepositoryEnabled, IsDefaultRepository), cancellationToken).ConfigureAwait(true);
-                if (createResult.IsSuccess && createResult.Location is not null) { await LoadLocationsAsync(cancellationToken, createResult.Location.Id).ConfigureAwait(true); StatusText = Resources.RepositoryAdministration_Created; return; }
-                StatusText = createResult.IsDuplicatePath ? Resources.RepositoryAdministration_DuplicatePath : createResult.IsUnauthorized ? Resources.RepositoryAdministration_Unauthorized : Resources.RepositoryAdministration_CreateFailed;
+                if (createResult.IsSuccess && createResult.Location is not null) { await LoadLocationsAsync(cancellationToken, createResult.Location.Id).ConfigureAwait(true); SetLocalizedStatus(nameof(Resources.RepositoryAdministration_Created)); return; }
+                SetLocalizedStatus(createResult.IsDuplicatePath ? nameof(Resources.RepositoryAdministration_DuplicatePath) : createResult.IsUnauthorized ? nameof(Resources.RepositoryAdministration_Unauthorized) : nameof(Resources.RepositoryAdministration_CreateFailed));
                 return;
             }
 
             var selected = SelectedLocation;
             if (selected is null) return;
             var result = await _administrationService.UpdateAsync(new RepositoryLocationUpdateRequest(selected.Id, RepositoryName.Trim(), RepositoryPath.Trim(), IsRepositoryEnabled, IsDefaultRepository, [.. selected.RowVersion]), cancellationToken).ConfigureAwait(true);
-            if (result.IsSuccess && result.Location is not null) { await LoadLocationsAsync(cancellationToken, result.Location.Id).ConfigureAwait(true); StatusText = Resources.RepositoryAdministration_Saved; return; }
-            StatusText = result.IsConflict ? Resources.RepositoryAdministration_Conflict : result.IsDuplicatePath ? Resources.RepositoryAdministration_DuplicatePath : result.IsInvariantViolation ? Resources.RepositoryAdministration_DefaultInvariant : result.IsNotFound ? Resources.RepositoryAdministration_NotFound : result.IsUnauthorized ? Resources.RepositoryAdministration_Unauthorized : Resources.RepositoryAdministration_SaveFailed;
+            if (result.IsSuccess && result.Location is not null) { await LoadLocationsAsync(cancellationToken, result.Location.Id).ConfigureAwait(true); SetLocalizedStatus(nameof(Resources.RepositoryAdministration_Saved)); return; }
+            SetLocalizedStatus(result.IsConflict ? nameof(Resources.RepositoryAdministration_Conflict) : result.IsDuplicatePath ? nameof(Resources.RepositoryAdministration_DuplicatePath) : result.IsInvariantViolation ? nameof(Resources.RepositoryAdministration_DefaultInvariant) : result.IsNotFound ? nameof(Resources.RepositoryAdministration_NotFound) : result.IsUnauthorized ? nameof(Resources.RepositoryAdministration_Unauthorized) : nameof(Resources.RepositoryAdministration_SaveFailed));
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { StatusText = Resources.RepositoryAdministration_Canceled; }
-        catch { StatusText = IsCreating ? Resources.RepositoryAdministration_CreateFailed : Resources.RepositoryAdministration_SaveFailed; }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { SetLocalizedStatus(nameof(Resources.RepositoryAdministration_Canceled)); }
+        catch { SetLocalizedStatus(IsCreating ? nameof(Resources.RepositoryAdministration_CreateFailed) : nameof(Resources.RepositoryAdministration_SaveFailed)); }
     }
 
     private async Task ValidateAsync(CancellationToken cancellationToken)
     {
         try
         {
-            StatusText = Resources.RepositoryAdministration_Validating;
+            SetLocalizedStatus(nameof(Resources.RepositoryAdministration_Validating));
             var result = await _administrationService.ValidateAsync(RepositoryPath, cancellationToken).ConfigureAwait(true);
             _isPathValidated = result.IsValid;
-            if (result.IsValid) { _repositoryPath = result.NormalizedPath ?? RepositoryPath; RaisePropertyChanged(nameof(RepositoryPath)); StatusText = Resources.RepositoryAdministration_Valid; RaisePropertyChanged(nameof(IsDirty)); return; }
-            StatusText = !result.Exists ? Resources.RepositoryAdministration_Missing : !result.IsReadable ? Resources.RepositoryAdministration_NotReadable : !result.IsWritable ? Resources.RepositoryAdministration_NotWritable : Resources.RepositoryAdministration_Invalid;
+            if (result.IsValid) { _repositoryPath = result.NormalizedPath ?? RepositoryPath; RaisePropertyChanged(nameof(RepositoryPath)); SetLocalizedStatus(nameof(Resources.RepositoryAdministration_Valid)); RaisePropertyChanged(nameof(IsDirty)); return; }
+            SetLocalizedStatus(!result.Exists ? nameof(Resources.RepositoryAdministration_Missing) : !result.IsReadable ? nameof(Resources.RepositoryAdministration_NotReadable) : !result.IsWritable ? nameof(Resources.RepositoryAdministration_NotWritable) : nameof(Resources.RepositoryAdministration_Invalid));
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { StatusText = Resources.RepositoryAdministration_Canceled; }
-        catch { _isPathValidated = false; StatusText = Resources.RepositoryAdministration_Invalid; }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { SetLocalizedStatus(nameof(Resources.RepositoryAdministration_Canceled)); }
+        catch { _isPathValidated = false; SetLocalizedStatus(nameof(Resources.RepositoryAdministration_Invalid)); }
         finally { RaiseEditorState(); }
     }
 }

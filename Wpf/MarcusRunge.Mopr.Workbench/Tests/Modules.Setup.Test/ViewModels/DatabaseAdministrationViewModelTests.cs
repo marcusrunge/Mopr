@@ -1,3 +1,6 @@
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+using System.Globalization;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Configuration.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Configuration.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
@@ -178,8 +181,33 @@ public sealed class DatabaseAdministrationViewModelTests
         }
     }
 
+    [Fact]
+    public async Task CultureChanged_WhenChangesDiscarded_ReprojectsStatusWithoutModifyingConfiguration()
+    {
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        var context = new TestContext();
+        await context.WaitUntilLoadedAsync(cancellationToken);
+        context.ViewModel.ConnectionString = UpdatedConnectionString;
+        context.ViewModel.ResetCommand.Execute();
+
+        var german = CultureInfo.GetCultureInfo("de-DE");
+        var english = CultureInfo.GetCultureInfo("en-US");
+        Assert.Equal(Resources.ResourceManager.GetString(nameof(Resources.DatabaseAdministration_ChangesDiscarded), german), context.ViewModel.StatusText);
+        var connectionString = context.ViewModel.ConnectionString;
+
+        context.ChangeCulture(english);
+        Assert.Equal(Resources.ResourceManager.GetString(nameof(Resources.DatabaseAdministration_ChangesDiscarded), english), context.ViewModel.StatusText);
+        Assert.Equal(connectionString, context.ViewModel.ConnectionString);
+        Assert.False(context.ViewModel.HasChanges);
+
+        context.ChangeCulture(german);
+        Assert.Equal(Resources.ResourceManager.GetString(nameof(Resources.DatabaseAdministration_ChangesDiscarded), german), context.ViewModel.StatusText);
+        context.ConfigurationService.Verify(service => service.LoadAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     private sealed class TestContext
     {
+        private CultureInfo _culture = CultureInfo.GetCultureInfo("de-DE");
         internal TestContext(Exception? loadException = null)
         {
             var database = new Mock<IDatabaseConfiguration>(MockBehavior.Strict);
@@ -190,9 +218,18 @@ public sealed class DatabaseAdministrationViewModelTests
             if (loadException is null) ConfigurationService.Setup(service => service.LoadAsync(It.IsAny<CancellationToken>())).ReturnsAsync(configuration.Object);
             else ConfigurationService.Setup(service => service.LoadAsync(It.IsAny<CancellationToken>())).ThrowsAsync(loadException);
             LifetimeService.SetupGet(service => service.ApplicationStopping).Returns(CancellationToken.None);
-            ViewModel = new DatabaseAdministrationViewModel(ConfigurationService.Object, LifetimeService.Object);
+            CultureService.SetupGet(service => service.CurrentCulture).Returns(() => _culture);
+            ViewModel = new DatabaseAdministrationViewModel(ConfigurationService.Object, LifetimeService.Object, CultureService.Object);
         }
 
+        internal void ChangeCulture(CultureInfo culture)
+        {
+            var previous = _culture;
+            _culture = culture;
+            CultureService.Raise(service => service.CultureChanged += null, new ApplicationCultureChangedEventArgs(previous, culture));
+        }
+
+        internal Mock<IApplicationCultureService> CultureService { get; } = new();
         internal bool CancellationObserved { get; set; }
         internal Mock<IMachineConfigurationService> ConfigurationService { get; } = new(MockBehavior.Strict);
         internal Mock<ILifetimeService> LifetimeService { get; } = new(MockBehavior.Strict);

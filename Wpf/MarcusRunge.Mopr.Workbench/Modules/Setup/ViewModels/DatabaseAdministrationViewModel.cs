@@ -1,3 +1,6 @@
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+using System.Windows;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Configuration.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Configuration.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
@@ -19,6 +22,8 @@ public sealed class DatabaseAdministrationViewModel : BindableBase
 {
     private readonly CancellationToken _applicationStopping;
     private readonly IMachineConfigurationService _configurationService;
+    private readonly IApplicationCultureService _cultureService;
+    private string? _statusResourceKey;
     private DelegateCommand? _cancelCommand, _resetCommand, _saveCommand, _testConnectionCommand;
     private string _connectionString = string.Empty, _originalConnectionString = string.Empty, _statusText = string.Empty, _testedConnectionString = string.Empty;
     private bool _isBusy, _isConnectionTestSuccessful, _isLoaded, _isRestartRequired;
@@ -27,11 +32,13 @@ public sealed class DatabaseAdministrationViewModel : BindableBase
     /// <summary>
     /// Initializes a new instance of the <see cref="DatabaseAdministrationViewModel"/> class.
     /// </summary>
-    public DatabaseAdministrationViewModel(IMachineConfigurationService configurationService, ILifetimeService lifetimeService)
+    public DatabaseAdministrationViewModel(IMachineConfigurationService configurationService, ILifetimeService lifetimeService, IApplicationCultureService cultureService)
     {
         _configurationService = configurationService ?? throw new ArgumentNullException(nameof(configurationService));
         ArgumentNullException.ThrowIfNull(lifetimeService);
         _applicationStopping = lifetimeService.ApplicationStopping;
+        _cultureService = cultureService ?? throw new ArgumentNullException(nameof(cultureService));
+        WeakEventManager<IApplicationCultureService, ApplicationCultureChangedEventArgs>.AddHandler(_cultureService, nameof(IApplicationCultureService.CultureChanged), OnCultureChanged);
         _ = LoadAsync(_applicationStopping);
     }
 
@@ -77,15 +84,29 @@ public sealed class DatabaseAdministrationViewModel : BindableBase
     public bool IsRestartRequired { get => _isRestartRequired; private set => SetProperty(ref _isRestartRequired, value); }
     public DelegateCommand ResetCommand => _resetCommand ??= new DelegateCommand(ExecuteReset, () => !IsBusy && HasChanges);
     public DelegateCommand SaveCommand => _saveCommand ??= new DelegateCommand(() => _ = SaveAsync(), CanSave);
-    public string StatusText { get => _statusText; private set => SetProperty(ref _statusText, value); }
+    public string StatusText { get => _statusText; private set { _statusResourceKey = null; SetProperty(ref _statusText, value); } }
+
+    private string Localize(string key) => Resources.ResourceManager.GetString(key, _cultureService.CurrentCulture) ?? throw new InvalidOperationException($"Missing database-administration resource '{key}'.");
+
+    private void SetLocalizedStatus(string key)
+    {
+        _statusResourceKey = key;
+        SetProperty(ref _statusText, Localize(key), nameof(StatusText));
+    }
+
+    private void OnCultureChanged(object? sender, ApplicationCultureChangedEventArgs e)
+    {
+        // Only update the visible message; database configuration and pending edits remain unchanged.
+        if (_statusResourceKey is not null) SetProperty(ref _statusText, Localize(_statusResourceKey), nameof(StatusText));
+    }
     public DelegateCommand TestConnectionCommand => _testConnectionCommand ??= new DelegateCommand(() => _ = TestConnectionAsync(), CanTestConnection);
 
     private static string GetUpdateStatusText(DatabaseConfigurationUpdateStatus status) => status switch
     {
-        DatabaseConfigurationUpdateStatus.Unauthorized => Resources.DatabaseAdministration_AccessDenied,
-        DatabaseConfigurationUpdateStatus.ConfigurationUnavailable => Resources.DatabaseAdministration_ConfigurationUnavailable,
-        DatabaseConfigurationUpdateStatus.ValidationFailed => Resources.DatabaseAdministration_ValidationFailed,
-        DatabaseConfigurationUpdateStatus.Failed or DatabaseConfigurationUpdateStatus.NotStarted or DatabaseConfigurationUpdateStatus.Completed or _ => Resources.DatabaseAdministration_SaveFailed
+        DatabaseConfigurationUpdateStatus.Unauthorized => nameof(Resources.DatabaseAdministration_AccessDenied),
+        DatabaseConfigurationUpdateStatus.ConfigurationUnavailable => nameof(Resources.DatabaseAdministration_ConfigurationUnavailable),
+        DatabaseConfigurationUpdateStatus.ValidationFailed => nameof(Resources.DatabaseAdministration_ValidationFailed),
+        DatabaseConfigurationUpdateStatus.Failed or DatabaseConfigurationUpdateStatus.NotStarted or DatabaseConfigurationUpdateStatus.Completed or _ => nameof(Resources.DatabaseAdministration_SaveFailed)
     };
 
     private CancellationTokenSource BeginOperation()
@@ -123,7 +144,7 @@ public sealed class DatabaseAdministrationViewModel : BindableBase
         RaisePropertyChanged(nameof(ConnectionString));
         InvalidateConnectionTest();
         IsRestartRequired = false;
-        StatusText = Resources.DatabaseAdministration_ChangesDiscarded;
+        SetLocalizedStatus(nameof(Resources.DatabaseAdministration_ChangesDiscarded));
         RaiseCommandStates();
     }
 
@@ -138,7 +159,7 @@ public sealed class DatabaseAdministrationViewModel : BindableBase
         try
         {
             IsBusy = true;
-            StatusText = Resources.DatabaseAdministration_Loading;
+            SetLocalizedStatus(nameof(Resources.DatabaseAdministration_Loading));
             var configuration = await _configurationService.LoadAsync(cancellationToken).ConfigureAwait(true);
             _originalConnectionString = configuration.Database.ConnectionString;
             _connectionString = _originalConnectionString;
@@ -148,8 +169,8 @@ public sealed class DatabaseAdministrationViewModel : BindableBase
             IsRestartRequired = false;
             StatusText = string.Empty;
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { StatusText = Resources.DatabaseAdministration_Canceled; }
-        catch { StatusText = Resources.DatabaseAdministration_LoadFailed; }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { SetLocalizedStatus(nameof(Resources.DatabaseAdministration_Canceled)); }
+        catch { SetLocalizedStatus(nameof(Resources.DatabaseAdministration_LoadFailed)); }
         finally { IsBusy = false; RaiseCommandStates(); }
     }
 
@@ -168,20 +189,20 @@ public sealed class DatabaseAdministrationViewModel : BindableBase
         try
         {
             IsBusy = true;
-            StatusText = Resources.DatabaseAdministration_Saving;
+            SetLocalizedStatus(nameof(Resources.DatabaseAdministration_Saving));
             var normalizedConnectionString = ConnectionString.Trim();
             var result = await _configurationService.UpdateDatabaseAsync(new DatabaseConfigurationUpdateRequest(normalizedConnectionString), cancellation.Token).ConfigureAwait(true);
-            if (!result.IsSuccess) { StatusText = GetUpdateStatusText(result.Status); return; }
+            if (!result.IsSuccess) { SetLocalizedStatus(GetUpdateStatusText(result.Status)); return; }
 
             _originalConnectionString = normalizedConnectionString;
             _connectionString = normalizedConnectionString;
             RaisePropertyChanged(nameof(ConnectionString));
             InvalidateConnectionTest();
             IsRestartRequired = true;
-            StatusText = Resources.DatabaseAdministration_Saved;
+            SetLocalizedStatus(nameof(Resources.DatabaseAdministration_Saved));
         }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { StatusText = Resources.DatabaseAdministration_Canceled; }
-        catch { StatusText = Resources.DatabaseAdministration_SaveFailed; }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { SetLocalizedStatus(nameof(Resources.DatabaseAdministration_Canceled)); }
+        catch { SetLocalizedStatus(nameof(Resources.DatabaseAdministration_SaveFailed)); }
         finally { IsBusy = false; CompleteOperation(cancellation); RaiseCommandStates(); }
     }
 
@@ -192,14 +213,14 @@ public sealed class DatabaseAdministrationViewModel : BindableBase
         {
             IsBusy = true;
             InvalidateConnectionTest();
-            StatusText = Resources.DatabaseAdministration_Testing;
+            SetLocalizedStatus(nameof(Resources.DatabaseAdministration_Testing));
             var normalizedConnectionString = ConnectionString.Trim();
             IsConnectionTestSuccessful = await _configurationService.TestDatabaseConnectionAsync(new DatabaseConfiguration(normalizedConnectionString), cancellation.Token).ConfigureAwait(true);
             if (IsConnectionTestSuccessful) _testedConnectionString = normalizedConnectionString;
-            StatusText = IsConnectionTestSuccessful ? Resources.DatabaseAdministration_TestSucceeded : Resources.DatabaseAdministration_TestFailed;
+            SetLocalizedStatus(IsConnectionTestSuccessful ? nameof(Resources.DatabaseAdministration_TestSucceeded) : nameof(Resources.DatabaseAdministration_TestFailed));
         }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { StatusText = Resources.DatabaseAdministration_Canceled; }
-        catch { InvalidateConnectionTest(); StatusText = Resources.DatabaseAdministration_TestFailed; }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { SetLocalizedStatus(nameof(Resources.DatabaseAdministration_Canceled)); }
+        catch { InvalidateConnectionTest(); SetLocalizedStatus(nameof(Resources.DatabaseAdministration_TestFailed)); }
         finally { IsBusy = false; CompleteOperation(cancellation); RaiseCommandStates(); }
     }
 

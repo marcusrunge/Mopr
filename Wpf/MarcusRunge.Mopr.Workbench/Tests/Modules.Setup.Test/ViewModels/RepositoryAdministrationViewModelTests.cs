@@ -1,3 +1,6 @@
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+using System.Globalization;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Modules.Setup.Properties;
 using MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels;
@@ -246,6 +249,40 @@ public sealed class RepositoryAdministrationViewModelTests
         }
     }
 
+    [Fact]
+    public async Task CultureChanged_WhenCreatingRepository_ReprojectsStatusWithoutChangingEditor()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var context = new RepositoryAdministrationViewModelTestContext();
+        await context.WaitUntilLoadedAsync(cancellationToken);
+        context.ViewModel.NewCommand.Execute();
+
+        // Verify the visible instructions before editing clears the transient status.
+        foreach (var cultureName in new[] { "en-US", "de-DE", "en-US" })
+        {
+            var culture = CultureInfo.GetCultureInfo(cultureName);
+            context.ChangeCulture(culture);
+            Assert.Equal(Resources.ResourceManager.GetString(nameof(Resources.RepositoryAdministration_NewInstructions), culture), context.ViewModel.StatusText);
+            Assert.True(context.ViewModel.IsCreating);
+        }
+
+        context.ViewModel.RepositoryName = "Unstored repository";
+        context.ViewModel.RepositoryPath = @"E:\Pending";
+        Assert.Equal(string.Empty, context.ViewModel.StatusText);
+
+        // Editing intentionally clears the instructions; culture changes must not resurrect them.
+        foreach (var cultureName in new[] { "de-DE", "en-US", "de-DE" })
+        {
+            context.ChangeCulture(CultureInfo.GetCultureInfo(cultureName));
+            Assert.Equal(string.Empty, context.ViewModel.StatusText);
+            Assert.Equal("Unstored repository", context.ViewModel.RepositoryName);
+            Assert.Equal(@"E:\Pending", context.ViewModel.RepositoryPath);
+            Assert.True(context.ViewModel.IsCreating);
+        }
+
+        context.AdministrationService.Verify(service => service.GetAllAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     private sealed class RepositoryAdministrationViewModelTestContext
     {
         public RepositoryAdministrationViewModelTestContext(IReadOnlyList<RepositoryLocationSummary>? locations = null, IReadOnlyList<RepositoryLocationSummary>? reloadedLocations = null)
@@ -258,14 +295,24 @@ public sealed class RepositoryAdministrationViewModelTests
 
             Application.SetupGet(application => application.RepositoryAdministration).Returns(AdministrationService.Object);
             AdministrationService.Setup(service => service.ValidateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync((string path, CancellationToken _) => new RepositoryLocationValidationResult { Exists = true, IsReadable = true, IsWritable = true, NormalizedPath = path });
-            ViewModel = new RepositoryAdministrationViewModel(Application.Object, LifetimeService.Object);
+            CultureService.SetupGet(service => service.CurrentCulture).Returns(() => _culture);
+            ViewModel = new RepositoryAdministrationViewModel(Application.Object, LifetimeService.Object, CultureService.Object);
         }
 
         public Mock<IRepositoryLocationAdministrationService> AdministrationService { get; } = new(MockBehavior.Strict);
+        private CultureInfo _culture = CultureInfo.CurrentUICulture;
+        public Mock<IApplicationCultureService> CultureService { get; } = new();
         public Mock<IApplication> Application { get; } = new(MockBehavior.Strict);
         public Mock<ILifetimeService> LifetimeService { get; } = new(MockBehavior.Strict);
         public IReadOnlyList<RepositoryLocationSummary> Locations { get; }
         public RepositoryAdministrationViewModel ViewModel { get; }
+
+        public void ChangeCulture(CultureInfo culture)
+        {
+            var previous = _culture;
+            _culture = culture;
+            CultureService.Raise(service => service.CultureChanged += null, new ApplicationCultureChangedEventArgs(previous, culture));
+        }
 
         public async Task WaitUntilLoadedAsync(CancellationToken cancellationToken, int? expectedCount = null) => await WaitUntilAsync(() => !ViewModel.IsBusy && ViewModel.Locations.Count == (expectedCount ?? Locations.Count), cancellationToken);
     }
