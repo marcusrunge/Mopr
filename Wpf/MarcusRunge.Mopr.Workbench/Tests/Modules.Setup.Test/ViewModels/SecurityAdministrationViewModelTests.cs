@@ -1,3 +1,6 @@
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+using System.Globalization;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Configuration.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Configuration.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
@@ -96,6 +99,23 @@ public sealed class SecurityAdministrationViewModelTests
         }
     }
 
+    [Fact]
+    public async Task CultureChanged_WhenReadOnly_ReprojectsStatusWithoutReloadingConfiguration()
+    {
+        var cancellationToken =  Xunit.TestContext.Current.CancellationToken;
+        var context = new TestContext(canModify: false);
+        await context.WaitUntilLoadedAsync(cancellationToken);
+
+        foreach (var cultureName in new[] { "de-DE", "en-US", "de-DE" })
+        {
+            var culture = CultureInfo.GetCultureInfo(cultureName);
+            context.ChangeCulture(culture);
+            Assert.Equal(Resources.ResourceManager.GetString(nameof(Resources.SecurityAdministration_ReadOnly), culture), context.ViewModel.StatusText);
+        }
+
+        context.ConfigurationService.Verify(service => service.LoadAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     private sealed class TestContext
     {
         internal TestContext(bool canModify = true)
@@ -109,7 +129,17 @@ public sealed class SecurityAdministrationViewModelTests
             ConfigurationService.SetupGet(service => service.CanModify).Returns(canModify);
             ConfigurationService.Setup(service => service.LoadAsync(It.IsAny<CancellationToken>())).ReturnsAsync(configuration.Object);
             LifetimeService.SetupGet(service => service.ApplicationStopping).Returns(CancellationToken.None);
-            ViewModel = new SecurityAdministrationViewModel(ConfigurationService.Object, LifetimeService.Object);
+            CultureService.SetupGet(service => service.CurrentCulture).Returns(() => _culture);
+            ViewModel = new SecurityAdministrationViewModel(ConfigurationService.Object, LifetimeService.Object, CultureService.Object);
+        }
+
+        private CultureInfo _culture = CultureInfo.CurrentUICulture;
+        internal Mock<IApplicationCultureService> CultureService { get; } = new();
+        internal void ChangeCulture(CultureInfo culture)
+        {
+            var previous = _culture;
+            _culture = culture;
+            CultureService.Raise(service => service.CultureChanged += null, new ApplicationCultureChangedEventArgs(previous, culture));
         }
 
         internal Mock<IMachineConfigurationService> ConfigurationService { get; } = new(MockBehavior.Strict);

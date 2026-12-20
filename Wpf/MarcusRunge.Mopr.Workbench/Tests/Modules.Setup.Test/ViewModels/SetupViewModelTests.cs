@@ -10,6 +10,10 @@ using MarcusRunge.Mopr.Workbench.Services.Application.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Repository.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Repository.Models;
 using Moq;
+using System.Globalization;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+using MarcusRunge.Mopr.Workbench.Modules.Setup.Properties;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Setup.Test.ViewModels
 {
@@ -474,10 +478,43 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Setup.Test.ViewModels
             }
         }
 
+        [Fact]
+        public async Task CultureChanged_AfterDatabaseTest_ReprojectsWithoutChangingConfiguration()
+        {
+            var cancellationToken = TestContext.Current.CancellationToken;
+            var context = new SetupViewModelTestContext();
+            await context.LoadAsync(cancellationToken);
+            context.ViewModel.TestDatabaseConnectionCommand.Execute();
+            for (var attempt = 0; attempt < 500 && (context.ViewModel.IsTestingDatabase || string.IsNullOrEmpty(context.ViewModel.DatabaseStatusText)); attempt++)
+                await Task.Delay(10, cancellationToken);
+
+            var connectionString = context.ViewModel.ConnectionString;
+            var step = context.ViewModel.CurrentStep;
+            Assert.Equal(Resources.ResourceManager.GetString(nameof(Resources.Setup_DatabaseConnectionSuccessful), CultureInfo.GetCultureInfo("de-DE")), context.ViewModel.DatabaseStatusText);
+
+            context.ChangeCulture("en-US");
+            Assert.Equal(Resources.ResourceManager.GetString(nameof(Resources.Setup_DatabaseConnectionSuccessful), CultureInfo.GetCultureInfo("en-US")), context.ViewModel.DatabaseStatusText);
+            context.ChangeCulture("de-DE");
+            Assert.Equal(Resources.ResourceManager.GetString(nameof(Resources.Setup_DatabaseConnectionSuccessful), CultureInfo.GetCultureInfo("de-DE")), context.ViewModel.DatabaseStatusText);
+            Assert.Equal(connectionString, context.ViewModel.ConnectionString);
+            Assert.Equal(step, context.ViewModel.CurrentStep);
+            context.ConfigurationService.Verify(service => service.TestDatabaseConnectionAsync(It.IsAny<IDatabaseConfiguration>(), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
         private sealed class SetupViewModelTestContext
         {
+            private CultureInfo _culture = CultureInfo.GetCultureInfo("de-DE");
+            public Mock<IApplicationCultureService> CultureService { get; } = new();
+
+            public void ChangeCulture(string name)
+            {
+                var previous = _culture;
+                _culture = CultureInfo.GetCultureInfo(name);
+                CultureService.Raise(service => service.CultureChanged += null, new ApplicationCultureChangedEventArgs(previous, _culture));
+            }
             public SetupViewModelTestContext(bool canModify = true)
             {
+                CultureService.SetupGet(service => service.CurrentCulture).Returns(() => _culture);
                 ConfigurationService.SetupGet(service => service.CanModify).Returns(canModify);
                 ConfigurationService.Setup(service => service.LoadAsync(It.IsAny<CancellationToken>())).ReturnsAsync(CreateApplicationConfiguration());
                 ConfigurationService.Setup(service => service.TestDatabaseConnectionAsync(It.IsAny<IDatabaseConfiguration>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
@@ -506,7 +543,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Setup.Test.ViewModels
                     SetupCompletionService.Object,
                     Application.Object,
                     EventAggregator,
-                    RegionManager.Object);
+                    RegionManager.Object,
+                    CultureService.Object);
             }
 
             public Mock<IApplication> Application { get; } = new(MockBehavior.Strict);

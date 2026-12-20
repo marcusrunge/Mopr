@@ -1,5 +1,8 @@
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Configuration.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+using System.Windows;
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Configuration;
 using MarcusRunge.Mopr.Workbench.Modules.Setup.Properties;
@@ -18,6 +21,8 @@ public sealed class SecurityAdministrationViewModel : BindableBase
 {
     private readonly CancellationToken _applicationStopping;
     private readonly IMachineConfigurationService _configurationService;
+    private readonly IApplicationCultureService _cultureService;
+    private string? _statusResourceKey;
     private bool _allowSelfDeletion, _allowSelfModification, _hideOtherUsersFromRegularUsers, _isBusy;
     private bool _originalAllowSelfDeletion, _originalAllowSelfModification, _originalHideOtherUsersFromRegularUsers;
     private DelegateCommand? _discardCommand, _reloadCommand, _saveCommand;
@@ -26,11 +31,13 @@ public sealed class SecurityAdministrationViewModel : BindableBase
     /// <summary>
     /// Initializes a new instance of the <see cref="SecurityAdministrationViewModel"/> class.
     /// </summary>
-    public SecurityAdministrationViewModel(IMachineConfigurationService configurationService, ILifetimeService lifetimeService)
+    public SecurityAdministrationViewModel(IMachineConfigurationService configurationService, ILifetimeService lifetimeService, IApplicationCultureService cultureService)
     {
         _configurationService = configurationService ?? throw new ArgumentNullException(nameof(configurationService));
         ArgumentNullException.ThrowIfNull(lifetimeService);
         _applicationStopping = lifetimeService.ApplicationStopping;
+        _cultureService = cultureService ?? throw new ArgumentNullException(nameof(cultureService));
+        WeakEventManager<IApplicationCultureService, ApplicationCultureChangedEventArgs>.AddHandler(_cultureService, nameof(IApplicationCultureService.CultureChanged), OnCultureChanged);
         _ = LoadAsync(_applicationStopping);
     }
 
@@ -60,6 +67,16 @@ public sealed class SecurityAdministrationViewModel : BindableBase
     public DelegateCommand SaveCommand => _saveCommand ??= new DelegateCommand(() => _ = SaveAsync(_applicationStopping), () => IsInteractionEnabled && IsDirty);
     public string StatusText { get => _statusText; private set => SetProperty(ref _statusText, value); }
 
+    private void SetLocalizedStatus(string? resourceKey)
+    {
+        _statusResourceKey = resourceKey;
+        ReprojectStatus();
+    }
+
+    private void ReprojectStatus() => StatusText = _statusResourceKey is null ? string.Empty : Resources.ResourceManager.GetString(_statusResourceKey, _cultureService.CurrentCulture) ?? string.Empty;
+
+    private void OnCultureChanged(object? sender, ApplicationCultureChangedEventArgs e) => ReprojectStatus();
+
     private void ApplyOriginalValues()
     {
         _allowSelfDeletion = _originalAllowSelfDeletion;
@@ -80,15 +97,15 @@ public sealed class SecurityAdministrationViewModel : BindableBase
     private void ExecuteDiscard()
     {
         ApplyOriginalValues();
-        StatusText = Resources.SecurityAdministration_ChangesDiscarded;
+        SetLocalizedStatus(nameof(Resources.SecurityAdministration_ChangesDiscarded));
     }
 
     private static string GetStatusText(SecurityConfigurationUpdateStatus status) => status switch
     {
-        SecurityConfigurationUpdateStatus.Unauthorized => Resources.SecurityAdministration_Unauthorized,
-        SecurityConfigurationUpdateStatus.ConfigurationUnavailable => Resources.SecurityAdministration_ConfigurationUnavailable,
-        SecurityConfigurationUpdateStatus.ValidationFailed => Resources.SecurityAdministration_ValidationFailed,
-        SecurityConfigurationUpdateStatus.Failed or SecurityConfigurationUpdateStatus.NotStarted or SecurityConfigurationUpdateStatus.Completed or _ => Resources.SecurityAdministration_SaveFailed
+        SecurityConfigurationUpdateStatus.Unauthorized => nameof(Resources.SecurityAdministration_Unauthorized),
+        SecurityConfigurationUpdateStatus.ConfigurationUnavailable => nameof(Resources.SecurityAdministration_ConfigurationUnavailable),
+        SecurityConfigurationUpdateStatus.ValidationFailed => nameof(Resources.SecurityAdministration_ValidationFailed),
+        SecurityConfigurationUpdateStatus.Failed or SecurityConfigurationUpdateStatus.NotStarted or SecurityConfigurationUpdateStatus.Completed or _ => nameof(Resources.SecurityAdministration_SaveFailed)
     };
 
     private async Task LoadAsync(CancellationToken cancellationToken)
@@ -96,23 +113,23 @@ public sealed class SecurityAdministrationViewModel : BindableBase
         try
         {
             IsBusy = true;
-            StatusText = Resources.SecurityAdministration_Loading;
+            SetLocalizedStatus(nameof(Resources.SecurityAdministration_Loading));
             var configuration = await _configurationService.LoadAsync(cancellationToken).ConfigureAwait(true);
             _allowSelfDeletion = configuration.Security.AllowSelfDeletion;
             _allowSelfModification = configuration.Security.AllowSelfModification;
             _hideOtherUsersFromRegularUsers = configuration.Security.HideOtherUsersFromRegularUsers;
             RaiseSettingProperties();
             CaptureOriginalValues();
-            StatusText = CanModify ? string.Empty : Resources.SecurityAdministration_ReadOnly;
+            SetLocalizedStatus(CanModify ? null : nameof(Resources.SecurityAdministration_ReadOnly));
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { StatusText = Resources.SecurityAdministration_Canceled; }
-        catch { StatusText = Resources.SecurityAdministration_LoadFailed; }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { SetLocalizedStatus(nameof(Resources.SecurityAdministration_Canceled)); }
+        catch { SetLocalizedStatus(nameof(Resources.SecurityAdministration_LoadFailed)); }
         finally { IsBusy = false; }
     }
 
     private void OnSettingChanged()
     {
-        StatusText = string.Empty;
+        SetLocalizedStatus(null);
         RaisePropertyChanged(nameof(IsDirty));
         RaiseCommandStates();
     }
@@ -138,15 +155,15 @@ public sealed class SecurityAdministrationViewModel : BindableBase
         try
         {
             IsBusy = true;
-            StatusText = Resources.SecurityAdministration_Saving;
+            SetLocalizedStatus(nameof(Resources.SecurityAdministration_Saving));
             var request = new SecurityConfigurationUpdateRequest(AllowSelfDeletion, AllowSelfModification, HideOtherUsersFromRegularUsers);
             var result = await _configurationService.UpdateSecurityAsync(request, cancellationToken).ConfigureAwait(true);
-            if (!result.IsSuccess) { StatusText = GetStatusText(result.Status); return; }
+            if (!result.IsSuccess) { SetLocalizedStatus(GetStatusText(result.Status)); return; }
             CaptureOriginalValues();
-            StatusText = Resources.SecurityAdministration_Saved;
+            SetLocalizedStatus(nameof(Resources.SecurityAdministration_Saved));
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { StatusText = Resources.SecurityAdministration_Canceled; }
-        catch { StatusText = Resources.SecurityAdministration_SaveFailed; }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { SetLocalizedStatus(nameof(Resources.SecurityAdministration_Canceled)); }
+        catch { SetLocalizedStatus(nameof(Resources.SecurityAdministration_SaveFailed)); }
         finally { IsBusy = false; }
     }
 }

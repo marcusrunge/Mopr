@@ -1,5 +1,7 @@
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Configuration.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Configuration.Services;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Core;
 using MarcusRunge.Mopr.Workbench.Core.Events;
@@ -12,6 +14,7 @@ using Prism.Events;
 using Prism.Mvvm;
 using Prism.Navigation.Regions;
 using System;
+using System.Windows;
 using System.Threading;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels
@@ -22,7 +25,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels
     /// <remarks>
     /// Initializes a new instance of the <see cref="SetupViewModel"/> class.
     /// </remarks>
-    public sealed class SetupViewModel(IMachineConfigurationService configurationService, IRepository repository, ISetupCompletionService setupCompletionService, IApplication application, IEventAggregator eventAggregator, IRegionManager regionManager) : BindableBase, INavigationAware, IConfirmNavigationRequest
+    public sealed class SetupViewModel(IMachineConfigurationService configurationService, IRepository repository, ISetupCompletionService setupCompletionService, IApplication application, IEventAggregator eventAggregator, IRegionManager regionManager, IApplicationCultureService cultureService) : BindableBase, INavigationAware, IConfirmNavigationRequest
     {
         private const int CompletionStep = 4;
         private const int DatabaseStep = 1;
@@ -30,6 +33,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels
         private const int RepositoryStep = 2;
         private const int VerificationStep = 3;
 
+        private bool _cultureSubscribed;
+        private readonly IApplicationCultureService _cultureService = cultureService ?? throw new ArgumentNullException(nameof(cultureService));
         private readonly IApplication _application = application ?? throw new ArgumentNullException(nameof(application));
         private readonly IMachineConfigurationService _configurationService = configurationService ?? throw new ArgumentNullException(nameof(configurationService));
         private readonly IEventAggregator _eventAggregator = eventAggregator ?? throw new ArgumentNullException(nameof(eventAggregator));
@@ -42,10 +47,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels
         private DelegateCommand? _cancelSetupCompletionCommand;
         private DelegateCommand? _completeSetupCommand;
         private string _completionStatusText = string.Empty;
+        private string? _completionStatusResourceKey;
         private string _connectionString = string.Empty;
         private DelegateCommand? _continueCommand;
         private int _currentStep = DatabaseStep;
         private string _databaseStatusText = string.Empty;
+        private string? _databaseStatusResourceKey;
         private CancellationTokenSource? _databaseTestCancellation;
         private bool _isAdministrationMode;
         private bool _isAdministrationAccessDenied;
@@ -58,6 +65,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels
         private bool _isValidatingRepositoryLocation;
         private string _repositoryLocationPath = string.Empty;
         private string _repositoryStatusText = string.Empty;
+        private string? _repositoryStatusResourceKey;
         private CancellationTokenSource? _repositoryValidationCancellation;
         private DelegateCommand? _returnToImagingCommand;
         private DelegateCommand? _selectRepositoryLocationCommand;
@@ -80,7 +88,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels
         public string CompletionStatusText
         {
             get => _completionStatusText;
-            private set => SetProperty(ref _completionStatusText, value);
+            private set
+            {
+                // Keep the resource identity independent of the rendered status text.
+                _completionStatusResourceKey = string.IsNullOrEmpty(value) ? null : _completionStatusResourceKey;
+                SetProperty(ref _completionStatusText, value);
+            }
         }
 
         public string ConnectionString
@@ -123,7 +136,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels
         public string DatabaseStatusText
         {
             get => _databaseStatusText;
-            private set => SetProperty(ref _databaseStatusText, value);
+            private set
+            {
+                // Keep the resource identity independent of the rendered status text.
+                _databaseStatusResourceKey = string.IsNullOrEmpty(value) ? null : _databaseStatusResourceKey;
+                SetProperty(ref _databaseStatusText, value);
+            }
         }
 
         public bool IsAdministrationAccessDenied
@@ -262,7 +280,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels
         public string RepositoryStatusText
         {
             get => _repositoryStatusText;
-            private set => SetProperty(ref _repositoryStatusText, value);
+            private set
+            {
+                // Keep the resource identity independent of the rendered status text.
+                _repositoryStatusResourceKey = string.IsNullOrEmpty(value) ? null : _repositoryStatusResourceKey;
+                SetProperty(ref _repositoryStatusText, value);
+            }
         }
 
         public DelegateCommand ReturnToImagingCommand => _returnToImagingCommand ??= new DelegateCommand(ExecuteReturnToImaging, () => IsAdministrationMode && !IsCompletingSetup);
@@ -298,6 +321,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels
         /// <inheritdoc/>
         public async void OnNavigatedTo(NavigationContext navigationContext)
         {
+            if (!_cultureSubscribed)
+            {
+                WeakEventManager<IApplicationCultureService, ApplicationCultureChangedEventArgs>.AddHandler(_cultureService, nameof(IApplicationCultureService.CultureChanged), OnCultureChanged);
+                _cultureSubscribed = true;
+            }
             var requestedMode = navigationContext?.Parameters.GetValue<string>(SetupNavigation.OperatingModeParameter);
             var hasExplicitMode = !string.IsNullOrWhiteSpace(requestedMode);
             var operatingMode = SetupOperatingMode.InitialSetup;
@@ -339,13 +367,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels
             catch (OperationCanceledException)
             {
                 _applicationConfiguration = null;
-                DatabaseStatusText = Resources.Setup_ConfigurationLoadCanceled;
+                SetDatabaseStatus(nameof(Resources.Setup_ConfigurationLoadCanceled));
             }
             catch
             {
                 // Technical details remain outside the user-facing setup state.
                 _applicationConfiguration = null;
-                DatabaseStatusText = Resources.Setup_ConfigurationLoadFailed;
+                SetDatabaseStatus(nameof(Resources.Setup_ConfigurationLoadFailed));
             }
             finally
             {
@@ -382,31 +410,31 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels
             {
                 RepositoryLocationPath = result.NormalizedPath ?? RepositoryLocationPath;
                 IsRepositoryLocationValid = true;
-                RepositoryStatusText = Resources.Setup_RepositoryValidationSuccessful;
+                SetRepositoryStatus(nameof(Resources.Setup_RepositoryValidationSuccessful));
                 return;
             }
 
             IsRepositoryLocationValid = false;
-            RepositoryStatusText = !result.Exists
-                ? Resources.Setup_RepositoryDirectoryMissing
+            SetRepositoryStatus(!result.Exists
+                ? nameof(Resources.Setup_RepositoryDirectoryMissing)
                 : !result.IsReadable
-                    ? Resources.Setup_RepositoryDirectoryNotReadable
+                    ? nameof(Resources.Setup_RepositoryDirectoryNotReadable)
                     : !result.IsWritable
-                        ? Resources.Setup_RepositoryDirectoryNotWritable
-                        : Resources.Setup_RepositoryValidationFailed;
+                        ? nameof(Resources.Setup_RepositoryDirectoryNotWritable)
+                        : nameof(Resources.Setup_RepositoryValidationFailed));
         }
 
         private void ApplySetupCompletionResult(SetupCompletionResult result)
         {
-            CompletionStatusText = result.Status switch
+            SetCompletionStatus(result.Status switch
             {
-                SetupCompletionStatus.Completed => Resources.Setup_CompletionSuccessful,
-                SetupCompletionStatus.DatabaseValidationFailed => Resources.Setup_CompletionDatabaseValidationFailed,
-                SetupCompletionStatus.RepositoryValidationFailed => Resources.Setup_CompletionRepositoryValidationFailed,
-                SetupCompletionStatus.Canceled => Resources.Setup_CompletionCanceled,
-                SetupCompletionStatus.FailedAndRollbackFailed => Resources.Setup_CompletionRollbackFailed,
-                _ => Resources.Setup_CompletionFailed
-            };
+                SetupCompletionStatus.Completed => nameof(Resources.Setup_CompletionSuccessful),
+                SetupCompletionStatus.DatabaseValidationFailed => nameof(Resources.Setup_CompletionDatabaseValidationFailed),
+                SetupCompletionStatus.RepositoryValidationFailed => nameof(Resources.Setup_CompletionRepositoryValidationFailed),
+                SetupCompletionStatus.Canceled => nameof(Resources.Setup_CompletionCanceled),
+                SetupCompletionStatus.FailedAndRollbackFailed => nameof(Resources.Setup_CompletionRollbackFailed),
+                _ => nameof(Resources.Setup_CompletionFailed)
+            });
 
             if (result.IsSuccessful)
             {
@@ -464,7 +492,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels
                 return;
             }
 
-            CompletionStatusText = Resources.Setup_CompletionCancellationRequested;
+            SetCompletionStatus(nameof(Resources.Setup_CompletionCancellationRequested));
             _setupCompletionCancellation.Cancel();
             RaiseCommandStates();
         }
@@ -473,7 +501,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels
         {
             if (_applicationConfiguration is null)
             {
-                CompletionStatusText = Resources.Setup_CompletionFailed;
+                SetCompletionStatus(nameof(Resources.Setup_CompletionFailed));
                 return;
             }
 
@@ -486,7 +514,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels
             try
             {
                 IsCompletingSetup = true;
-                CompletionStatusText = Resources.Setup_CompletionRunning;
+                SetCompletionStatus(nameof(Resources.Setup_CompletionRunning));
 
                 var request = new SetupCompletionRequest(CreateCompletionConfiguration(), RepositoryLocationPath);
                 var result = await _setupCompletionService.CompleteAsync(request, operationCancellation.Token).ConfigureAwait(true);
@@ -496,13 +524,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels
             }
             catch (OperationCanceledException)
             {
-                CompletionStatusText = Resources.Setup_CompletionCanceled;
+                SetCompletionStatus(nameof(Resources.Setup_CompletionCanceled));
             }
             catch
             {
                 // The service normally converts technical failures into structured
                 // results. This boundary protects the UI from unexpected failures.
-                CompletionStatusText = Resources.Setup_CompletionFailed;
+                SetCompletionStatus(nameof(Resources.Setup_CompletionFailed));
             }
             finally
             {
@@ -563,22 +591,22 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels
             {
                 IsTestingDatabase = true;
                 IsDatabaseConnectionSuccessful = null;
-                DatabaseStatusText = Resources.Setup_DatabaseConnectionTesting;
+                SetDatabaseStatus(nameof(Resources.Setup_DatabaseConnectionTesting));
 
                 var isSuccessful = await _configurationService.TestDatabaseConnectionAsync(new SetupDatabaseConfiguration(ConnectionString), operationCancellation.Token).ConfigureAwait(true);
 
                 IsDatabaseConnectionSuccessful = isSuccessful;
-                DatabaseStatusText = isSuccessful ? Resources.Setup_DatabaseConnectionSuccessful : Resources.Setup_DatabaseConnectionFailed;
+                SetDatabaseStatus(isSuccessful ? nameof(Resources.Setup_DatabaseConnectionSuccessful) : nameof(Resources.Setup_DatabaseConnectionFailed));
             }
             catch (OperationCanceledException)
             {
                 IsDatabaseConnectionSuccessful = null;
-                DatabaseStatusText = Resources.Setup_DatabaseConnectionCanceled;
+                SetDatabaseStatus(nameof(Resources.Setup_DatabaseConnectionCanceled));
             }
             catch
             {
                 IsDatabaseConnectionSuccessful = false;
-                DatabaseStatusText = Resources.Setup_DatabaseConnectionFailed;
+                SetDatabaseStatus(nameof(Resources.Setup_DatabaseConnectionFailed));
             }
             finally
             {
@@ -600,7 +628,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels
             {
                 IsValidatingRepositoryLocation = true;
                 IsRepositoryLocationValid = null;
-                RepositoryStatusText = Resources.Setup_RepositoryValidationRunning;
+                SetRepositoryStatus(nameof(Resources.Setup_RepositoryValidationRunning));
 
                 var result = await _repositoryLocationValidationService.ValidateAsync(RepositoryLocationPath, operationCancellation.Token).ConfigureAwait(true);
                 ApplyRepositoryValidationResult(result);
@@ -608,12 +636,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels
             catch (OperationCanceledException)
             {
                 IsRepositoryLocationValid = null;
-                RepositoryStatusText = Resources.Setup_RepositoryValidationCanceled;
+                SetRepositoryStatus(nameof(Resources.Setup_RepositoryValidationCanceled));
             }
             catch
             {
                 IsRepositoryLocationValid = false;
-                RepositoryStatusText = Resources.Setup_RepositoryValidationFailed;
+                SetRepositoryStatus(nameof(Resources.Setup_RepositoryValidationFailed));
             }
             finally
             {
@@ -655,5 +683,24 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Setup.ViewModels
         {
             public string ConnectionString { get; } = connectionString;
         }
+        private void OnCultureChanged(object? sender, ApplicationCultureChangedEventArgs e)
+        {
+            // Reproject only visible messages; never repeat setup, database or repository operations.
+            ReprojectStatuses();
+        }
+
+        private void ReprojectStatuses()
+        {
+            DatabaseStatusText = ResolveStatus(_databaseStatusResourceKey);
+            RepositoryStatusText = ResolveStatus(_repositoryStatusResourceKey);
+            CompletionStatusText = ResolveStatus(_completionStatusResourceKey);
+        }
+
+        private string ResolveStatus(string? resourceKey) => resourceKey is null ? string.Empty : Resources.ResourceManager.GetString(resourceKey, _cultureService.CurrentCulture) ?? string.Empty;
+
+        private void SetDatabaseStatus(string key) { _databaseStatusResourceKey = key; DatabaseStatusText = ResolveStatus(key); }
+        private void SetRepositoryStatus(string key) { _repositoryStatusResourceKey = key; RepositoryStatusText = ResolveStatus(key); }
+        private void SetCompletionStatus(string key) { _completionStatusResourceKey = key; CompletionStatusText = ResolveStatus(key); }
+
     }
 }
