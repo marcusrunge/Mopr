@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Services.Persistence.Contexts;
+﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Contexts;
 using MarcusRunge.Mopr.Workbench.Services.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -14,10 +14,10 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Test
             using var context = new PersistenceDbContext(options);
             IEntityType entityType = context.Model.FindEntityType(typeof(Measurement)) ?? throw new InvalidOperationException("The Measurement entity is not part of the persistence model.");
             IProperty entityIdProperty = entityType.FindProperty(nameof(Measurement.EntityId)) ?? throw new InvalidOperationException("The Measurement EntityId property is not configured.");
-            IIndex entityIdIndex = Assert.Single(entityType.GetIndexes(), index => index.Properties.Count == 1 && index.Properties[0].Name == nameof(Measurement.EntityId));
+            IKey entityIdKey = Assert.Single(entityType.GetKeys(), key => key.Properties.Count == 1 && key.Properties[0].Name == nameof(Measurement.EntityId));
 
             Assert.False(entityIdProperty.IsNullable);
-            Assert.True(entityIdIndex.IsUnique);
+            Assert.NotSame(entityType.FindPrimaryKey(), entityIdKey);
         }
 
         [Fact]

@@ -150,6 +150,12 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations
         private static async Task DeleteMeasurementAsync(PersistenceDbContext context, ImagingMeasurementPersistenceChange change, CancellationToken cancellationToken)
         {
             Measurement entity = await FindTrackedMeasurementAsync(context, change, cancellationToken).ConfigureAwait(false);
+
+            // Review subjects are stored as entity identifiers without a relational foreign key.
+            // Reject deletion within the existing save transaction to preserve review references.
+            bool hasReviews = await context.ReviewThreads.AnyAsync(thread => thread.SubjectType == ReviewSubjectType.Measurement && thread.SubjectEntityId == change.EntityId, cancellationToken).ConfigureAwait(false);
+            if (hasReviews) throw new InvalidOperationException($"Measurement '{change.EntityId}' cannot be deleted because reviews reference it.");
+
             context.Measurements.Remove(entity);
         }
 

@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Services.Persistence.Entities;
+﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -11,6 +11,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Configurations
             builder.ToTable("ReviewThreads");
             builder.HasKey(value => value.Id);
             builder.HasIndex(value => value.EntityId).IsUnique();
+            builder.HasOne<Measurement>().WithMany().HasForeignKey(value => value.SubjectEntityId).HasPrincipalKey(value => value.EntityId).OnDelete(DeleteBehavior.Restrict);
             builder.HasIndex(value => new { value.SubjectType, value.SubjectEntityId, value.StudyInstanceUid, value.SeriesInstanceUid, value.SopInstanceUid, value.FrameIndex });
             builder.HasIndex(value => new { value.ResponseRequiredFromUserId, value.State });
             builder.Property(value => value.StudyInstanceUid).HasMaxLength(128).IsRequired();

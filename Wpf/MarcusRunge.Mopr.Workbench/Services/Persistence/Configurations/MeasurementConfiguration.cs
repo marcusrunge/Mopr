@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Services.Persistence.Configurations;
+﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Configurations;
 using MarcusRunge.Mopr.Workbench.Services.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -13,8 +13,7 @@ internal sealed class MeasurementConfiguration : AuditableEntityConfigurationBas
                .IsRequired()
                .HasDefaultValueSql("NEWSEQUENTIALID()");
 
-        builder.HasIndex(x => x.EntityId)
-               .IsUnique();
+        builder.HasAlternateKey(x => x.EntityId);
 
         builder.Property(x => x.MeasurementType)
                .HasConversion<int>()
