@@ -3,6 +3,8 @@ using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Services;
+using MarcusRunge.Mopr.Workbench.Services.Core.Contracts;
+using MarcusRunge.Mopr.Workbench.Services.Core.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using Moq;
 using Xunit;
@@ -32,6 +34,44 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Services
 
             Assert.Same(measurement, Assert.Single(context.Store.GetMeasurements(TestContext.InstanceKey)));
             context.ChangeService.Verify(service => service.MarkCreated(measurement, TestContext.InstanceKey.StudyInstanceUid, TestContext.InstanceKey.SeriesInstanceUid, TestContext.InstanceKey.SopInstanceUid, TestContext.InstanceKey.FrameIndex), Times.Once);
+        }
+
+        [Fact]
+        public void Create_Annotation_Should_Register_Stable_Identity_In_Central_Tracker()
+        {
+            var tracker = new Mock<IImagingSessionChangeTracker>(MockBehavior.Strict);
+            ImagingSessionChangeIdentity? capturedIdentity = null;
+            ImagingMeasurementChangeData? capturedData = null;
+            tracker.Setup(value => value.MarkChanged(It.IsAny<ImagingSessionChangeIdentity>(), ImagingSessionChangeState.Created, It.IsAny<ImagingMeasurementChangeData?>(), It.IsAny<ImagingMeasurementChangeData?>()))
+                .Callback((ImagingSessionChangeIdentity identity, ImagingSessionChangeState state, ImagingMeasurementChangeData? original, ImagingMeasurementChangeData? current) =>
+                {
+                    Assert.Null(original);
+                    capturedIdentity = identity;
+                    capturedData = current;
+                });
+            var imaging = new Mock<IImagingService>();
+            imaging.SetupGet(value => value.ImagingSessionChangeTracker).Returns(tracker.Object);
+            var core = new Mock<ICore>();
+            core.SetupGet(value => value.ImagingService).Returns(imaging.Object);
+            var store = new ImagingMeasurementSessionStore(new ImagingMeasurementChangeService(core.Object));
+            Guid entityId = Guid.NewGuid();
+            var annotationData = new AnnotationMeasurementData { Location = new Point2D { X = 12, Y = 24 }, Text = "Review this finding" };
+            ViewportMeasurementViewModel annotation = ViewportMeasurementViewModel.CreateLoaded(entityId, MeasurementType.Annotation, annotationData, "Finding", null, DateTime.UtcNow, null);
+
+            store.Create(TestContext.InstanceKey, annotation);
+
+            Assert.Same(annotation, Assert.Single(store.GetMeasurements(TestContext.InstanceKey)));
+            Assert.NotNull(capturedIdentity);
+            Assert.Equal(entityId, capturedIdentity.EntityId);
+            Assert.Equal("Measurement", capturedIdentity.EntityType);
+            Assert.Equal(TestContext.InstanceKey.StudyInstanceUid, capturedIdentity.StudyInstanceUid);
+            Assert.Equal(TestContext.InstanceKey.SeriesInstanceUid, capturedIdentity.SeriesInstanceUid);
+            Assert.Equal(TestContext.InstanceKey.SopInstanceUid, capturedIdentity.SopInstanceUid);
+            Assert.Equal(TestContext.InstanceKey.FrameIndex, capturedIdentity.FrameIndex);
+            Assert.NotNull(capturedData);
+            Assert.Equal(MeasurementType.Annotation, capturedData.MeasurementType);
+            Assert.Equal("Review this finding", Assert.IsType<AnnotationMeasurementData>(capturedData.Data).Text);
+            tracker.VerifyAll();
         }
 
         [Fact]

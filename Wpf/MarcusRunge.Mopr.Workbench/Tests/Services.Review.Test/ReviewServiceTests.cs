@@ -1,4 +1,4 @@
-﻿using MarcusRunge.Mopr.Workbench.Services.Review.Contracts;
+using MarcusRunge.Mopr.Workbench.Services.Review.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts.Identity;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts;
 using MarcusRunge.Base;
@@ -30,6 +30,22 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Test
             Assert.Equal(2, thread.ResponseRequiredFromUserId);
             Assert.Equal("Please verify.", Assert.Single(thread.Comments).Text);
             context.Repository.Verify(repository => repository.AddAsync(thread, cancellationToken), Times.Once);
+        }
+
+        [Fact]
+        public async Task CreateThreadAsync_Should_Reject_Unpersisted_Measurement_Without_Creating_Orphan_Review()
+        {
+            var context = new ReviewServiceTestContext();
+            CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+            context.Measurements.Setup(repository => repository.GetByEntityIdAsync(ReviewServiceTestContext.Subject.SubjectEntityId, cancellationToken)).ReturnsAsync((Measurement?)null);
+            var request = new CreateReviewThreadRequest { Subject = ReviewServiceTestContext.Subject, SubjectDisplayTextSnapshot = "Annotation", InitialComment = "Please verify.", AssignedToUserId = 2 };
+
+            // The current review contract requires a persisted measurement before creating a thread.
+            InvalidOperationException exception = await Assert.ThrowsAsync<InvalidOperationException>(() => context.Service.CreateThreadAsync(request, cancellationToken));
+
+            Assert.Contains(ReviewServiceTestContext.Subject.SubjectEntityId.ToString(), exception.Message, StringComparison.Ordinal);
+            context.Measurements.Verify(repository => repository.GetByEntityIdAsync(ReviewServiceTestContext.Subject.SubjectEntityId, cancellationToken), Times.Once);
+            context.Repository.Verify(repository => repository.AddAsync(It.IsAny<ReviewThread>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]

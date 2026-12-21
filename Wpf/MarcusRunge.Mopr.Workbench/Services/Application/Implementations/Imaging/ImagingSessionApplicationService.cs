@@ -35,29 +35,52 @@ internal sealed class ImagingSessionApplicationService : CreateableBindableBase<
         return [.. measurements.Select(MapLoadedMeasurement)];
     }
 
+    private readonly SemaphoreSlim _saveGate = new(1, 1);
+
     /// <inheritdoc/>
-    public async Task<ImagingSessionSaveResult> SaveAsync(CancellationToken cancellationToken = default)
+    public Task<ImagingSessionSaveResult> SaveAsync(CancellationToken cancellationToken = default) => SaveSelectedAsync(null, cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<ImagingSessionSaveResult> SaveMeasurementAsync(Guid measurementEntityId, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        IReadOnlyList<IImagingSessionChange> snapshot = ChangeTracker.UnsavedChanges;
-        if (snapshot.Count == 0) return new ImagingSessionSaveResult(0, 0);
+        if (measurementEntityId == Guid.Empty) throw new ArgumentException("A measurement entity ID is required.", nameof(measurementEntityId));
+        return SaveSelectedAsync(measurementEntityId, cancellationToken);
+    }
 
-        var currentStudy = StudyService.CurrentStudy ?? throw new InvalidOperationException("No imaging study is currently open.");
-        string studyInstanceUid = currentStudy.Id;
-        ValidateSnapshotStudy(snapshot, studyInstanceUid);
-        int auditUserId = await ResolveAuditUserIdAsync(cancellationToken).ConfigureAwait(false);
-        var persistenceChanges = snapshot.Select(MapMeasurementChange).ToArray();
-        var request = new ImagingSessionPersistenceSaveRequest(studyInstanceUid, auditUserId, persistenceChanges);
-        ImagingSessionPersistenceSaveResult persistenceResult = await PersistenceService.SaveAsync(request, cancellationToken).ConfigureAwait(false);
-        var persistedEntityIds = persistenceResult.PersistedMeasurementEntityIds.ToHashSet();
-        var acknowledgedChangeCount = 0;
-
-        foreach (var change in snapshot)
+    private async Task<ImagingSessionSaveResult> SaveSelectedAsync(Guid? measurementEntityId, CancellationToken cancellationToken)
+    {
+        await _saveGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            if (persistedEntityIds.Contains(change.Identity.EntityId) && ChangeTracker.MarkSaved(change.Identity, change.Version)) acknowledgedChangeCount++;
-        }
+            cancellationToken.ThrowIfCancellationRequested();
+            IReadOnlyList<IImagingSessionChange> snapshot = measurementEntityId is { } entityId
+                ? [.. ChangeTracker.UnsavedChanges.Where(change => change.Identity.EntityType == MeasurementEntityType && change.Identity.EntityId == entityId)]
+                : ChangeTracker.UnsavedChanges;
+            if (snapshot.Count == 0) return new ImagingSessionSaveResult(0, 0);
+            if (measurementEntityId.HasValue && snapshot.Any(change => change.State == ImagingSessionChangeState.Deleted)) throw new InvalidOperationException("A deleted measurement cannot be saved for review creation.");
 
-        return new ImagingSessionSaveResult(snapshot.Count, acknowledgedChangeCount);
+            var currentStudy = StudyService.CurrentStudy ?? throw new InvalidOperationException("No imaging study is currently open.");
+            string studyInstanceUid = currentStudy.Id;
+            ValidateSnapshotStudy(snapshot, studyInstanceUid);
+            int auditUserId = await ResolveAuditUserIdAsync(cancellationToken).ConfigureAwait(false);
+            var persistenceChanges = snapshot.Select(MapMeasurementChange).ToArray();
+            var request = new ImagingSessionPersistenceSaveRequest(studyInstanceUid, auditUserId, persistenceChanges);
+            ImagingSessionPersistenceSaveResult persistenceResult = await PersistenceService.SaveAsync(request, cancellationToken).ConfigureAwait(false);
+            var persistedEntityIds = persistenceResult.PersistedMeasurementEntityIds.ToHashSet();
+            var acknowledgedChangeCount = 0;
+
+            // Acknowledge only the snapshot version actually committed, preserving concurrent edits.
+            foreach (var change in snapshot)
+            {
+                if (persistedEntityIds.Contains(change.Identity.EntityId) && ChangeTracker.MarkSaved(change.Identity, change.Version)) acknowledgedChangeCount++;
+            }
+
+            return new ImagingSessionSaveResult(snapshot.Count, acknowledgedChangeCount);
+        }
+        finally
+        {
+            _saveGate.Release();
+        }
     }
 
     /// <inheritdoc/>

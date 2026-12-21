@@ -16,4 +16,9 @@ public interface IImagingSessionApplicationService
     /// Persists the current authoritative change snapshot and acknowledges only the exact versions committed successfully.
     /// </summary>
     Task<ImagingSessionSaveResult> SaveAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Persists only the pending change for the specified measurement, leaving all unrelated changes untouched.
+    /// </summary>
+    Task<ImagingSessionSaveResult> SaveMeasurementAsync(Guid measurementEntityId, CancellationToken cancellationToken = default);
 }
