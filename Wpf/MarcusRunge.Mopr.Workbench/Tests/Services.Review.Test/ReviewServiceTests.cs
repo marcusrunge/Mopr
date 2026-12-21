@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Services.Review.Contracts;
+﻿using MarcusRunge.Mopr.Workbench.Services.Review.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts.Identity;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts;
 using MarcusRunge.Base;
@@ -30,6 +30,40 @@ namespace MarcusRunge.Mopr.Workbench.Services.Review.Test
             Assert.Equal(2, thread.ResponseRequiredFromUserId);
             Assert.Equal("Please verify.", Assert.Single(thread.Comments).Text);
             context.Repository.Verify(repository => repository.AddAsync(thread, cancellationToken), Times.Once);
+        }
+
+        [Fact]
+        public async Task CreateThreadAsync_Should_Not_Notify_Review_Change_When_Repository_Fails()
+        {
+            var context = new ReviewServiceTestContext();
+            CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+            var request = new CreateReviewThreadRequest { Subject = ReviewServiceTestContext.Subject, SubjectDisplayTextSnapshot = "Annotation", InitialComment = "Please verify.", AssignedToUserId = 2 };
+            var failure = new InvalidOperationException("Simulated review persistence failure.");
+            context.Repository.Setup(repository => repository.AddAsync(It.IsAny<ReviewThread>(), cancellationToken)).ThrowsAsync(failure);
+            int notifications = 0;
+            context.Service.ReviewChanged += () => notifications++;
+
+            InvalidOperationException exception = await Assert.ThrowsAsync<InvalidOperationException>(() => context.Service.CreateThreadAsync(request, cancellationToken));
+
+            Assert.Same(failure, exception);
+            Assert.Equal(0, notifications);
+            context.Repository.Verify(repository => repository.AddAsync(It.IsAny<ReviewThread>(), cancellationToken), Times.Once());
+        }
+
+        [Fact]
+        public async Task CreateThreadAsync_Should_Propagate_Cancellation_From_Review_Persistence()
+        {
+            var context = new ReviewServiceTestContext();
+            CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+            var request = new CreateReviewThreadRequest { Subject = ReviewServiceTestContext.Subject, SubjectDisplayTextSnapshot = "Annotation", InitialComment = "Please verify.", AssignedToUserId = 2 };
+            context.Repository.Setup(repository => repository.AddAsync(It.IsAny<ReviewThread>(), cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
+            int notifications = 0;
+            context.Service.ReviewChanged += () => notifications++;
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => context.Service.CreateThreadAsync(request, cancellationToken));
+
+            Assert.Equal(0, notifications);
+            context.Repository.Verify(repository => repository.AddAsync(It.IsAny<ReviewThread>(), cancellationToken), Times.Once());
         }
 
         [Fact]
