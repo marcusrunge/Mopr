@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <root>
   <!-- 
     Microsoft ResX Schema 
@@ -1014,4 +1014,11 @@
   <data name="Workbench_CurrentSeries" xml:space="preserve">
     <value>Serie</value>
   </data>
+  <data name="ReviewMeasurementSave_Title" xml:space="preserve"><value>Messung vor dem Review speichern</value></data>
+  <data name="ReviewMeasurementSave_OnlySelected" xml:space="preserve"><value>Nur die ausgewählte Messung wird gespeichert, damit ein Review eröffnet werden kann.</value></data>
+  <data name="ReviewMeasurementSave_OthersRemain" xml:space="preserve"><value>Andere ungespeicherte Messungen, Annotationen und Änderungen an der Untersuchung werden nicht gespeichert. Sie können später gespeichert oder verworfen werden.</value></data>
+  <data name="ReviewMeasurementSave_Confirm" xml:space="preserve"><value>Speichern und fortfahren</value></data>
+  <data name="ReviewMeasurementSave_Cancel" xml:space="preserve"><value>Abbrechen</value></data>
+  <data name="ReviewMeasurementSave_Failed" xml:space="preserve"><value>Die ausgewählte Messung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut. Es wurde kein Review erstellt.</value></data>
+  <data name="ReviewMeasurementSave_Working" xml:space="preserve"><value>Review-Vorgang läuft. Bitte warten.</value></data>
 </root>

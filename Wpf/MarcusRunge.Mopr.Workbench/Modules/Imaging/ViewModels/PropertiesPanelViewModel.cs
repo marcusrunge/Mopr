@@ -1,7 +1,11 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
+using MarcusRunge.Mopr.Workbench.Services.Application.Contracts;
+using MarcusRunge.Mopr.Workbench.Services.Application.Contracts.Imaging;
+using MarcusRunge.Mopr.Workbench.Services.Application.Models.Imaging;
 using MarcusRunge.Mopr.Workbench.Contracts.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Review;
 using MarcusRunge.Mopr.Workbench.Core;
@@ -25,11 +29,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
     {
         private const string AnnotationEditorDialogName = "AnnotationEditorDialogView";
         private const string ReviewCreateDialogName = "ReviewCreateDialogView";
+        private const string ReviewMeasurementSaveDialogName = "ReviewMeasurementSaveDialogView";
         private readonly ICore _core;
         private readonly IDialogService _dialogService;
         private readonly IPatientCoordinateService _patientCoordinateService;
         private readonly IImagingMeasurementContext _measurementContext;
         private readonly IReviewService _reviewService;
+        private readonly IImagingSessionApplicationService _imagingSessionApplicationService;
+        private readonly IImagingSessionChangeTracker _changeTracker;
         private readonly IReviewWindowService _reviewWindowService;
         private readonly CancellationToken _applicationStopping;
         private int _currentSlice = 1;
@@ -57,9 +64,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private StudyInfo? _selectedStudy;
         private int _selectedTabIndex;
 
-        public PropertiesPanelViewModel(ICore core, IImagingMeasurementContext measurementContext, IDialogService dialogService, IReview review, IReviewWindowService reviewWindowService, ILifetimeService lifetimeService, IDicom dicom, IApplicationCultureService cultureService)
+        public PropertiesPanelViewModel(ICore core, IImagingMeasurementContext measurementContext, IDialogService dialogService, IReview review, IReviewWindowService reviewWindowService, ILifetimeService lifetimeService, IDicom dicom, IApplicationCultureService cultureService, IApplication application)
         {
-            _core = core;
+            _core = core ?? throw new ArgumentNullException(nameof(core));
+            _imagingSessionApplicationService = application?.ImagingSession ?? throw new InvalidOperationException("The imaging session application service is not available.");
+            _changeTracker = _core.ImagingService?.ImagingSessionChangeTracker ?? throw new InvalidOperationException("The imaging session change tracker is not available.");
             _cultureService = cultureService ?? throw new ArgumentNullException(nameof(cultureService));
             _cultureService.CultureChanged += OnCultureChanged;
             _measurementContext = measurementContext;
@@ -115,6 +124,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             set
             {
                 _measurementContext.SelectedMeasurement = value;
+                if (value is not null) ShowMeasurements();
                 RebuildSelectedMeasurementProperties();
 
                 RaisePropertyChanged(nameof(SelectedMeasurement));
@@ -297,8 +307,44 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private void CreateReview()
         {
             if (!CanCreateReview()) return;
-            var measurement = SelectedMeasurement!;
-            var key = _measurementContext.ActiveInstanceKey!;
+            ViewportMeasurementViewModel measurement = SelectedMeasurement!;
+            ImagingMeasurementInstanceKey key = _measurementContext.ActiveInstanceKey!;
+            _ = PrepareReviewAsync(measurement, key);
+        }
+
+        private async Task PrepareReviewAsync(ViewportMeasurementViewModel measurement, ImagingMeasurementInstanceKey key)
+        {
+            if (IsReviewBusy) return;
+            IsReviewBusy = true;
+            ReviewErrorMessage = string.Empty;
+            try
+            {
+                IImagingSessionChange? pending = _changeTracker.UnsavedChanges.SingleOrDefault(change => change.Identity.EntityType == "Measurement" && change.Identity.EntityId == measurement.Id);
+                if (pending is not null)
+                {
+                    if (pending.State == ImagingSessionChangeState.Deleted) throw new InvalidOperationException("The selected measurement is pending deletion.");
+                    var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    var parameters = new DialogParameters { { ReviewMeasurementSaveDialogViewModel.SubjectParameterName, measurement.DisplayTitle } };
+                    _dialogService.ShowDialog(ReviewMeasurementSaveDialogName, parameters, result => completion.TrySetResult(result.Result == ButtonResult.OK));
+                    if (!await completion.Task.WaitAsync(_applicationStopping)) return;
+
+                    // Only the selected measurement may be committed before opening its review.
+                    ImagingSessionSaveResult saved = await _imagingSessionApplicationService.SaveMeasurementAsync(measurement.Id, _applicationStopping);
+                    if (saved.SnapshotChangeCount != 1 || saved.AcknowledgedChangeCount != 1) throw new InvalidOperationException("The selected measurement changed during saving.");
+                }
+
+                // A changed selection must not redirect the review to a different measurement.
+                if (SelectedMeasurement?.Id != measurement.Id || _measurementContext.ActiveInstanceKey != key) return;
+                IsReviewBusy = false;
+                ShowReviewCreateDialog(measurement, key);
+            }
+            catch (OperationCanceledException) when (_applicationStopping.IsCancellationRequested) { }
+            catch (Exception) { ReviewErrorMessage = Resources.ResourceManager.GetString("ReviewMeasurementSave_Failed") ?? "The measurement could not be saved. Please try again."; }
+            finally { IsReviewBusy = false; }
+        }
+
+        private void ShowReviewCreateDialog(ViewportMeasurementViewModel measurement, ImagingMeasurementInstanceKey key)
+        {
             var parameters = new DialogParameters
             {
                 { ReviewCreateDialogViewModel.SubjectParameterName, measurement.DisplayTitle },
@@ -309,6 +355,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _dialogService.ShowDialog(ReviewCreateDialogName, parameters, result =>
             {
                 if (result.Result != ButtonResult.OK || !result.Parameters.TryGetValue(ReviewCreateDialogViewModel.CommentParameterName, out string? comment) || string.IsNullOrWhiteSpace(comment) || !result.Parameters.TryGetValue(ReviewCreateDialogViewModel.AssignedUserIdParameterName, out int assignedUserId)) return;
+                if (SelectedMeasurement?.Id != measurement.Id || _measurementContext.ActiveInstanceKey != key) return;
                 _ = CreateReviewAsync(comment, assignedUserId);
             });
         }
@@ -418,7 +465,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 && !string.Equals(e.PropertyName, nameof(IImagingMeasurementContext.SelectedMeasurement), StringComparison.Ordinal)
                 && !string.Equals(e.PropertyName, nameof(IImagingMeasurementContext.HasSelectedMeasurement), StringComparison.Ordinal)) return;
 
-            if (!ReferenceEquals(_observedSelectedMeasurement, SelectedMeasurement)) RebuildSelectedMeasurementProperties();
+            if (!ReferenceEquals(_observedSelectedMeasurement, SelectedMeasurement))
+            {
+                if (SelectedMeasurement is not null) ShowMeasurements();
+                RebuildSelectedMeasurementProperties();
+            }
             IsReviewBusy = false;
             RaiseMeasurementPropertiesChanged();
             RaiseReviewCommandStates();

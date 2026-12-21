@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <root>
   <!-- 
     Microsoft ResX Schema 
@@ -1014,4 +1014,11 @@
   <data name="Workbench_CurrentSeries" xml:space="preserve">
     <value>Series</value>
   </data>
+  <data name="ReviewMeasurementSave_Title" xml:space="preserve"><value>Save measurement before review</value></data>
+  <data name="ReviewMeasurementSave_OnlySelected" xml:space="preserve"><value>Only the selected measurement will be saved so that a review can be opened.</value></data>
+  <data name="ReviewMeasurementSave_OthersRemain" xml:space="preserve"><value>Other unsaved measurements, annotations and study changes will not be saved. They remain available to save or discard later.</value></data>
+  <data name="ReviewMeasurementSave_Confirm" xml:space="preserve"><value>Save and continue</value></data>
+  <data name="ReviewMeasurementSave_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ReviewMeasurementSave_Failed" xml:space="preserve"><value>The selected measurement could not be saved. Please try again. No review was created.</value></data>
+  <data name="ReviewMeasurementSave_Working" xml:space="preserve"><value>Review operation in progress. Please wait.</value></data>
 </root>

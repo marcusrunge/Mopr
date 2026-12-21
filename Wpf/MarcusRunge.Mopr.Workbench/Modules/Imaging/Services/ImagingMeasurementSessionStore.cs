@@ -1,7 +1,8 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
+using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Text.Json;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
 {
@@ -69,6 +70,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
             if (sender is not ViewportMeasurementViewModel measurement || measurement.IsRectangleEditing || measurement.IsAnnotationEditing || !IsPersistableProperty(e.PropertyName) || !_registrations.TryGetValue(measurement.Id, out var registration) || !measurement.IsComplete) return;
 
             var originalValue = registration.OriginalValue;
+            ImagingMeasurementChangeData currentValue = measurement.ToChangeData();
+            // Notifications can occur without a persistable change; do not create false dirty state.
+            if (HasSamePersistableValue(originalValue, currentValue)) return;
             var originalMeasurement = _changeService.CreateLoadedMeasurement(measurement.Id, originalValue.MeasurementType, originalValue.Data, originalValue.Title, originalValue.Description, measurement.CreatedAtUtc, measurement.ModifiedAtUtc);
             originalMeasurement.SetPixelSpacing(measurement.PixelSpacingX, measurement.PixelSpacingY);
             _changeService.MarkModified(measurement, originalMeasurement, registration.InstanceKey.StudyInstanceUid, registration.InstanceKey.SeriesInstanceUid, registration.InstanceKey.SopInstanceUid, registration.InstanceKey.FrameIndex);
@@ -86,6 +90,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Services
             ArgumentNullException.ThrowIfNull(measurement);
             if (!measurement.IsComplete) throw new InvalidOperationException($"Measurement '{measurement.Id}' is not complete.");
             if (_registrations.ContainsKey(measurement.Id)) throw new InvalidOperationException($"Measurement '{measurement.Id}' is already registered in the current imaging session.");
+        }
+
+        private static bool HasSamePersistableValue(ImagingMeasurementChangeData original, ImagingMeasurementChangeData current)
+        {
+            if (original.MeasurementType != current.MeasurementType || original.Title != current.Title || original.Description != current.Description) return false;
+            if (original.Data.GetType() != current.Data.GetType()) return false;
+            return JsonSerializer.Serialize(original.Data, original.Data.GetType()) == JsonSerializer.Serialize(current.Data, current.Data.GetType());
         }
 
         private static bool IsPersistableProperty(string? propertyName) => propertyName is nameof(ViewportMeasurementViewModel.Title) or nameof(ViewportMeasurementViewModel.Description) or nameof(ViewportMeasurementViewModel.AngleMode) or nameof(ViewportMeasurementViewModel.Point2ImageX) or nameof(ViewportMeasurementViewModel.Point2ImageY) or nameof(ViewportMeasurementViewModel.VertexImageX) or nameof(ViewportMeasurementViewModel.VertexImageY) or nameof(ViewportMeasurementViewModel.RectangleData) or nameof(ViewportMeasurementViewModel.PolygonData) or nameof(ViewportMeasurementViewModel.AnnotationData);

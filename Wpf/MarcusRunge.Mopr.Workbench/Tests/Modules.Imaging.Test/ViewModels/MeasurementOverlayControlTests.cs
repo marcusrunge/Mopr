@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Geometry;
 using MarcusRunge.Mopr.Workbench.Contracts.Models.Measurements;
@@ -98,8 +98,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
                 Assert.NotSame(frame1Path, frame1InnerPath);
                 Assert.Equal(frame1Angle.LabelText, GetLabelText(overlay));
                 Assert.Same(overlay.FindResource("MeasurementInnerAngleBrush"), frame1InnerPath.Stroke);
-                changeService.Verify(service => service.MarkModified(It.IsAny<ViewportMeasurementViewModel>(), It.IsAny<ViewportMeasurementViewModel>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>()), Times.Exactly(3));
-                changeService.Verify(service => service.CreateLoadedMeasurement(It.IsAny<Guid>(), It.IsAny<MeasurementType>(), It.IsAny<MeasurementData>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<DateTime>(), It.IsAny<DateTime?>()), Times.Exactly(3));
+                // Returning frame 0 to its persisted angle mode must not create another pending modification.
+                changeService.Verify(service => service.MarkModified(It.IsAny<ViewportMeasurementViewModel>(), It.IsAny<ViewportMeasurementViewModel>(), "Study", "Series", "1.2.3", 0), Times.Once());
+                changeService.Verify(service => service.MarkModified(It.IsAny<ViewportMeasurementViewModel>(), It.IsAny<ViewportMeasurementViewModel>(), "Study", "Series", "1.2.3", 1), Times.Once());
+                changeService.Verify(service => service.CreateLoadedMeasurement(It.IsAny<Guid>(), It.IsAny<MeasurementType>(), It.IsAny<MeasurementData>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<DateTime>(), It.IsAny<DateTime?>()), Times.Exactly(2));
                 changeService.VerifyNoOtherCalls();
             });
         }
