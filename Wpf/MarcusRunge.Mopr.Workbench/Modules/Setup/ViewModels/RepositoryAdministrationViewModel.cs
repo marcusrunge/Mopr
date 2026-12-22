@@ -1,3 +1,4 @@
+﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
@@ -24,6 +25,7 @@ public sealed class RepositoryAdministrationViewModel : BindableBase
     private readonly IRepositoryLocationAdministrationService _administrationService;
     private readonly IApplication _application;
     private readonly IApplicationCultureService _cultureService;
+    private readonly IPersistenceOperationState? _persistenceState;
     private string? _statusResourceKey;
     private readonly CancellationToken _applicationStopping;
     private DelegateCommand? _cancelCommand, _cancelCreateCommand, _discardCommand, _newCommand, _saveCommand, _selectFolderCommand, _validateCommand;
@@ -44,6 +46,8 @@ public sealed class RepositoryAdministrationViewModel : BindableBase
         ArgumentNullException.ThrowIfNull(lifetimeService);
         _applicationStopping = lifetimeService.ApplicationStopping;
         _cultureService = cultureService ?? throw new ArgumentNullException(nameof(cultureService));
+        _persistenceState = application.PersistenceOperationState;
+        if (_persistenceState is not null) WeakEventManager<IPersistenceOperationState, PersistenceOperationStateChangedEventArgs>.AddHandler(_persistenceState, nameof(IPersistenceOperationState.StateChanged), OnPersistenceStateChanged);
         WeakEventManager<IApplicationCultureService, ApplicationCultureChangedEventArgs>.AddHandler(_cultureService, nameof(IApplicationCultureService.CultureChanged), OnCultureChanged);
         _ = LoadLocationsAsync(_applicationStopping);
     }
@@ -65,7 +69,7 @@ public sealed class RepositoryAdministrationViewModel : BindableBase
     /// <summary>
     /// Gets a value indicating whether the selected repository location may be removed.
     /// </summary>
-    public bool CanDeleteSelectedLocation => !IsBusy && !IsCreating && !IsDirty && SelectedLocation is { IsDefault: false };
+    public bool CanDeleteSelectedLocation => !IsBusy && _persistenceState?.IsBusy != true && !IsCreating && !IsDirty && SelectedLocation is { IsDefault: false };
 
     /// <summary>Gets a value indicating whether another location may be selected.</summary>
     public bool CanSelectLocation => IsInteractionEnabled && !IsCreating && !IsDirty;
@@ -188,7 +192,7 @@ public sealed class RepositoryAdministrationViewModel : BindableBase
         SetLocalizedStatus(null);
     }
 
-    private bool CanSave() => !IsBusy && (IsCreating || SelectedLocation is not null) && (IsCreating || IsDirty) && _isPathValidated && !string.IsNullOrWhiteSpace(RepositoryName) && !string.IsNullOrWhiteSpace(RepositoryPath) && (!IsDefaultRepository || IsRepositoryEnabled);
+    private bool CanSave() => !IsBusy && _persistenceState?.IsBusy != true && (IsCreating || SelectedLocation is not null) && (IsCreating || IsDirty) && _isPathValidated && !string.IsNullOrWhiteSpace(RepositoryName) && !string.IsNullOrWhiteSpace(RepositoryPath) && (!IsDefaultRepository || IsRepositoryEnabled);
 
     private async Task DeleteSelectedLocationAsync(CancellationToken cancellationToken)
     {
@@ -317,6 +321,26 @@ public sealed class RepositoryAdministrationViewModel : BindableBase
 
     private void OnEditorChanged(bool resetPathValidation)
     { if (resetPathValidation) _isPathValidated = false; SetLocalizedStatus(null); RaisePropertyChanged(nameof(IsDirty)); RaiseEditorState(); }
+
+    private void OnPersistenceStateChanged(object? sender, PersistenceOperationStateChangedEventArgs args)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is not null && !dispatcher.CheckAccess())
+        {
+            _ = dispatcher.BeginInvoke(new Action(RaisePersistenceCommandStates));
+            return;
+        }
+
+        RaisePersistenceCommandStates();
+    }
+
+    private void RaisePersistenceCommandStates()
+    {
+        RaisePropertyChanged(nameof(CanDeleteSelectedLocation));
+        _confirmDeleteCommand?.RaiseCanExecuteChanged();
+        _requestDeleteCommand?.RaiseCanExecuteChanged();
+        _saveCommand?.RaiseCanExecuteChanged();
+    }
 
     private void RaiseDeleteCommandStates()
     {

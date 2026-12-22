@@ -1,4 +1,5 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Modules.Setup.Properties;
@@ -344,6 +345,7 @@ public sealed class UserAdministrationViewModelTests
             LifetimeService.SetupGet(service => service.ApplicationStopping).Returns(CancellationToken.None);
             if (reloadedUsers is null) UserAdministration.Setup(service => service.GetAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync(users);
             else UserAdministration.SetupSequence(service => service.GetAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync(users).ReturnsAsync(reloadedUsers);
+            Application.SetupGet(application => application.PersistenceOperationState).Returns((IPersistenceOperationState?)null);
             Application.SetupGet(application => application.UserAdministration).Returns(UserAdministration.Object);
             CultureService.SetupGet(service => service.CurrentCulture).Returns(System.Globalization.CultureInfo.GetCultureInfo("de-DE"));
             ViewModel = new UserAdministrationViewModel(Application.Object, LifetimeService.Object, CultureService.Object);

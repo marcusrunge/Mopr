@@ -1,3 +1,4 @@
+﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts.Dialog;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts.Identity;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts.Imaging;
@@ -20,6 +21,9 @@ public interface IApplication
     /// Occurs when an application-service exception is reported.
     /// </summary>
     event Action<Exception> ExceptionThrown;
+
+    /// <summary>Gets the shared Persistence activity state for command availability.</summary>
+    IPersistenceOperationState? PersistenceOperationState { get; }
 
     /// <summary>
     /// Gets the dialog service.

@@ -1,4 +1,4 @@
-using MarcusRunge.Mopr.Workbench.Contracts.Application.Administration.Services;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Administration.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Configuration.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Security.Services;
@@ -81,6 +81,8 @@ namespace MarcusRunge.Mopr.Workbench.Services.Application.Bases
         IOperatingSystemIdentityProvider? IApplicationBase.OperatingSystemIdentityProvider => operatingSystemIdentityProvider;
 
         IPersistence? IApplicationBase.Persistence => persistence;
+
+        public IPersistenceOperationState? PersistenceOperationState => persistence?.OperationState;
 
         IRepository? IApplicationBase.Repository => repository;
 

@@ -1,4 +1,5 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Administration.Services;
+﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Administration.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
@@ -299,6 +300,22 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Identity.Test.ViewModels
             var currentUser = CreateCurrentUser(isActive: true); return UserProvisioningResult.UserAlreadyExists(operatingSystemIdentity, currentUser);
         }
 
+        [Fact]
+        public async Task ProvisionCommand_WhenAnotherPersistenceOperationRuns_DisablesAndRestoresAvailability()
+        {
+            var context = CreateContext(isElevatedAdministrator: true);
+            await context.PrepareProvisioningAsync(TestContext.Current.CancellationToken);
+
+            context.IsPersistenceBusy = true;
+            context.PersistenceOperationState.Raise(state => state.StateChanged += null, new PersistenceOperationStateChangedEventArgs(1));
+            Assert.False(context.ViewModel.ProvisionCommand.CanExecute());
+
+            context.IsPersistenceBusy = false;
+            context.PersistenceOperationState.Raise(state => state.StateChanged += null, new PersistenceOperationStateChangedEventArgs(0));
+            Assert.True(context.ViewModel.ProvisionCommand.CanExecute());
+            context.ViewModel.OnNavigatedFrom(navigationContext: null!);
+        }
+
         private static UserProvisioningViewModelTestContext CreateContext(bool isElevatedAdministrator, bool configureIdentityProvider = true) => new(isElevatedAdministrator, configureIdentityProvider);
 
         private static async Task WaitForAsync(Func<bool> condition, CancellationToken cancellationToken)
@@ -340,6 +357,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Identity.Test.ViewModels
                 IdentityService.SetupGet(service => service.UserProvisioningService).Returns(UserProvisioningService.Object);
 
                 Application = new Mock<IApplication>(MockBehavior.Strict);
+                PersistenceOperationState = new Mock<IPersistenceOperationState>(MockBehavior.Strict);
+                PersistenceOperationState.SetupGet(state => state.IsBusy).Returns(() => IsPersistenceBusy);
+                PersistenceOperationState.SetupAdd(state => state.StateChanged += It.IsAny<EventHandler<PersistenceOperationStateChangedEventArgs>>());
+                PersistenceOperationState.SetupRemove(state => state.StateChanged -= It.IsAny<EventHandler<PersistenceOperationStateChangedEventArgs>>());
+                Application.SetupGet(application => application.PersistenceOperationState).Returns(PersistenceOperationState.Object);
 
                 Application.SetupGet(application => application.IdentityService).Returns(IdentityService.Object);
 
@@ -359,6 +381,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Identity.Test.ViewModels
             public Mock<IAdministrativeAuthorizationService> AdministrativeAuthorizationService { get; }
 
             public Mock<IApplication> Application { get; }
+
+            public Mock<IPersistenceOperationState> PersistenceOperationState { get; }
+
+            public bool IsPersistenceBusy { get; set; }
 
             public IEventAggregator EventAggregator { get; }
 

@@ -10,6 +10,9 @@
         /// </summary>
         event Action<Exception> ExceptionThrown;
 
+        /// <summary>Gets the aggregate operation state of this Persistence instance.</summary>
+        IPersistenceOperationState OperationState { get; }
+
         /// <summary>
         /// Gets the atomic DICOM import Persistence service.
         /// </summary>

@@ -1,4 +1,6 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+﻿using MarcusRunge.Mopr.Workbench.Services.Application.Contracts;
+using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
 using System.Windows;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Configuration.Models;
@@ -23,6 +25,7 @@ public sealed class DatabaseAdministrationViewModel : BindableBase
     private readonly CancellationToken _applicationStopping;
     private readonly IMachineConfigurationService _configurationService;
     private readonly IApplicationCultureService _cultureService;
+    private readonly IPersistenceOperationState? _persistenceState;
     private string? _statusResourceKey;
     private DelegateCommand? _cancelCommand, _resetCommand, _saveCommand, _testConnectionCommand;
     private string _connectionString = string.Empty, _originalConnectionString = string.Empty, _statusText = string.Empty, _testedConnectionString = string.Empty;
@@ -32,9 +35,11 @@ public sealed class DatabaseAdministrationViewModel : BindableBase
     /// <summary>
     /// Initializes a new instance of the <see cref="DatabaseAdministrationViewModel"/> class.
     /// </summary>
-    public DatabaseAdministrationViewModel(IMachineConfigurationService configurationService, ILifetimeService lifetimeService, IApplicationCultureService cultureService)
+    public DatabaseAdministrationViewModel(IMachineConfigurationService configurationService, ILifetimeService lifetimeService, IApplicationCultureService cultureService, IApplication application)
     {
         _configurationService = configurationService ?? throw new ArgumentNullException(nameof(configurationService));
+        _persistenceState = (application ?? throw new ArgumentNullException(nameof(application))).PersistenceOperationState;
+        if (_persistenceState is not null) WeakEventManager<IPersistenceOperationState, PersistenceOperationStateChangedEventArgs>.AddHandler(_persistenceState, nameof(IPersistenceOperationState.StateChanged), OnPersistenceStateChanged);
         ArgumentNullException.ThrowIfNull(lifetimeService);
         _applicationStopping = lifetimeService.ApplicationStopping;
         _cultureService = cultureService ?? throw new ArgumentNullException(nameof(cultureService));
@@ -124,9 +129,9 @@ public sealed class DatabaseAdministrationViewModel : BindableBase
         _operationCancellation = null;
     }
 
-    private bool CanSave() => !IsBusy && _isLoaded && HasChanges && IsConnectionTestSuccessful && string.Equals(ConnectionString.Trim(), _testedConnectionString, StringComparison.Ordinal) && _configurationService.CanModify;
+    private bool CanSave() => !IsBusy && _persistenceState?.IsBusy != true && _isLoaded && HasChanges && IsConnectionTestSuccessful && string.Equals(ConnectionString.Trim(), _testedConnectionString, StringComparison.Ordinal) && _configurationService.CanModify;
 
-    private bool CanTestConnection() => !IsBusy && _isLoaded && !string.IsNullOrWhiteSpace(ConnectionString) && _configurationService.CanModify;
+    private bool CanTestConnection() => !IsBusy && _persistenceState?.IsBusy != true && _isLoaded && !string.IsNullOrWhiteSpace(ConnectionString) && _configurationService.CanModify;
 
     private void CompleteOperation(CancellationTokenSource cancellation)
     {
@@ -174,6 +179,19 @@ public sealed class DatabaseAdministrationViewModel : BindableBase
         finally { IsBusy = false; RaiseCommandStates(); }
     }
 
+    private void OnPersistenceStateChanged(object? sender, PersistenceOperationStateChangedEventArgs args)
+    {
+        // Persistence can publish on a worker thread; Prism commands must be refreshed on the UI dispatcher.
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is not null && !dispatcher.CheckAccess())
+        {
+            _ = dispatcher.BeginInvoke(new Action(RaiseCommandStates));
+            return;
+        }
+
+        RaiseCommandStates();
+    }
+
     private void RaiseCommandStates()
     {
         RaisePropertyChanged(nameof(HasChanges));
@@ -185,6 +203,7 @@ public sealed class DatabaseAdministrationViewModel : BindableBase
 
     private async Task SaveAsync()
     {
+        if (!CanSave()) return;
         var cancellation = BeginOperation();
         try
         {
@@ -208,6 +227,7 @@ public sealed class DatabaseAdministrationViewModel : BindableBase
 
     private async Task TestConnectionAsync()
     {
+        if (!CanTestConnection()) return;
         var cancellation = BeginOperation();
         try
         {

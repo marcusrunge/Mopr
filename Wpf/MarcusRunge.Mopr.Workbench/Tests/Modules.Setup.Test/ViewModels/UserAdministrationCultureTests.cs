@@ -1,4 +1,5 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
+﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
 using MarcusRunge.Mopr.Workbench.Modules.Setup.Properties;
@@ -130,6 +131,7 @@ public sealed class UserAdministrationCultureTests
         internal TestContext()
         {
             Lifetime.SetupGet(service => service.ApplicationStopping).Returns(CancellationToken.None);
+            Application.SetupGet(application => application.PersistenceOperationState).Returns((IPersistenceOperationState?)null);
             Application.SetupGet(application => application.UserAdministration).Returns(Administration.Object);
             CultureService.SetupGet(service => service.CurrentCulture).Returns(() => _culture);
 

@@ -1,4 +1,6 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Administration.Services;
+﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
+using System.Windows;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Administration.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
@@ -17,6 +19,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Identity.ViewModels
     {
         private readonly IAdministrativeAuthorizationService _administrativeAuthorizationService;
         private readonly IApplication _application;
+        private bool _persistenceStateSubscribed;
         private readonly IEventAggregator _eventAggregator;
         private readonly ILifetimeService _lifetimeService;
         private readonly IOperatingSystemIdentityProvider _operatingSystemIdentityProvider;
@@ -220,6 +223,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Identity.ViewModels
             _navigationCancellation?.Cancel();
             _navigationCancellation?.Dispose();
             _navigationCancellation = null;
+            if (_persistenceStateSubscribed && _application.PersistenceOperationState is { } state)
+            {
+                state.StateChanged -= OnPersistenceStateChanged;
+                _persistenceStateSubscribed = false;
+            }
         }
 
         /// <inheritdoc/>
@@ -228,6 +236,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Identity.ViewModels
             _navigationCancellation?.Cancel();
             _navigationCancellation?.Dispose();
             _navigationCancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetimeService.ApplicationStopping);
+            if (!_persistenceStateSubscribed && _application.PersistenceOperationState is { } state)
+            {
+                state.StateChanged += OnPersistenceStateChanged;
+                _persistenceStateSubscribed = true;
+            }
 
             RaisePropertyChanged(nameof(HasAdministrativeAuthorization));
             RaisePropertyChanged(nameof(IsAdministrativeAuthorizationRequired));
@@ -262,6 +275,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Identity.ViewModels
         private bool CanProvision() =>
             HasAdministrativeAuthorization &&
             !IsBusy &&
+            _application.PersistenceOperationState?.IsBusy != true &&
             !string.IsNullOrWhiteSpace(LoginName) &&
             !string.IsNullOrWhiteSpace(FirstName) &&
             !string.IsNullOrWhiteSpace(LastName) &&
@@ -310,8 +324,23 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Identity.ViewModels
 
         private void Navigate(string target) => _regionManager.RequestNavigate(RegionNames.ContentRegion, target);
 
+        private void OnPersistenceStateChanged(object? sender, PersistenceOperationStateChangedEventArgs args)
+        {
+            // Persistence notifications may originate on worker threads. Never update Prism commands there.
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher is not null && !dispatcher.CheckAccess())
+            {
+                _ = dispatcher.BeginInvoke(new Action(() => ProvisionCommand.RaiseCanExecuteChanged()));
+                return;
+            }
+
+            ProvisionCommand.RaiseCanExecuteChanged();
+        }
+
         private async Task ProvisionAsync()
         {
+            // CanExecute alone does not prevent programmatic or rapidly repeated invocations.
+            if (!CanProvision()) return;
             if (!HasAdministrativeAuthorization)
             {
                 ProvisionCommand.RaiseCanExecuteChanged();

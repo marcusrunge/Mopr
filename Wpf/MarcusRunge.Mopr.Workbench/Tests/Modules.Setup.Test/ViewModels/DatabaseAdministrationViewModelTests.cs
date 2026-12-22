@@ -1,4 +1,6 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+﻿using MarcusRunge.Mopr.Workbench.Services.Application.Contracts;
+using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
 using System.Globalization;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Configuration.Models;
@@ -219,7 +221,11 @@ public sealed class DatabaseAdministrationViewModelTests
             else ConfigurationService.Setup(service => service.LoadAsync(It.IsAny<CancellationToken>())).ThrowsAsync(loadException);
             LifetimeService.SetupGet(service => service.ApplicationStopping).Returns(CancellationToken.None);
             CultureService.SetupGet(service => service.CurrentCulture).Returns(() => _culture);
-            ViewModel = new DatabaseAdministrationViewModel(ConfigurationService.Object, LifetimeService.Object, CultureService.Object);
+            Application.SetupGet(application => application.PersistenceOperationState).Returns(PersistenceState.Object);
+            PersistenceState.SetupGet(state => state.IsBusy).Returns(() => IsPersistenceBusy);
+            PersistenceState.SetupAdd(state => state.StateChanged += It.IsAny<EventHandler<PersistenceOperationStateChangedEventArgs>>());
+            PersistenceState.SetupRemove(state => state.StateChanged -= It.IsAny<EventHandler<PersistenceOperationStateChangedEventArgs>>());
+            ViewModel = new DatabaseAdministrationViewModel(ConfigurationService.Object, LifetimeService.Object, CultureService.Object, Application.Object);
         }
 
         internal void ChangeCulture(CultureInfo culture)
@@ -233,6 +239,9 @@ public sealed class DatabaseAdministrationViewModelTests
         internal bool CancellationObserved { get; set; }
         internal Mock<IMachineConfigurationService> ConfigurationService { get; } = new(MockBehavior.Strict);
         internal Mock<ILifetimeService> LifetimeService { get; } = new(MockBehavior.Strict);
+        internal Mock<IApplication> Application { get; } = new(MockBehavior.Strict);
+        internal Mock<IPersistenceOperationState> PersistenceState { get; } = new(MockBehavior.Strict);
+        internal bool IsPersistenceBusy { get; set; }
         internal DatabaseAdministrationViewModel ViewModel { get; }
 
         internal async Task WaitUntilLoadedAsync(CancellationToken cancellationToken) => await WaitUntilAsync(() => !ViewModel.IsBusy && ViewModel.ConnectionString == OriginalConnectionString, cancellationToken);

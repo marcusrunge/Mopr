@@ -1,4 +1,5 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
 using System.Windows;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
@@ -24,6 +25,7 @@ public sealed class UserAdministrationViewModel : BindableBase
 {
     private readonly IUserAdministrationService _administrationService;
     private readonly IApplicationCultureService _cultureService;
+    private readonly IPersistenceOperationState? _persistenceState;
     private string? _statusResourceKey;
     private readonly CancellationToken _applicationStopping;
     private string _academicTitle = string.Empty, _firstName = string.Empty, _lastName = string.Empty, _loginName = string.Empty, _middleName = string.Empty, _personnelNumber = string.Empty, _securityIdentifier = string.Empty, _shortName = string.Empty, _statusText = string.Empty, _suffix = string.Empty;
@@ -40,6 +42,8 @@ public sealed class UserAdministrationViewModel : BindableBase
         ArgumentNullException.ThrowIfNull(lifetimeService);
         _applicationStopping = lifetimeService.ApplicationStopping;
         _cultureService = cultureService ?? throw new ArgumentNullException(nameof(cultureService));
+        _persistenceState = application.PersistenceOperationState;
+        if (_persistenceState is not null) WeakEventManager<IPersistenceOperationState, PersistenceOperationStateChangedEventArgs>.AddHandler(_persistenceState, nameof(IPersistenceOperationState.StateChanged), OnPersistenceStateChanged);
         WeakEventManager<IApplicationCultureService, ApplicationCultureChangedEventArgs>.AddHandler(_cultureService, nameof(IApplicationCultureService.CultureChanged), OnCultureChanged);
         _ = LoadUsersAsync(_applicationStopping);
     }
@@ -49,7 +53,7 @@ public sealed class UserAdministrationViewModel : BindableBase
     public bool CanChangeActivation => IsEditorEnabled && (IsCreating || SelectedUser is { IsCurrentUser: false });
     public DelegateCommand BeginRemoveCommand => _beginRemoveCommand ??= new DelegateCommand(ExecuteBeginRemove, CanBeginRemove);
     public DelegateCommand CancelRemoveCommand => _cancelRemoveCommand ??= new DelegateCommand(ExecuteCancelRemove, () => !IsBusy && IsRemoveConfirmationVisible);
-    public bool CanRemoveSelectedUser => !IsBusy && !IsCreating && !IsDirty && SelectedUser is { IsPreview: false, IsSystemUser: false, IsCurrentUser: false };
+    public bool CanRemoveSelectedUser => !IsBusy && _persistenceState?.IsBusy != true && !IsCreating && !IsDirty && SelectedUser is { IsPreview: false, IsSystemUser: false, IsCurrentUser: false };
     public bool CanSelectUser => !IsBusy && !IsCreating && !IsDirty;
     public DelegateCommand CancelCreateCommand => _cancelCreateCommand ??= new DelegateCommand(ExecuteCancelCreate, () => !IsBusy && IsCreating);
     public DelegateCommand DiscardCommand => _discardCommand ??= new DelegateCommand(ExecuteDiscard, () => !IsBusy && !IsCreating && IsDirty);
@@ -103,7 +107,7 @@ public sealed class UserAdministrationViewModel : BindableBase
     public DelegateCommand NewCommand => _newCommand ??= new DelegateCommand(ExecuteNew, () => !IsBusy && !IsCreating && !IsDirty);
     public string PersonnelNumber
     { get => _personnelNumber; set { if (!SetProperty(ref _personnelNumber, value ?? string.Empty)) return; OnEditorChanged(); } }
-    public DelegateCommand ReloadCommand => _reloadCommand ??= new DelegateCommand(ExecuteReload, () => !IsBusy && !IsCreating && !IsDirty);
+    public DelegateCommand ReloadCommand => _reloadCommand ??= new DelegateCommand(ExecuteReload, () => !IsBusy && _persistenceState?.IsBusy != true && !IsCreating && !IsDirty);
     public DelegateCommand SaveCommand => _saveCommand ??= new DelegateCommand(ExecuteSave, CanSave);
     public string SecurityIdentifier
     { get => _securityIdentifier; set { if (!SetProperty(ref _securityIdentifier, value ?? string.Empty)) return; OnEditorChanged(); } }
@@ -142,7 +146,7 @@ public sealed class UserAdministrationViewModel : BindableBase
         StatusText = string.Empty;
     }
 
-    private bool CanSave() => !IsBusy && IsEditorEnabled && (IsCreating || IsDirty) && !string.IsNullOrWhiteSpace(LoginName) && !string.IsNullOrWhiteSpace(FirstName) && !string.IsNullOrWhiteSpace(LastName) && !string.IsNullOrWhiteSpace(ShortName) && (IsCreating || SelectedUser?.IsCurrentUser != true || IsActive);
+    private bool CanSave() => !IsBusy && _persistenceState?.IsBusy != true && IsEditorEnabled && (IsCreating || IsDirty) && !string.IsNullOrWhiteSpace(LoginName) && !string.IsNullOrWhiteSpace(FirstName) && !string.IsNullOrWhiteSpace(LastName) && !string.IsNullOrWhiteSpace(ShortName) && (IsCreating || SelectedUser?.IsCurrentUser != true || IsActive);
 
     private bool CanBeginRemove() => CanRemoveSelectedUser;
 
@@ -191,7 +195,11 @@ public sealed class UserAdministrationViewModel : BindableBase
         SetLocalizedStatus(nameof(Resources.UserAdministration_NewInstructions));
     }
 
-    private void ExecuteReload() => _ = LoadUsersAsync(_applicationStopping, SelectedUser?.Id);
+    private void ExecuteReload()
+    {
+        if (IsBusy || _persistenceState?.IsBusy == true) return;
+        _ = LoadUsersAsync(_applicationStopping, SelectedUser?.Id);
+    }
 
     private async void ExecuteSave() => await SaveAsync(_applicationStopping);
 
@@ -280,6 +288,27 @@ public sealed class UserAdministrationViewModel : BindableBase
     }
 
     private void UpdateCreationPreview() => _creationPreview?.UpdatePreview(LoginName, FirstName, MiddleName, LastName, ShortName, IsActive, AcademicTitle, Suffix, PersonnelNumber, SecurityIdentifier);
+
+    private void OnPersistenceStateChanged(object? sender, PersistenceOperationStateChangedEventArgs args)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is not null && !dispatcher.CheckAccess())
+        {
+            _ = dispatcher.BeginInvoke(new Action(RaisePersistenceCommandStates));
+            return;
+        }
+
+        RaisePersistenceCommandStates();
+    }
+
+    private void RaisePersistenceCommandStates()
+    {
+        RaisePropertyChanged(nameof(CanRemoveSelectedUser));
+        _beginRemoveCommand?.RaiseCanExecuteChanged();
+        _confirmRemoveCommand?.RaiseCanExecuteChanged();
+        _reloadCommand?.RaiseCanExecuteChanged();
+        _saveCommand?.RaiseCanExecuteChanged();
+    }
 
     private void RaiseCommandStates()
     {

@@ -1,4 +1,5 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
 using System.Globalization;
 using MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels;
@@ -20,6 +21,7 @@ internal sealed class ImportViewModelTestContext
 
     public ImportViewModelTestContext()
     {
+        Application.SetupGet(application => application.PersistenceOperationState).Returns((IPersistenceOperationState?)null);
         Application.SetupGet(application => application.DialogService).Returns(DialogService.Object);
         Application.SetupGet(application => application.ImportService).Returns(ImportService.Object);
         DialogService.SetupGet(service => service.FileDialogService).Returns(FileDialogService.Object);

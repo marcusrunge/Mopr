@@ -1,4 +1,5 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
 using System.Globalization;
 using System.Windows;
@@ -23,6 +24,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
         private string? _networkPathStatusResourceKey;
         private readonly IDicomImportDriveProvider _dicomImportDriveProvider;
         private readonly IImportService _importService;
+        private readonly IPersistenceOperationState? _persistenceState;
+        private bool _persistenceSubscribed;
         private readonly IDicomImportService _dicomImportService;
         private readonly DispatcherTimer _discoveryTimer;
         private readonly IFileDialogService _fileDialogService;
@@ -44,6 +47,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
 
         public ImportViewModel(IApplication application, IApplicationCultureService cultureService)
         {
+            _persistenceState = application.PersistenceOperationState;
             ArgumentNullException.ThrowIfNull(application);
             _cultureService = cultureService ?? throw new ArgumentNullException(nameof(cultureService));
             WeakEventManager<IApplicationCultureService, ApplicationCultureChangedEventArgs>.AddHandler(_cultureService, nameof(IApplicationCultureService.CultureChanged), OnCultureChanged);
@@ -311,6 +315,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
         /// <inheritdoc/>
         public override void Destroy()
         {
+            UnsubscribePersistence();
             _discoveryTimer.Stop();
             _discoveryTimer.Tick -= OnDiscoveryTimerTick;
             AvailableDrives.CollectionChanged -= OnAvailableDrivesCollectionChanged;
@@ -323,6 +328,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
         /// <inheritdoc/>
         public void OnDialogClosed()
         {
+            UnsubscribePersistence();
             _discoveryTimer.Stop();
             ReleaseDriveRefreshCancellation(cancel: true);
             ReleaseImportCancellation(cancel: true);
@@ -332,6 +338,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
         /// <inheritdoc/>
         public void OnDialogOpened(IDialogParameters parameters)
         {
+            SubscribePersistence();
             IsCancellationRequested = false;
             IsInspectingSource = false;
             ImportProgressPercentage = 0d;
@@ -356,7 +363,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
 
         private bool CanSelectSource() => !IsImporting;
 
-        private bool CanStartImport() => !IsImporting && Source.HasSelection;
+        private bool CanStartImport() => !IsImporting && _persistenceState?.IsBusy != true && Source.HasSelection;
 
         private bool CanStartNewImport() => !IsImporting && HasResult;
 
@@ -445,6 +452,34 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Import.ViewModels
             RaisePropertyChanged(nameof(DriveSearchFoundCountText));
 
         private void OnDiscoveryTimerTick(object? sender, EventArgs e) => DiscoveryElapsedSeconds++;
+
+        private void SubscribePersistence()
+        {
+            if (_persistenceSubscribed || _persistenceState is null) return;
+            _persistenceState.StateChanged += OnPersistenceStateChanged;
+            _persistenceSubscribed = true;
+            RaiseCommandState();
+        }
+
+        private void UnsubscribePersistence()
+        {
+            if (!_persistenceSubscribed || _persistenceState is null) return;
+            _persistenceState.StateChanged -= OnPersistenceStateChanged;
+            _persistenceSubscribed = false;
+        }
+
+        private void OnPersistenceStateChanged(object? sender, PersistenceOperationStateChangedEventArgs args)
+        {
+            // Database activity may finish on a worker thread; commands belong to the UI dispatcher.
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher is not null && !dispatcher.CheckAccess())
+            {
+                _ = dispatcher.BeginInvoke(new Action(RaiseCommandState));
+                return;
+            }
+
+            RaiseCommandState();
+        }
 
         private void RaiseCommandState()
         {

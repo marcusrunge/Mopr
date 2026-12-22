@@ -1,6 +1,7 @@
 ﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Services.Persistence.Contexts;
 using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
+using MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,6 +36,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Bases
         private readonly Lock _configurationSynchronization = new();
         private readonly Lock _exceptionThrownLock = new();
         private readonly SemaphoreSlim _initializationSemaphore = new(1, 1);
+        private readonly PersistenceOperationState _operationState = new();
         private readonly ILogger? _logger;
         private readonly IDisposable? _persistenceConfigurationSubscription;
         private readonly CancellationTokenRegistration _shutdownRegistration;
@@ -112,6 +114,8 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Bases
         public IRepositoryLocationRepository? RepositoryLocation => _repositoryLocation;
 
         /// <inheritdoc/>
+        public IPersistenceOperationState OperationState => _operationState;
+
         public ISeriesRepository? Series => _series;
 
         /// <inheritdoc/>
@@ -127,10 +131,35 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Bases
         public IUserRepository? User => _user;
 
         /// <inheritdoc/>
+        private PersistenceDbContext CreateTrackedDbContext(IDbContextFactory<PersistenceDbContext> factory)
+        {
+            // Register before constructing the context so concurrent observers never see a gap.
+            var lease = _operationState.BeginOperation();
+            try
+            {
+                var context = factory.CreateDbContext();
+                try
+                {
+                    context.AttachOperationLease(lease);
+                    return context;
+                }
+                catch
+                {
+                    context.Dispose();
+                    throw;
+                }
+            }
+            catch
+            {
+                lease.Dispose();
+                throw;
+            }
+        }
+
         PersistenceDbContext IPersistenceBase.CreateDbContext()
         {
             var dbContextFactory = _dbContextFactory ?? throw new InvalidOperationException("Persistence has not been configured.");
-            return dbContextFactory.CreateDbContext();
+            return CreateTrackedDbContext(dbContextFactory);
         }
 
         /// <inheritdoc/>
@@ -141,7 +170,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Bases
             try
             {
                 var dbContextFactory = _dbContextFactory ?? throw new InvalidOperationException("Persistence has not been configured.");
-                await using var context = dbContextFactory.CreateDbContext();
+                await using var context = CreateTrackedDbContext(dbContextFactory);
 
                 if (!context.Database.IsRelational())
                 {
@@ -263,7 +292,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Bases
             try
             {
                 var dbContextFactory = _dbContextFactory ?? throw new InvalidOperationException("Persistence has not been configured.");
-                await using var context = dbContextFactory.CreateDbContext();
+                await using var context = CreateTrackedDbContext(dbContextFactory);
                 var isSuccessful = await context.Database.CanConnectAsync(cancellationToken).ConfigureAwait(false);
                 return CreateConnectionTestResult(isSuccessful);
             }
@@ -362,14 +391,14 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Bases
             };
         }
 
-        private static async Task<PersistenceConnectionTestResult> TestConnectionCoreAsync(PersistenceConfiguration configuration, bool ensureCreated, CancellationToken cancellationToken)
+        private async Task<PersistenceConnectionTestResult> TestConnectionCoreAsync(PersistenceConfiguration configuration, bool ensureCreated, CancellationToken cancellationToken)
         {
             var services = new ServiceCollection();
             services.AddDbContextFactory<PersistenceDbContext>(options => ConfigureDatabase(options, configuration));
 
             using var serviceProvider = services.BuildServiceProvider();
             var dbContextFactory = serviceProvider.GetRequiredService<IDbContextFactory<PersistenceDbContext>>();
-            await using var context = dbContextFactory.CreateDbContext();
+            await using var context = CreateTrackedDbContext(dbContextFactory);
 
             if (ensureCreated) await context.Database.EnsureCreatedAsync(cancellationToken).ConfigureAwait(false);
 

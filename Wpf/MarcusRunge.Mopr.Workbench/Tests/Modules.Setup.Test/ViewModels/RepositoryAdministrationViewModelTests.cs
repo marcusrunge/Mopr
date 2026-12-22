@@ -1,3 +1,4 @@
+﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
 using System.Globalization;
@@ -293,6 +294,7 @@ public sealed class RepositoryAdministrationViewModelTests
             if (reloadedLocations is null) AdministrationService.Setup(service => service.GetAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Locations);
             else AdministrationService.SetupSequence(service => service.GetAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Locations).ReturnsAsync(reloadedLocations);
 
+            Application.SetupGet(application => application.PersistenceOperationState).Returns((IPersistenceOperationState?)null);
             Application.SetupGet(application => application.RepositoryAdministration).Returns(AdministrationService.Object);
             AdministrationService.Setup(service => service.ValidateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync((string path, CancellationToken _) => new RepositoryLocationValidationResult { Exists = true, IsReadable = true, IsWritable = true, NormalizedPath = path });
             CultureService.SetupGet(service => service.CurrentCulture).Returns(() => _culture);

@@ -1,4 +1,6 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
+﻿using MarcusRunge.Mopr.Workbench.Services.Application.Contracts;
+using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
@@ -20,6 +22,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
         private readonly ICore _core;
         private readonly IApplicationCultureService _cultureService;
         private readonly IReviewService _reviewService;
+        private readonly IPersistenceOperationState? _persistenceState;
         private readonly IReviewWindowService _reviewWindowService;
         private readonly IReviewSubjectNavigationService _subjectNavigationService;
         private readonly IReviewWorkspaceService _workspaceService;
@@ -41,11 +44,13 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
         private ReviewThread? _selectedReview;
         private ReviewTimelineItem? _selectedTimelineItem;
 
-        public ReviewCenterViewModel(            IReview review,            ILifetimeService lifetimeService,            ICore core,            IReviewWindowService reviewWindowService,            IReviewSubjectNavigationService subjectNavigationService,            IApplicationCultureService cultureService)
+        public ReviewCenterViewModel(            IReview review,            ILifetimeService lifetimeService,            ICore core,            IReviewWindowService reviewWindowService,            IReviewSubjectNavigationService subjectNavigationService,            IApplicationCultureService cultureService,            IApplication application)
         {
             ArgumentNullException.ThrowIfNull(review);
 
             _cultureService = cultureService ?? throw new ArgumentNullException(nameof(cultureService));
+            _persistenceState = (application ?? throw new ArgumentNullException(nameof(application))).PersistenceOperationState;
+            if (_persistenceState is not null) WeakEventManager<IPersistenceOperationState, PersistenceOperationStateChangedEventArgs>.AddHandler(_persistenceState, nameof(IPersistenceOperationState.StateChanged), OnPersistenceStateChanged);
             _applicationStopping = (lifetimeService ?? throw new ArgumentNullException(nameof(lifetimeService))).ApplicationStopping;
             _core = core ?? throw new ArgumentNullException(nameof(core));
             _reviewService = review.ReviewService ?? throw new InvalidOperationException("The review service is not available.");
@@ -62,14 +67,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
         public ObservableCollection<ReviewUserOption> ActiveUsers { get; } = [];
         public ObservableCollection<ReviewThread> AllReviews { get; } = [];
 
-        public DelegateCommand AssignCommand => _assignCommand ??= new DelegateCommand(async () => await AssignAsync(), () => !IsBusy && SelectedReview is not null && SelectedAssignee is not null);
+        public DelegateCommand AssignCommand => _assignCommand ??= new DelegateCommand(async () => await AssignAsync(), () => !IsBusy && !IsPersistenceBusy && SelectedReview is not null && SelectedAssignee is not null);
         public ObservableCollection<ReviewThread> AssignedToMe { get; } = [];
         public string AssigneeDisplayText => ResolveUserDisplayName(SelectedReview?.AssignedToUserId);
 
-        public DelegateCommand AssignToMeCommand => _assignToMeCommand ??= new DelegateCommand(async () => await AssignToUserAsync(_currentUserId), () => !IsBusy && SelectedReview is not null && _currentUserId > 0 && SelectedReview.AssignedToUserId != _currentUserId);
+        public DelegateCommand AssignToMeCommand => _assignToMeCommand ??= new DelegateCommand(async () => await AssignToUserAsync(_currentUserId), () => !IsBusy && !IsPersistenceBusy && SelectedReview is not null && _currentUserId > 0 && SelectedReview.AssignedToUserId != _currentUserId);
         public DelegateCommand BackToImagingCommand => _backToImagingCommand ??= new DelegateCommand(() => _reviewWindowService.CloseAndActivateImaging());
 
-        public bool CanChangeCurrentUserFollowing => !IsBusy && SelectedReview is not null && GetCurrentParticipant() is not null && !IsCurrentUserFollowingMandatory;
+        public bool CanChangeCurrentUserFollowing => !IsBusy && !IsPersistenceBusy && SelectedReview is not null && GetCurrentParticipant() is not null && !IsCurrentUserFollowingMandatory;
         public DelegateCommand CloseCommand => _closeCommand ??= new DelegateCommand(async () => await ChangeStateAsync(ReviewState.Closed), () => CanChangeState(ReviewState.Closed));
 
         public ObservableCollection<ReviewCommentDisplayItem> CommentItems { get; } = [];
@@ -128,7 +133,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
         public ObservableCollection<ReviewThread> OverdueResponses { get; } = [];
         public ObservableCollection<ReviewThread> RecentlyClosed { get; } = [];
 
-        public DelegateCommand RefreshCommand => _refreshCommand ??= new DelegateCommand(async () => await LoadAsync(), () => !IsBusy);
+        public DelegateCommand RefreshCommand => _refreshCommand ??= new DelegateCommand(async () => await LoadAsync(), () => !IsBusy && !IsPersistenceBusy);
         public DelegateCommand ReopenCommand => _reopenCommand ??= new DelegateCommand(async () => await ChangeStateAsync(ReviewState.Open), () => CanChangeState(ReviewState.Open));
         public DelegateCommand ResolveCommand => _resolveCommand ??= new DelegateCommand(async () => await ChangeStateAsync(ReviewState.Resolved), () => CanChangeState(ReviewState.Resolved));
 
@@ -294,7 +299,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
             });
         }
 
-        private bool CanChangeState(ReviewState target) => !IsBusy && SelectedReview is { } review && (target switch
+        private bool CanChangeState(ReviewState target) => !IsBusy && !IsPersistenceBusy && SelectedReview is { } review && (target switch
         {
             ReviewState.Open => review.State is ReviewState.Resolved or ReviewState.Closed,
             ReviewState.Resolved => review.State is ReviewState.Open or ReviewState.InProgress,
@@ -302,11 +307,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
             _ => false
         });
 
-        private bool CanSendComment() => !IsBusy && SelectedReview is { State: not ReviewState.Closed } && !string.IsNullOrWhiteSpace(CommentText);
+        private bool CanSendComment() => !IsBusy && !IsPersistenceBusy && SelectedReview is { State: not ReviewState.Closed } && !string.IsNullOrWhiteSpace(CommentText);
 
         private bool CanSetFollowing(bool include)
         {
-            if (IsBusy || SelectedReview is null) return false;
+            if (IsBusy || IsPersistenceBusy || SelectedReview is null) return false;
 
             ReviewParticipant? participant = GetCurrentParticipant();
 
@@ -355,7 +360,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
 
         private async Task ExecuteAsync(Func<CancellationToken, Task> operation)
         {
-            if (IsBusy) return;
+            if (IsBusy || IsPersistenceBusy) return;
 
             IsBusy = true;
             ErrorMessage = string.Empty;
@@ -440,8 +445,24 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
             RaisePropertyChanged(nameof(CreatorDisplayText));
         }
 
+        private bool IsPersistenceBusy => _persistenceState?.IsBusy == true;
+
+        private void OnPersistenceStateChanged(object? sender, PersistenceOperationStateChangedEventArgs args)
+        {
+            // Only command availability changes; the draft and selected review must remain untouched.
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher is not null && !dispatcher.CheckAccess())
+            {
+                _ = dispatcher.BeginInvoke(new Action(RaiseCommandStates));
+                return;
+            }
+
+            RaiseCommandStates();
+        }
+
         private void RaiseCommandStates()
         {
+            RaisePropertyChanged(nameof(CanChangeCurrentUserFollowing));
             RefreshCommand.RaiseCanExecuteChanged();
             ActivateImagingCommand.RaiseCanExecuteChanged();
             AssignCommand.RaiseCanExecuteChanged();

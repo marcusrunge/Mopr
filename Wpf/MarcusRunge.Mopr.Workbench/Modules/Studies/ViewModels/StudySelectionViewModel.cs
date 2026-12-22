@@ -1,3 +1,5 @@
+﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
+using System.Windows;
 using MarcusRunge.Mopr.Workbench.Core.Mvvm;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Application.Contracts.Studies;
@@ -24,6 +26,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Studies.ViewModels
         public const string SelectedSeriesRequestsParameterName = "SelectedSeriesRequests";
         private readonly List<StudyItemViewModel> _allStudies = [];
         private readonly IStudyCatalogService _studyCatalogService;
+        private readonly IPersistenceOperationState? _persistenceState;
+        private bool _persistenceSubscribed;
         private CancellationTokenSource? _loadCancellation;
         private string _errorMessage = string.Empty;
         private bool _hasLoadError;
@@ -34,11 +38,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Studies.ViewModels
         public StudySelectionViewModel(IApplication application)
         {
             _studyCatalogService = application?.StudiesService?.StudyCatalog ?? throw new InvalidOperationException("The study catalog service has not been initialized.");
+            _persistenceState = application.PersistenceOperationState;
             CancelCommand = new DelegateCommand(Cancel, CanCancel);
             ClearSearchCommand = new DelegateCommand(ClearSearch, CanClearSearch);
             ClearSelectionCommand = new DelegateCommand(ClearSelection, CanChangeSelection);
             ConfirmCommand = new DelegateCommand(Confirm, CanConfirm);
-            RetryCommand = new DelegateCommand(ExecuteLoad, CanRetry);
+            RetryCommand = new DelegateCommand(ExecuteRetry, CanRetry);
             SelectAllCommand = new DelegateCommand(SelectAll, CanChangeSelection);
             Studies = [];
         }
@@ -117,13 +122,49 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Studies.ViewModels
 
         public override void Destroy()
         {
+            UnsubscribePersistence();
             ReleaseLoadCancellation(cancel: true);
             base.Destroy();
         }
 
-        public void OnDialogClosed() => ReleaseLoadCancellation(cancel: true);
+        public void OnDialogClosed()
+        {
+            UnsubscribePersistence();
+            ReleaseLoadCancellation(cancel: true);
+        }
 
-        public void OnDialogOpened(IDialogParameters parameters) => ExecuteLoad();
+        public void OnDialogOpened(IDialogParameters parameters)
+        {
+            SubscribePersistence();
+            ExecuteLoad();
+        }
+
+        private void SubscribePersistence()
+        {
+            if (_persistenceSubscribed || _persistenceState is null) return;
+            _persistenceState.StateChanged += OnPersistenceStateChanged;
+            _persistenceSubscribed = true;
+            RaiseCommandState();
+        }
+
+        private void UnsubscribePersistence()
+        {
+            if (!_persistenceSubscribed || _persistenceState is null) return;
+            _persistenceState.StateChanged -= OnPersistenceStateChanged;
+            _persistenceSubscribed = false;
+        }
+
+        private void OnPersistenceStateChanged(object? sender, PersistenceOperationStateChangedEventArgs args)
+        {
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher is not null && !dispatcher.CheckAccess())
+            {
+                _ = dispatcher.BeginInvoke(new Action(RaiseCommandState));
+                return;
+            }
+
+            RaiseCommandState();
+        }
 
         private void Cancel()
         {
@@ -137,9 +178,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Studies.ViewModels
 
         private bool CanClearSearch() => !IsLoading && HasSearchText;
 
-        private bool CanConfirm() => !IsLoading && SelectedStudy?.HasSelectedSeries == true;
+        private bool CanConfirm() => !IsLoading && _persistenceState?.IsBusy != true && SelectedStudy?.HasSelectedSeries == true;
 
-        private bool CanRetry() => !IsLoading && HasLoadError;
+        private bool CanRetry() => !IsLoading && _persistenceState?.IsBusy != true && HasLoadError;
 
         private void ClearSearch()
         {
@@ -164,6 +205,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Studies.ViewModels
                 { SelectedSeriesInstanceUidParameterName, requests[0].SeriesInstanceUid }
             };
             RequestClose.Invoke(parameters, ButtonResult.OK);
+        }
+
+        private void ExecuteRetry()
+        {
+            if (CanRetry()) ExecuteLoad();
         }
 
         private async void ExecuteLoad()

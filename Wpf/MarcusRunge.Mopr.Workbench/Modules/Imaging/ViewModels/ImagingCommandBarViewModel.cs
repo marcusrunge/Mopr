@@ -1,4 +1,6 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
+using System.Windows;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
@@ -32,6 +34,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private readonly IImportedSeriesLoadService _importedSeriesLoader;
         private readonly IImagingMeasurementTypeSelectionService _measurementTypeSelectionService;
         private readonly IApplication _wpf;
+        private readonly IPersistenceOperationState? _persistenceState;
         private ImagingTool _activeTool;
         private MeasurementType _activeMeasurementType;
         private DelegateCommand? _applyCtBoneWindowCommand, _applyCtBrainWindowCommand, _applyCtLungWindowCommand, _applyCtMediastinumWindowCommand, _cancelOpenCommand, _closeStudyCommand, _crosshairCommand, _flipHorizontalCommand, _flipVerticalCommand, _importCommand, _layoutCommand, _measureCommand, _openCommand, _openImportedSeriesCommand, _panCommand, _resetFlipCommand, _resetRotationCommand, _resetViewCommand, _resetWindowLevelToDefaultCommand, _rotateLeftCommand, _rotateRightCommand, _saveCommand, _windowLevelCommand, _zoomCommand;
@@ -50,6 +53,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _cultureService.CultureChanged += OnCultureChanged;
             _core = core ?? throw new ArgumentNullException(nameof(core));
             _wpf = wpf ?? throw new ArgumentNullException(nameof(wpf));
+            _persistenceState = _wpf.PersistenceOperationState;
+            if (_persistenceState is not null) WeakEventManager<IPersistenceOperationState, PersistenceOperationStateChangedEventArgs>.AddHandler(_persistenceState, nameof(IPersistenceOperationState.StateChanged), OnPersistenceStateChanged);
             _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
             _eventAggregator = eventAggregator ?? throw new ArgumentNullException(nameof(eventAggregator));
             ViewportSynchronization = viewportSynchronization ?? throw new ArgumentNullException(nameof(viewportSynchronization));
@@ -219,6 +224,28 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             base.Destroy();
         }
 
+        private void OnPersistenceStateChanged(object? sender, PersistenceOperationStateChangedEventArgs args)
+        {
+            // Only commands that initiate database-dependent actions are refreshed.
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher is not null && !dispatcher.CheckAccess())
+            {
+                _ = dispatcher.BeginInvoke(new Action(RaisePersistenceCommandStates));
+                return;
+            }
+
+            RaisePersistenceCommandStates();
+        }
+
+        private void RaisePersistenceCommandStates()
+        {
+            _openCommand?.RaiseCanExecuteChanged();
+            _openImportedSeriesCommand?.RaiseCanExecuteChanged();
+            _importCommand?.RaiseCanExecuteChanged();
+            _closeStudyCommand?.RaiseCanExecuteChanged();
+            _saveCommand?.RaiseCanExecuteChanged();
+        }
+
         private void ActivateCrosshair() => _core.ImagingService!.ImagingToolService!.SetActiveTool(ImagingTool.Crosshair);
 
         private void ActivateMeasure()
@@ -277,15 +304,15 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _openCancellationTokenSource.Cancel();
         }
 
-        private bool CanCloseStudy() => !IsBusy && _imagingSessionService.HasOpenStudy;
+        private bool CanCloseStudy() => !IsBusy && _persistenceState?.IsBusy != true && _imagingSessionService.HasOpenStudy;
 
-        private bool CanOpen() => !IsBusy;
+        private bool CanOpen() => !IsBusy && _persistenceState?.IsBusy != true;
 
-        private bool CanOpenImport() => !IsBusy;
+        private bool CanOpenImport() => !IsBusy && _persistenceState?.IsBusy != true;
 
-        private bool CanOpenImportedSeries() => !IsBusy;
+        private bool CanOpenImportedSeries() => !IsBusy && _persistenceState?.IsBusy != true;
 
-        private bool CanSave() => !IsBusy && _imagingSessionService.HasOpenStudy && _imagingSessionService.HasUnsavedChanges;
+        private bool CanSave() => !IsBusy && _persistenceState?.IsBusy != true && _imagingSessionService.HasOpenStudy && _imagingSessionService.HasUnsavedChanges;
 
         private void ChangeLayout() => _core.ImagingService!.ImagingLayoutService!.CycleNextLayout();
 
@@ -327,10 +354,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         private async Task OpenAsync()
         {
-            if (IsBusy)
-            {
-                return;
-            }
+            if (!CanOpen()) return;
 
             string previousStatusText = StatusText;
 

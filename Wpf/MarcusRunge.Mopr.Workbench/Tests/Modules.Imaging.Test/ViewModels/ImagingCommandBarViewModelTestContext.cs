@@ -1,4 +1,5 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Services;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
@@ -18,6 +19,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
     {
         public ImagingCommandBarViewModelTestContext(bool hasOpenStudy = false, bool hasUnsavedChanges = false)
         {
+            Application.SetupGet(value => value.PersistenceOperationState).Returns((IPersistenceOperationState?)null);
             Application.SetupGet(value => value.DialogService).Returns(ApplicationDialogService.Object);
             Application.SetupGet(value => value.StudiesService).Returns(StudiesService.Object);
             Application.SetupGet(value => value.ImagingSession).Returns(ImagingSessionApplicationService.Object);
