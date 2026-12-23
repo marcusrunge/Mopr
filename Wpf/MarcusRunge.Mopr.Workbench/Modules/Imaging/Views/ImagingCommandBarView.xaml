@@ -340,17 +340,7 @@
                     </StackPanel>
                 </Border>
             </Popup>
-                <!-- Keep the existing cancel command available while imported series are loading. -->
-                <StackPanel Margin="12,0,0,0"
-                            Orientation="Horizontal"
-                            VerticalAlignment="Center"
-                            Visibility="{Binding IsImportedSeriesLoading, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <ProgressBar Width="110" Height="7" IsIndeterminate="True" />
-                    <TextBlock Margin="8,0,0,0"
-                               VerticalAlignment="Center"
-                               Foreground="#DDE5EC"
-                               Text="{Binding ImportedSeriesProgressText}" />
-                </StackPanel>
+
             </StackPanel>
         </ScrollViewer>
     </Grid>

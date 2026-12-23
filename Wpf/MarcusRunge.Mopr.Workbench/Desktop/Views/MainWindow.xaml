@@ -67,6 +67,14 @@
                                ToolTip="{Binding GlobalStatusText}" />
                 </StackPanel>
 
+                <ProgressBar Grid.Column="1"
+                             Width="120" Height="7" Margin="14,0,0,0"
+                             HorizontalAlignment="Left" VerticalAlignment="Center"
+                             Minimum="0" Maximum="100"
+                             Value="{Binding GlobalProgressPercentage, Mode=OneWay}"
+                             IsIndeterminate="{Binding IsGlobalProgressIndeterminate}"
+                             Visibility="{Binding HasGlobalProgress, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
                 <StackPanel Grid.Column="2"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Center"

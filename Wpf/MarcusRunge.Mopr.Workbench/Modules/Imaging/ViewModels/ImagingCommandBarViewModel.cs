@@ -27,22 +27,23 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private const string StudySelectionDialogName = "StudySelectionView";
         private const string UnsavedChangesDialogName = "UnsavedChangesDialogView";
         private readonly ICore _core;
+        private readonly IApplicationCultureService _cultureService;
         private readonly PrismDialogService _dialogService;
         private readonly IEventAggregator _eventAggregator;
         private readonly IImagingSessionApplicationService _imagingSessionApplicationService;
         private readonly IImagingSessionService _imagingSessionService;
         private readonly IImportedSeriesLoadService _importedSeriesLoader;
         private readonly IImagingMeasurementTypeSelectionService _measurementTypeSelectionService;
-        private readonly IApplication _wpf;
         private readonly IPersistenceOperationState? _persistenceState;
-        private ImagingTool _activeTool;
+        private readonly IApplication _wpf;
         private MeasurementType _activeMeasurementType;
+        private ImagingTool _activeTool;
         private DelegateCommand? _applyCtBoneWindowCommand, _applyCtBrainWindowCommand, _applyCtLungWindowCommand, _applyCtMediastinumWindowCommand, _cancelOpenCommand, _closeStudyCommand, _crosshairCommand, _flipHorizontalCommand, _flipVerticalCommand, _importCommand, _layoutCommand, _measureCommand, _openCommand, _openImportedSeriesCommand, _panCommand, _resetFlipCommand, _resetRotationCommand, _resetViewCommand, _resetWindowLevelToDefaultCommand, _rotateLeftCommand, _rotateRightCommand, _saveCommand, _windowLevelCommand, _zoomCommand;
-        private readonly IApplicationCultureService _cultureService;
         private ImagingLayout _currentLayout;
 
         private bool _isBusy;
 
+        private bool _isImportedSeriesLoading;
         private CancellationTokenSource? _openCancellationTokenSource, _saveCancellationTokenSource;
 
         private string _statusText = Resources.CommandBar_Status;
@@ -72,6 +73,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _activeTool = _core.ImagingService.ImagingToolService.ActiveTool;
             _currentLayout = _core.ImagingService.ImagingLayoutService.CurrentLayout;
             _eventAggregator.GetEvent<GlobalStatusChangedEvent>().Publish(StatusText);
+        }
+
+        public MeasurementType ActiveMeasurementType
+        {
+            get => _activeMeasurementType;
+            set => _measurementTypeSelectionService.SetActiveMeasurementType(value);
         }
 
         public ImagingTool ActiveTool
@@ -150,7 +157,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             }
         }
 
-        private bool _isImportedSeriesLoading;
+        public bool IsCancelVisible => IsBusy;
+
+        public bool IsCrosshairActive => ActiveTool == ImagingTool.Crosshair;
 
         public bool IsImportedSeriesLoading
         {
@@ -158,31 +167,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             private set => SetProperty(ref _isImportedSeriesLoading, value);
         }
 
-        private string _importedSeriesProgressResourceKey = nameof(Resources.CommandBar_ImportedSeriesResolving);
-        private int _importedSeriesProcessedFiles;
-        private int _importedSeriesTotalFiles;
-
-        public string ImportedSeriesProgressText
-        {
-            get
-            {
-                string phase = GetCommandBarResource(_importedSeriesProgressResourceKey);
-                return _importedSeriesTotalFiles > 0
-                    ? $"{phase} ({_importedSeriesProcessedFiles.ToString(_cultureService.CurrentCulture)}/{_importedSeriesTotalFiles.ToString(_cultureService.CurrentCulture)})"
-                    : phase;
-            }
-        }
-
-        private void UpdateImportedSeriesProgress(string resourceKey, int processedFiles = 0, int totalFiles = 0)
-        {
-            _importedSeriesProgressResourceKey = resourceKey;
-            _importedSeriesProcessedFiles = Math.Max(0, processedFiles);
-            _importedSeriesTotalFiles = Math.Max(0, totalFiles);
-            RaisePropertyChanged(nameof(ImportedSeriesProgressText));
-        }
-
-        public bool IsCancelVisible => IsBusy;
-        public bool IsCrosshairActive => ActiveTool == ImagingTool.Crosshair;
         public bool IsMeasureActive => ActiveTool == ImagingTool.Measure;
         public bool IsPanActive => ActiveTool == ImagingTool.Pan;
         public bool IsWindowLevelActive => ActiveTool == ImagingTool.WindowLevel;
@@ -190,13 +174,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         public DelegateCommand LayoutCommand => _layoutCommand ??= new DelegateCommand(ChangeLayout);
         public DelegateCommand MeasureCommand => _measureCommand ??= new DelegateCommand(ActivateMeasure);
         public IReadOnlyList<MeasurementType> MeasurementTypes { get; } = [MeasurementType.Length, MeasurementType.Angle, MeasurementType.Ellipse, MeasurementType.Rectangle, MeasurementType.Polygon, MeasurementType.Freehand, MeasurementType.Annotation];
-
-        public MeasurementType ActiveMeasurementType
-        {
-            get => _activeMeasurementType;
-            set => _measurementTypeSelectionService.SetActiveMeasurementType(value);
-        }
-
         public string OpenButtonText => IsBusy ? Resources.CommandBar_Load : Resources.CommandBar_Open;
         public DelegateCommand OpenCommand => _openCommand ??= new DelegateCommand(async () => await OpenAsync(), CanOpen);
         public DelegateCommand OpenImportedSeriesCommand => _openImportedSeriesCommand ??= new DelegateCommand(OpenImportedSeries, CanOpenImportedSeries);
@@ -231,16 +208,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public DelegateCommand ZoomCommand => _zoomCommand ??= new DelegateCommand(ActivateZoom);
 
-        private string GetCommandBarResource(string key) => Resources.ResourceManager.GetString(key, _cultureService.CurrentCulture) ?? throw new InvalidOperationException($"Missing command bar resource: {key}.");
-
-        private void OnCultureChanged(object? sender, ApplicationCultureChangedEventArgs e)
-        {
-            // Only display projections change; tool selection, layout and session state remain untouched.
-            RaisePropertyChanged(nameof(CurrentLayoutDisplayText));
-            RaisePropertyChanged(nameof(OpenButtonText));
-            RaisePropertyChanged(nameof(ImportedSeriesProgressText));
-        }
-
         public override void Destroy()
         {
             _cultureService.CultureChanged -= OnCultureChanged;
@@ -254,28 +221,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _openCancellationTokenSource = null;
 
             base.Destroy();
-        }
-
-        private void OnPersistenceStateChanged(object? sender, PersistenceOperationStateChangedEventArgs args)
-        {
-            // Only commands that initiate database-dependent actions are refreshed.
-            var dispatcher = Application.Current?.Dispatcher;
-            if (dispatcher is not null && !dispatcher.CheckAccess())
-            {
-                _ = dispatcher.BeginInvoke(new Action(RaisePersistenceCommandStates));
-                return;
-            }
-
-            RaisePersistenceCommandStates();
-        }
-
-        private void RaisePersistenceCommandStates()
-        {
-            _openCommand?.RaiseCanExecuteChanged();
-            _openImportedSeriesCommand?.RaiseCanExecuteChanged();
-            _importCommand?.RaiseCanExecuteChanged();
-            _closeStudyCommand?.RaiseCanExecuteChanged();
-            _saveCommand?.RaiseCanExecuteChanged();
         }
 
         private void ActivateCrosshair() => _core.ImagingService!.ImagingToolService!.SetActiveTool(ImagingTool.Crosshair);
@@ -372,9 +317,18 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             }
         }
 
-        private void OnActiveToolChanged(object? sender, ImagingToolChangedEventArgs e) => ActiveTool = e.NewTool;
+        private string GetCommandBarResource(string key) => Resources.ResourceManager.GetString(key, _cultureService.CurrentCulture) ?? throw new InvalidOperationException($"Missing command bar resource: {key}.");
 
         private void OnActiveMeasurementTypeChanged(object? sender, EventArgs e) => SetProperty(ref _activeMeasurementType, _measurementTypeSelectionService.ActiveMeasurementType, nameof(ActiveMeasurementType));
+
+        private void OnActiveToolChanged(object? sender, ImagingToolChangedEventArgs e) => ActiveTool = e.NewTool;
+
+        private void OnCultureChanged(object? sender, ApplicationCultureChangedEventArgs e)
+        {
+            // Only display projections change; tool selection, layout and session state remain untouched.
+            RaisePropertyChanged(nameof(CurrentLayoutDisplayText));
+            RaisePropertyChanged(nameof(OpenButtonText));
+        }
 
         private void OnCurrentLayoutChanged(object? sender, ImagingLayoutChangedEventArgs e) => CurrentLayout = e.NewLayout;
 
@@ -384,11 +338,26 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _saveCommand?.RaiseCanExecuteChanged();
         }
 
+        private void OnPersistenceStateChanged(object? sender, PersistenceOperationStateChangedEventArgs args)
+        {
+            // Only commands that initiate database-dependent actions are refreshed.
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher is not null && !dispatcher.CheckAccess())
+            {
+                _ = dispatcher.BeginInvoke(new Action(RaisePersistenceCommandStates));
+                return;
+            }
+
+            RaisePersistenceCommandStates();
+        }
+
         private async Task OpenAsync()
         {
             if (!CanOpen()) return;
 
             string previousStatusText = StatusText;
+            Guid operationId = Guid.NewGuid();
+            bool progressStarted = false;
 
             try
             {
@@ -410,9 +379,14 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 }
 
                 _openCancellationTokenSource = new CancellationTokenSource();
+                _eventAggregator.GetEvent<GlobalOperationProgressChangedEvent>().Publish(new GlobalOperationProgress(operationId, true, 0, 0));
+                progressStarted = true;
 
                 var progress = new Progress<ImagingStudyLoadProgress>(value =>
                 {
+                    // Ignore delayed progress notifications after the load has finished.
+                    if (!progressStarted || _openCancellationTokenSource?.IsCancellationRequested != false) return;
+                    _eventAggregator.GetEvent<GlobalOperationProgressChangedEvent>().Publish(new GlobalOperationProgress(operationId, true, value.ProcessedFiles, value.TotalFiles));
                     StatusText = value.DisplayText;
                     if (value.ResourceKey is not null) _eventAggregator.GetEvent<GlobalLocalizedStatusChangedEvent>().Publish(value.ResourceKey);
                 });
@@ -443,6 +417,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             }
             finally
             {
+                progressStarted = false;
+                if (_openCancellationTokenSource is not null) _eventAggregator.GetEvent<GlobalOperationProgressChangedEvent>().Publish(new GlobalOperationProgress(operationId, false, 0, 0));
                 _openCancellationTokenSource?.Dispose();
                 _openCancellationTokenSource = null;
                 IsBusy = false;
@@ -482,25 +458,26 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
             if (requests.Length == 0)
             {
-                StatusText = Resources.CommandBar_ImportedSeriesSelectionInvalid;
+                PublishImportedSeriesStatus(nameof(Resources.CommandBar_ImportedSeriesSelectionInvalid));
                 return;
             }
 
             string previousStatusText = StatusText;
+            Guid operationId = Guid.NewGuid();
 
             try
             {
                 IsBusy = true;
                 IsImportedSeriesLoading = true;
-                UpdateImportedSeriesProgress(nameof(Resources.CommandBar_ImportedSeriesResolving));
-                StatusText = Resources.CommandBar_ImportedSeriesResolving;
+                _eventAggregator.GetEvent<GlobalOperationProgressChangedEvent>().Publish(new GlobalOperationProgress(operationId, true, 0, 0));
+                PublishImportedSeriesStatus(nameof(Resources.CommandBar_ImportedSeriesResolving));
                 _openCancellationTokenSource = new CancellationTokenSource();
 
                 var progress = new Progress<ImagingStudyLoadProgress>(value =>
                 {
                     // Progress<T> can deliver queued callbacks after the operation has ended.
                     if (!IsImportedSeriesLoading || _openCancellationTokenSource?.IsCancellationRequested != false) return;
-                    UpdateImportedSeriesProgress("CommandBar_ImportedSeriesLoading", value.ProcessedFiles, value.TotalFiles);
+                    _eventAggregator.GetEvent<GlobalOperationProgressChangedEvent>().Publish(new GlobalOperationProgress(operationId, true, value.ProcessedFiles, value.TotalFiles));
                     StatusText = value.DisplayText;
                     if (value.ResourceKey is not null) _eventAggregator.GetEvent<GlobalLocalizedStatusChangedEvent>().Publish(value.ResourceKey);
                 });
@@ -511,7 +488,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
                 if (_openCancellationTokenSource.IsCancellationRequested)
                 {
-                    StatusText = Resources.CommandBar_LoadCanceled;
+                    PublishImportedSeriesStatus(nameof(Resources.CommandBar_LoadCanceled));
                     return;
                 }
 
@@ -524,7 +501,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                         System.Diagnostics.Debug.WriteLine(technicalError);
                     }
 
-                    StatusText = Resources.CommandBar_ImportedSeriesUnavailable;
+                    PublishImportedSeriesStatus(nameof(Resources.CommandBar_ImportedSeriesUnavailable));
                     return;
                 }
 
@@ -543,22 +520,21 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                     return;
                 }
 
-                UpdateImportedSeriesProgress("CommandBar_ImportedSeriesLoading");
                 await _core.ImagingService!.ImagingStudyService!.LoadStudyFromSeriesAsync(
                     loadResult.StudyInstanceUid,
                     imagingRequests,
                     progress,
                     _openCancellationTokenSource.Token);
 
-                StatusText = Resources.CommandBar_ImportedSeriesLoaded;
+                PublishImportedSeriesStatus(nameof(Resources.CommandBar_ImportedSeriesLoaded));
             }
             catch (OperationCanceledException) when (_openCancellationTokenSource?.IsCancellationRequested == true)
             {
-                StatusText = Resources.CommandBar_LoadCanceled;
+                PublishImportedSeriesStatus(nameof(Resources.CommandBar_LoadCanceled));
             }
             catch (Exception exception)
             {
-                StatusText = Resources.CommandBar_LoadError;
+                PublishImportedSeriesStatus(nameof(Resources.CommandBar_LoadError));
                 System.Diagnostics.Debug.WriteLine(exception);
             }
             finally
@@ -566,11 +542,29 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 _openCancellationTokenSource?.Dispose();
                 _openCancellationTokenSource = null;
                 IsImportedSeriesLoading = false;
+                _eventAggregator.GetEvent<GlobalOperationProgressChangedEvent>().Publish(new GlobalOperationProgress(operationId, false, 0, 0));
                 IsBusy = false;
             }
         }
 
+        private void PublishImportedSeriesStatus(string resourceKey)
+        {
+            // Publish the translated text first, then its language-neutral resource identity.
+            // This keeps the shell status reprojectable when the application culture changes.
+            StatusText = GetCommandBarResource(resourceKey);
+            _eventAggregator.GetEvent<GlobalModuleLocalizedStatusChangedEvent>().Publish(new GlobalModuleLocalizedStatus(Resources.ResourceManager, resourceKey));
+        }
+
         private void PublishViewportTransformCommand(ViewportTransformCommand command) => _eventAggregator.GetEvent<ViewportTransformCommandRequestedEvent>().Publish(command);
+
+        private void RaisePersistenceCommandStates()
+        {
+            _openCommand?.RaiseCanExecuteChanged();
+            _openImportedSeriesCommand?.RaiseCanExecuteChanged();
+            _importCommand?.RaiseCanExecuteChanged();
+            _closeStudyCommand?.RaiseCanExecuteChanged();
+            _saveCommand?.RaiseCanExecuteChanged();
+        }
 
         private void ResetView()
         {
@@ -605,8 +599,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _saveCancellationTokenSource?.Dispose();
             _saveCancellationTokenSource = new CancellationTokenSource();
             CancellationToken cancellationToken = _saveCancellationTokenSource.Token;
+            Guid saveOperationId = Guid.NewGuid();
             IsBusy = true;
-            StatusText = Resources.CommandBar_Saving;
+            _eventAggregator.GetEvent<GlobalOperationProgressChangedEvent>().Publish(new GlobalOperationProgress(saveOperationId, true, 0, 0));
+            PublishImportedSeriesStatus(nameof(Resources.CommandBar_Saving));
 
             try
             {
@@ -615,26 +611,27 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
                 if (_imagingSessionService.HasUnsavedChanges)
                 {
-                    StatusText = Resources.CommandBar_SaveCompletedWithRemainingChanges;
+                    PublishImportedSeriesStatus(nameof(Resources.CommandBar_SaveCompletedWithRemainingChanges));
                     return false;
                 }
 
-                StatusText = Resources.CommandBar_SaveCompleted;
+                PublishImportedSeriesStatus(nameof(Resources.CommandBar_SaveCompleted));
                 return true;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                StatusText = Resources.CommandBar_SaveCanceled;
+                PublishImportedSeriesStatus(nameof(Resources.CommandBar_SaveCanceled));
                 return false;
             }
             catch (Exception exception)
             {
-                StatusText = Resources.CommandBar_SaveFailed;
+                PublishImportedSeriesStatus(nameof(Resources.CommandBar_SaveFailed));
                 _wpf.ReportException(exception);
                 return false;
             }
             finally
             {
+                _eventAggregator.GetEvent<GlobalOperationProgressChangedEvent>().Publish(new GlobalOperationProgress(saveOperationId, false, 0, 0));
                 IsBusy = false;
                 _saveCommand?.RaiseCanExecuteChanged();
             }
@@ -648,26 +645,29 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             _saveCancellationTokenSource?.Dispose();
             _saveCancellationTokenSource = new CancellationTokenSource();
             CancellationToken cancellationToken = _saveCancellationTokenSource.Token;
+            Guid saveOperationId = Guid.NewGuid();
             IsBusy = true;
-            StatusText = Resources.CommandBar_Saving;
+            _eventAggregator.GetEvent<GlobalOperationProgressChangedEvent>().Publish(new GlobalOperationProgress(saveOperationId, true, 0, 0));
+            PublishImportedSeriesStatus(nameof(Resources.CommandBar_Saving));
 
             try
             {
                 await _imagingSessionApplicationService.SaveAsync(cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
-                StatusText = _imagingSessionService.HasUnsavedChanges ? Resources.CommandBar_SaveCompletedWithRemainingChanges : Resources.CommandBar_SaveCompleted;
+                PublishImportedSeriesStatus(_imagingSessionService.HasUnsavedChanges ? nameof(Resources.CommandBar_SaveCompletedWithRemainingChanges) : nameof(Resources.CommandBar_SaveCompleted));
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                StatusText = Resources.CommandBar_SaveCanceled;
+                PublishImportedSeriesStatus(nameof(Resources.CommandBar_SaveCanceled));
             }
             catch (Exception exception)
             {
-                StatusText = Resources.CommandBar_SaveFailed;
+                PublishImportedSeriesStatus(nameof(Resources.CommandBar_SaveFailed));
                 _wpf.ReportException(exception);
             }
             finally
             {
+                _eventAggregator.GetEvent<GlobalOperationProgressChangedEvent>().Publish(new GlobalOperationProgress(saveOperationId, false, 0, 0));
                 IsBusy = false;
                 _saveCommand?.RaiseCanExecuteChanged();
             }

@@ -277,7 +277,7 @@ namespace MarcusRunge.Mopr.Workbench.Services.Persistence.Test
                 IMeasurementRepository measurementRepository = Implementations.MeasurementRepository.Create(persistenceBase.Object, CreationLifetime.Scoped) ?? throw new InvalidOperationException("The measurement repository could not be created.");
                 persistenceBase.Setup(value => value.ExecuteAsync("Review.Add", It.IsAny<Func<CancellationToken, Task>>(), It.IsAny<CancellationToken>()))
                     .Returns((string _, Func<CancellationToken, Task> action, CancellationToken token) => action(token));
-                IReviewRepository reviewRepository = MarcusRunge.Mopr.Workbench.Services.Persistence.Implementations.ReviewRepository.Create(persistenceBase.Object, CreationLifetime.Scoped) ?? throw new InvalidOperationException("The review repository could not be created.");
+                IReviewRepository reviewRepository = Implementations.ReviewRepository.Create(persistenceBase.Object, CreationLifetime.Scoped) ?? throw new InvalidOperationException("The review repository could not be created.");
                 return new TestPersistenceContext(imagingSession, measurementRepository, reviewRepository, instanceId);
             }
         }

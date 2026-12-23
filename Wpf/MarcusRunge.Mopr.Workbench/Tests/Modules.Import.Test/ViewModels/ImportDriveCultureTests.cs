@@ -38,7 +38,7 @@ public sealed class ImportDriveCultureTests
         context.ChangeCulture(CultureInfo.GetCultureInfo("de-DE"));
         Assert.Equal("Wechseldatenträger (E:\\)", removable.DisplayName);
         Assert.Equal("Bereit", optical.StatusText);
-        context.DriveProvider.Verify(provider => provider.GetDrivesAsync(It.IsAny<CancellationToken>()), Moq.Times.Once);
+        context.DriveProvider.Verify(provider => provider.GetDrivesAsync(It.IsAny<CancellationToken>()), Times.Once);
         context.DicomImportService.VerifyNoOtherCalls();
     }
 }

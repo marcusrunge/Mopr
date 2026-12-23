@@ -1,11 +1,10 @@
 ﻿using MarcusRunge.Mopr.Workbench.Contracts;
-using System.Collections.Generic;
-using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
-using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Administration.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
 using MarcusRunge.Mopr.Workbench.Core;
 using MarcusRunge.Mopr.Workbench.Core.Events;
 using MarcusRunge.Mopr.Workbench.Core.Mvvm;
@@ -23,7 +22,7 @@ using Prism.Events;
 using Prism.Navigation;
 using Prism.Navigation.Regions;
 using System;
-using System.Globalization;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -37,27 +36,33 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
     public sealed class MainWindowViewModel : ViewModelBase, IWindowClosingGuard
     {
         private readonly IAdministrativeAuthorizationService _administrativeAuthorizationService;
-        private readonly CancellationToken _applicationStopping;
         private readonly IApplication _application;
         private readonly IApplicationCultureService _applicationCultureService;
+        private readonly CancellationToken _applicationStopping;
         private readonly ICurrentUserContext? _currentUserContext;
         private readonly Prism.Dialogs.IDialogService _dialogService;
         private readonly IEventAggregator _eventAggregator;
         private readonly SubscriptionToken _globalStatusSubscription;
-        private readonly SubscriptionToken _localizedStatusSubscription;
-        private string? _globalStatusResourceKey;
         private readonly IImagingSessionService _imagingSessionService;
+        private readonly SubscriptionToken _localizedStatusSubscription;
         private readonly IRegionManager _regionManager;
-        private readonly IReviewWindowService _reviewWindowService;
         private readonly IReviewService _reviewService;
+        private readonly IReviewWindowService _reviewWindowService;
         private readonly IReviewWorkspaceService _reviewWorkspaceService;
-
+        private Guid _activeProgressOperationId;
         private DelegateCommand<ApplicationCultureOption>? _changeCultureCommand;
         private DelegateCommand? _closeNavigationMenuCommand;
         private string _currentUserDetails = string.Empty;
         private string _currentUserDisplayName = string.Empty;
+        private int _globalProgressProcessed;
+        private SubscriptionToken? _globalProgressSubscription;
+        private int _globalProgressTotal;
+        private string? _globalStatusResourceKey;
+        private System.Resources.ResourceManager? _globalStatusResourceManager;
+        private SubscriptionToken? _moduleLocalizedStatusSubscription;
         private string _globalStatusText = string.Empty;
         private bool _hasCurrentUser;
+        private bool _hasGlobalProgress;
         private bool _isNavigationMenuOpen;
         private DelegateCommand? _openAdministrationCommand;
         private DelegateCommand? _openReviewsCommand;
@@ -119,10 +124,10 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
                 ?? throw new InvalidOperationException("The review workspace service is not available.");
             _reviewService.ReviewChanged += OnReviewChanged;
 
-            _globalStatusSubscription = eventAggregator
-                .GetEvent<GlobalStatusChangedEvent>()
-                .Subscribe(OnGlobalStatusChanged, ThreadOption.PublisherThread);
+            _globalStatusSubscription = eventAggregator.GetEvent<GlobalStatusChangedEvent>().Subscribe(OnGlobalStatusChanged, ThreadOption.PublisherThread);
             _localizedStatusSubscription = eventAggregator.GetEvent<GlobalLocalizedStatusChangedEvent>().Subscribe(OnGlobalLocalizedStatusChanged, ThreadOption.PublisherThread);
+            _moduleLocalizedStatusSubscription = eventAggregator.GetEvent<GlobalModuleLocalizedStatusChangedEvent>().Subscribe(OnGlobalModuleLocalizedStatusChanged, ThreadOption.PublisherThread);
+            _globalProgressSubscription = eventAggregator.GetEvent<GlobalOperationProgressChangedEvent>().Subscribe(OnGlobalOperationProgressChanged, ThreadOption.PublisherThread);
 
             if (_currentUserContext is null)
             {
@@ -137,21 +142,13 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
             _ = RefreshReviewStatusAsync();
         }
 
-        public bool CanOpenAdministration =>
-            HasCurrentUser &&
-            _administrativeAuthorizationService.IsElevatedAdministrator;
+        public bool CanOpenAdministration => HasCurrentUser && _administrativeAuthorizationService.IsElevatedAdministrator;
 
+        public DelegateCommand<ApplicationCultureOption> ChangeCultureCommand => _changeCultureCommand ??= new DelegateCommand<ApplicationCultureOption>(ExecuteChangeCulture, CanChangeCulture);
 
-        public DelegateCommand<ApplicationCultureOption> ChangeCultureCommand =>
-            _changeCultureCommand ??= new DelegateCommand<ApplicationCultureOption>(ExecuteChangeCulture, CanChangeCulture);
+        public DelegateCommand CloseNavigationMenuCommand => _closeNavigationMenuCommand ??= new DelegateCommand(() => IsNavigationMenuOpen = false);
 
         public ApplicationCultureOption CurrentCulture => SupportedCultures.First(option => string.Equals(option.CultureName, _applicationCultureService.CurrentCulture.Name, StringComparison.OrdinalIgnoreCase));
-
-        public IReadOnlyList<ApplicationCultureOption> SupportedCultures => _applicationCultureService.SupportedCultures;
-
-        public DelegateCommand CloseNavigationMenuCommand =>
-            _closeNavigationMenuCommand ??=
-                new DelegateCommand(() => IsNavigationMenuOpen = false);
 
         public string CurrentUserDetails
         {
@@ -164,6 +161,8 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
             get => _currentUserDisplayName;
             private set => SetProperty(ref _currentUserDisplayName, value);
         }
+
+        public double GlobalProgressPercentage => _globalProgressTotal <= 0 ? 0d : 100d * Math.Clamp(_globalProgressProcessed, 0, _globalProgressTotal) / _globalProgressTotal;
 
         public string GlobalStatusText
         {
@@ -183,8 +182,15 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
             private set => SetProperty(ref _hasCurrentUser, value);
         }
 
-        public bool HasGlobalStatusText =>
-            !string.IsNullOrWhiteSpace(GlobalStatusText);
+        public bool HasGlobalProgress
+        {
+            get => _hasGlobalProgress;
+            private set => SetProperty(ref _hasGlobalProgress, value);
+        }
+
+        public bool HasGlobalStatusText => !string.IsNullOrWhiteSpace(GlobalStatusText);
+
+        public bool IsGlobalProgressIndeterminate => _globalProgressTotal <= 0;
 
         public bool IsNavigationMenuOpen
         {
@@ -192,24 +198,11 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
             set => SetProperty(ref _isNavigationMenuOpen, value);
         }
 
-        public string NavigationAdministrationText =>
-            Resources.ShellNavigationAdministration;
-
-        public string NavigationCloseText =>
-            Resources.ShellNavigationClose;
-
-        public string NavigationMenuText =>
-            Resources.ShellNavigationMenu;
-
-        public DelegateCommand OpenAdministrationCommand =>
-            _openAdministrationCommand ??=
-                new DelegateCommand(
-                    ExecuteOpenAdministration,
-                    () => CanOpenAdministration);
-
-        public DelegateCommand OpenReviewsCommand =>
-            _openReviewsCommand ??=
-                new DelegateCommand(() => _reviewWindowService.Show());
+        public static string NavigationAdministrationText => Resources.ShellNavigationAdministration;
+        public static string NavigationCloseText => Resources.ShellNavigationClose;
+        public static string NavigationMenuText => Resources.ShellNavigationMenu;
+        public DelegateCommand OpenAdministrationCommand => _openAdministrationCommand ??= new DelegateCommand(ExecuteOpenAdministration, () => CanOpenAdministration);
+        public DelegateCommand OpenReviewsCommand => _openReviewsCommand ??= new DelegateCommand(() => _reviewWindowService.Show());
 
         public int ReviewActionCount
         {
@@ -232,16 +225,15 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
             }
         }
 
-        public DelegateCommand ToggleNavigationMenuCommand =>
-            _toggleNavigationMenuCommand ??=
-                new DelegateCommand(
-                    () => IsNavigationMenuOpen = !IsNavigationMenuOpen);
+        public IReadOnlyList<ApplicationCultureOption> SupportedCultures => _applicationCultureService.SupportedCultures;
 
         public string Title
         {
             get => _title;
             set => SetProperty(ref _title, value);
         }
+
+        public DelegateCommand ToggleNavigationMenuCommand => _toggleNavigationMenuCommand ??= new DelegateCommand(() => IsNavigationMenuOpen = !IsNavigationMenuOpen);
 
         /// <inheritdoc/>
         public async Task<bool> CanCloseWindowAsync(
@@ -256,19 +248,12 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
                 new TaskCompletionSource<UnsavedChangesDecision>(
                     TaskCreationOptions.RunContinuationsAsynchronously);
 
-            _dialogService.ShowDialog(
-                "UnsavedChangesDialogView",
-                result =>
-                {
-                    UnsavedChangesDecision decision =
-                        result.Parameters.TryGetValue(
-                            UnsavedChangesDialogViewModel.DecisionParameterName,
-                            out UnsavedChangesDecision selectedDecision)
-                            ? selectedDecision
-                            : UnsavedChangesDecision.Cancel;
+            _dialogService.ShowDialog("UnsavedChangesDialogView", result =>
+            {
+                UnsavedChangesDecision decision = result.Parameters.TryGetValue(UnsavedChangesDialogViewModel.DecisionParameterName, out UnsavedChangesDecision selectedDecision) ? selectedDecision : UnsavedChangesDecision.Cancel;
 
-                    completionSource.TrySetResult(decision);
-                });
+                completionSource.TrySetResult(decision);
+            });
 
             UnsavedChangesDecision decision =
                 await completionSource.Task.WaitAsync(cancellationToken);
@@ -286,11 +271,7 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
 
             try
             {
-                await (
-                    _application.ImagingSession
-                    ?? throw new InvalidOperationException(
-                        "The imaging session application service is not available."))
-                    .SaveAsync(cancellationToken);
+                await (_application.ImagingSession ?? throw new InvalidOperationException("The imaging session application service is not available.")).SaveAsync(cancellationToken);
 
                 return !_imagingSessionService.HasUnsavedChanges;
             }
@@ -313,60 +294,21 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
             _currentUserContext?.CurrentUserChanged -= OnCurrentUserChanged;
             _reviewService.ReviewChanged -= OnReviewChanged;
 
-            _eventAggregator
-                .GetEvent<GlobalStatusChangedEvent>()
-                .Unsubscribe(_globalStatusSubscription);
+            _eventAggregator.GetEvent<GlobalStatusChangedEvent>().Unsubscribe(_globalStatusSubscription);
             _eventAggregator.GetEvent<GlobalLocalizedStatusChangedEvent>().Unsubscribe(_localizedStatusSubscription);
+            if (_moduleLocalizedStatusSubscription is not null) _eventAggregator.GetEvent<GlobalModuleLocalizedStatusChangedEvent>().Unsubscribe(_moduleLocalizedStatusSubscription);
+            if (_globalProgressSubscription is not null) _eventAggregator.GetEvent<GlobalOperationProgressChangedEvent>().Unsubscribe(_globalProgressSubscription);
 
             base.Destroy();
         }
 
-        private bool CanChangeCulture(ApplicationCultureOption? option) => option is not null && !string.Equals(option.CultureName, _applicationCultureService.CurrentCulture.Name, StringComparison.OrdinalIgnoreCase);
-
-        private async void ExecuteChangeCulture(ApplicationCultureOption? option)
-        {
-            if (option is null) return;
-            try
-            {
-                await _applicationCultureService.ChangeCultureAsync(option.CultureName, _applicationStopping);
-            }
-            catch (OperationCanceledException) when (_applicationStopping.IsCancellationRequested)
-            {
-            }
-            catch (Exception exception)
-            {
-                _application.ReportException(exception);
-            }
-        }
-
-        private string GetShellResource(string key) => Resources.ResourceManager.GetString(key, _applicationCultureService.CurrentCulture) ?? throw new InvalidOperationException($"Missing shell resource: {key}.");
-
-        private void OnApplicationCultureChanged(object? sender, ApplicationCultureChangedEventArgs e)
-        {
-            Title = GetShellResource(nameof(Resources.MainWindowTitle));
-            RaisePropertyChanged(nameof(CurrentCulture));
-            RaisePropertyChanged(nameof(NavigationAdministrationText));
-            RaisePropertyChanged(nameof(NavigationCloseText));
-            RaisePropertyChanged(nameof(NavigationMenuText));
-            RaisePropertyChanged(nameof(ReviewStatusText));
-            if (_globalStatusResourceKey is not null) RefreshLocalizedStatus();
-            _changeCultureCommand?.RaiseCanExecuteChanged();
-        }
-
         private void ApplyCurrentUser(CurrentUser? currentUser)
         {
-            CurrentUser? activeUser =
-                currentUser is { Id: > 0, IsActive: true }
-                    ? currentUser
-                    : null;
+            CurrentUser? activeUser = currentUser is { Id: > 0, IsActive: true } ? currentUser : null;
 
-            CurrentUserDisplayName =
-                activeUser?.DisplayName ?? string.Empty;
+            CurrentUserDisplayName = activeUser?.DisplayName ?? string.Empty;
 
-            CurrentUserDetails =
-                activeUser is null
-                    ? string.Empty
-                    : $"{activeUser.ShortName} · {activeUser.LoginName}";
+            CurrentUserDetails = activeUser is null ? string.Empty : $"{activeUser.ShortName} · {activeUser.LoginName}";
 
             HasCurrentUser = activeUser is not null;
 
@@ -374,15 +316,15 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
             _openAdministrationCommand?.RaiseCanExecuteChanged();
         }
 
-        private void ApplyReviewStatus(
-            int actionCount,
-            int overdueCount)
+        private void ApplyReviewStatus(int actionCount, int overdueCount)
         {
             ReviewActionCount = actionCount;
             ReviewOverdueCount = overdueCount;
 
             RaisePropertyChanged(nameof(ReviewStatusText));
         }
+
+        private bool CanChangeCulture(ApplicationCultureOption? option) => option is not null && !string.Equals(option.CultureName, _applicationCultureService.CurrentCulture.Name, StringComparison.OrdinalIgnoreCase);
 
         private void DispatchCurrentUser(CurrentUser? currentUser)
         {
@@ -410,18 +352,30 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
                 return;
             }
 
-            _ = dispatcher.InvokeAsync(
-                () => ApplyReviewStatus(
-                    actionCount,
-                    overdueCount));
+            _ = dispatcher.InvokeAsync(() => ApplyReviewStatus(actionCount, overdueCount));
+        }
+
+        private async void ExecuteChangeCulture(ApplicationCultureOption? option)
+        {
+            if (option is null) return;
+            try
+            {
+                await _applicationCultureService.ChangeCultureAsync(option.CultureName, _applicationStopping);
+            }
+            catch (OperationCanceledException) when (_applicationStopping.IsCancellationRequested)
+            {
+            }
+            catch (Exception exception)
+            {
+                _application.ReportException(exception);
+            }
         }
 
         private void ExecuteOpenAdministration()
         {
             // Menu visibility is only a usability feature. The Setup target performs
             // an independent authorization check for every Administration request.
-            _administrativeAuthorizationService
-                .DemandElevatedAdministrator();
+            _administrativeAuthorizationService.DemandElevatedAdministrator();
 
             var parameters = new NavigationParameters
             {
@@ -433,29 +387,36 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
 
             IsNavigationMenuOpen = false;
 
-            _regionManager.RequestNavigate(
-                RegionNames.ContentRegion,
-                NavigationNames.Setup,
-                parameters);
+            _regionManager.RequestNavigate(RegionNames.ContentRegion, NavigationNames.Setup, parameters);
         }
+
+        private string GetShellResource(string key) => Resources.ResourceManager.GetString(key, _applicationCultureService.CurrentCulture) ?? throw new InvalidOperationException($"Missing shell resource: {key}.");
 
         private async Task LoadCurrentUserAsync(
             CancellationToken cancellationToken)
         {
             try
             {
-                CurrentUser? currentUser =
-                    await _currentUserContext!
-                        .GetCurrentUserAsync(cancellationToken)
-                        .ConfigureAwait(false);
+                CurrentUser? currentUser = await _currentUserContext!.GetCurrentUserAsync(cancellationToken).ConfigureAwait(false);
 
                 DispatchCurrentUser(currentUser);
             }
-            catch (OperationCanceledException)
-                when (cancellationToken.IsCancellationRequested)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 // Application shutdown does not require a final shell update.
             }
+        }
+
+        private void OnApplicationCultureChanged(object? sender, ApplicationCultureChangedEventArgs e)
+        {
+            Title = GetShellResource(nameof(Resources.MainWindowTitle));
+            RaisePropertyChanged(nameof(CurrentCulture));
+            RaisePropertyChanged(nameof(NavigationAdministrationText));
+            RaisePropertyChanged(nameof(NavigationCloseText));
+            RaisePropertyChanged(nameof(NavigationMenuText));
+            RaisePropertyChanged(nameof(ReviewStatusText));
+            if (_globalStatusResourceKey is not null) RefreshLocalizedStatus();
+            _changeCultureCommand?.RaiseCanExecuteChanged();
         }
 
         private void OnCurrentUserChanged(CurrentUser? currentUser)
@@ -467,40 +428,67 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
             _ = RefreshReviewStatusAsync();
         }
 
-        private void OnReviewChanged() => _ = RefreshReviewStatusAsync();
+        private void OnGlobalLocalizedStatusChanged(string resourceKey)
+        {
+            _globalStatusResourceKey = resourceKey;
+            _globalStatusResourceManager = Services.Core.Properties.Resources.ResourceManager;
+            RefreshLocalizedStatus();
+        }
+
+        private void OnGlobalOperationProgressChanged(GlobalOperationProgress progress)
+        {
+            var dispatcher = WpfApplication.Current?.Dispatcher;
+            if (dispatcher is not null && !dispatcher.CheckAccess())
+            {
+                _ = dispatcher.BeginInvoke(new Action(() => OnGlobalOperationProgressChanged(progress)));
+                return;
+            }
+
+            if (!progress.IsActive)
+            {
+                if (_activeProgressOperationId == progress.OperationId) HasGlobalProgress = false;
+                return;
+            }
+
+            // The shell is a display surface, not a scheduler or a persistence lock.
+            _activeProgressOperationId = progress.OperationId;
+            _globalProgressProcessed = progress.Processed;
+            _globalProgressTotal = progress.Total;
+            HasGlobalProgress = true;
+            RaisePropertyChanged(nameof(IsGlobalProgressIndeterminate));
+            RaisePropertyChanged(nameof(GlobalProgressPercentage));
+        }
+
+        private void OnGlobalModuleLocalizedStatusChanged(GlobalModuleLocalizedStatus status)
+        {
+            _globalStatusResourceKey = status.ResourceKey;
+            _globalStatusResourceManager = status.ResourceManager;
+            RefreshLocalizedStatus();
+        }
 
         private void OnGlobalStatusChanged(string statusText)
         {
             _globalStatusResourceKey = null;
+            _globalStatusResourceManager = null;
             GlobalStatusText = statusText;
         }
 
-        private void OnGlobalLocalizedStatusChanged(string resourceKey)
-        {
-            _globalStatusResourceKey = resourceKey;
-            RefreshLocalizedStatus();
-        }
+        private void OnReviewChanged() => _ = RefreshReviewStatusAsync();
 
         private void RefreshLocalizedStatus()
         {
-            if (_globalStatusResourceKey is null) return;
-            GlobalStatusText = MarcusRunge.Mopr.Workbench.Services.Core.Properties.Resources.ResourceManager.GetString(_globalStatusResourceKey, _applicationCultureService.CurrentCulture)
-                ?? throw new InvalidOperationException($"The global status resource '{_globalStatusResourceKey}' is missing.");
+            if (_globalStatusResourceKey is null || _globalStatusResourceManager is null) return;
+            GlobalStatusText = _globalStatusResourceManager.GetString(_globalStatusResourceKey, _applicationCultureService.CurrentCulture) ?? throw new InvalidOperationException($"The global status resource '{_globalStatusResourceKey}' is missing.");
         }
 
         private async Task RefreshReviewStatusAsync()
         {
             try
             {
-                var workspace =
-                    await _reviewWorkspaceService
-                        .LoadForCurrentUserAsync(_applicationStopping)
-                        .ConfigureAwait(false);
+                var workspace = await _reviewWorkspaceService.LoadForCurrentUserAsync(_applicationStopping).ConfigureAwait(false);
 
                 int personalActiveReviewCount = workspace.MyReviews.Select(value => value.Id).Distinct().Count();
-                DispatchReviewStatus(
-                    personalActiveReviewCount,
-                    workspace.OverdueResponses.Count);
+                DispatchReviewStatus(personalActiveReviewCount, workspace.OverdueResponses.Count);
             }
             catch (OperationCanceledException)
                 when (_applicationStopping.IsCancellationRequested)
