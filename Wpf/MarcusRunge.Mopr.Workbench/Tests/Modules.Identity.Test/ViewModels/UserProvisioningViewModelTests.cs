@@ -1,4 +1,7 @@
-﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+using System.Globalization;
+using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Administration.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity.Services;
@@ -316,6 +319,28 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Identity.Test.ViewModels
             context.ViewModel.OnNavigatedFrom(navigationContext: null!);
         }
 
+        [Fact]
+        public void CultureChanged_DuringIdentityResolution_ReprojectsStatusWithoutRestartingOperation()
+        {
+            var context = CreateContext(isElevatedAdministrator: true, configureIdentityProvider: false);
+            var pending = new TaskCompletionSource<OperatingSystemIdentity>(TaskCreationOptions.RunContinuationsAsynchronously);
+            context.OperatingSystemIdentityProvider.Setup(provider => provider.GetCurrentIdentityAsync(It.IsAny<CancellationToken>())).Returns(pending.Task);
+            context.ViewModel.OnNavigatedTo(navigationContext: null!);
+            Assert.True(context.ViewModel.IsBusy);
+
+            foreach (var cultureName in new[] { "en-US", "de-DE" })
+            {
+                var previous = context.CurrentCulture;
+                context.CurrentCulture = CultureInfo.GetCultureInfo(cultureName);
+                context.CultureService.Raise(service => service.CultureChanged += null, new ApplicationCultureChangedEventArgs(previous, context.CurrentCulture));
+                Assert.Equal(Resources.ResourceManager.GetString(nameof(Resources.IdentityProvisioningLoadingIdentity), context.CurrentCulture), context.ViewModel.StatusMessage);
+                Assert.True(context.ViewModel.IsBusy);
+            }
+
+            context.OperatingSystemIdentityProvider.Verify(provider => provider.GetCurrentIdentityAsync(It.IsAny<CancellationToken>()), Times.Once);
+            context.ViewModel.OnNavigatedFrom(navigationContext: null!);
+        }
+
         private static UserProvisioningViewModelTestContext CreateContext(bool isElevatedAdministrator, bool configureIdentityProvider = true) => new(isElevatedAdministrator, configureIdentityProvider);
 
         private static async Task WaitForAsync(Func<bool> condition, CancellationToken cancellationToken)
@@ -375,10 +400,15 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Identity.Test.ViewModels
                 RegionManager = new Mock<IRegionManager>(MockBehavior.Loose);
                 EventAggregator = new EventAggregator();
 
-                ViewModel = new UserProvisioningViewModel(Application.Object, AdministrativeAuthorizationService.Object, OperatingSystemIdentityProvider.Object, LifetimeService.Object, RegionManager.Object, EventAggregator);
+                CultureService.SetupGet(service => service.CurrentCulture).Returns(() => CurrentCulture);
+                ViewModel = new UserProvisioningViewModel(Application.Object, AdministrativeAuthorizationService.Object, OperatingSystemIdentityProvider.Object, LifetimeService.Object, RegionManager.Object, EventAggregator, CultureService.Object);
             }
 
             public Mock<IAdministrativeAuthorizationService> AdministrativeAuthorizationService { get; }
+
+            public CultureInfo CurrentCulture { get; set; } = CultureInfo.GetCultureInfo("de-DE");
+
+            public Mock<IApplicationCultureService> CultureService { get; } = new();
 
             public Mock<IApplication> Application { get; }
 

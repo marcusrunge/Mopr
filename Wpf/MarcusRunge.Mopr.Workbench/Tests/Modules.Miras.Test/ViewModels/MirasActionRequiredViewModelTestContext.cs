@@ -1,4 +1,5 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Administration.Services;
 using MarcusRunge.Mopr.Workbench.Core;
 using MarcusRunge.Mopr.Workbench.Core.Events;
@@ -28,6 +29,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.Test.ViewModels
         internal MirasActionRequiredViewModelTestContext(bool isElevatedAdministrator = true, bool fileDialogAvailable = true)
         {
             AdministrativeAuthorizationService.SetupGet(service => service.IsElevatedAdministrator).Returns(isElevatedAdministrator);
+            PersistenceState.SetupGet(state => state.IsBusy).Returns(() => IsPersistenceBusy);
+            PersistenceState.SetupAdd(state => state.StateChanged += It.IsAny<EventHandler<PersistenceOperationStateChangedEventArgs>>());
+            PersistenceState.SetupRemove(state => state.StateChanged -= It.IsAny<EventHandler<PersistenceOperationStateChangedEventArgs>>());
+            Application.SetupGet(application => application.PersistenceOperationState).Returns(PersistenceState.Object);
             Application.SetupGet(application => application.DialogService).Returns(DialogService.Object);
             Application.SetupGet(application => application.RepositoryAdministration).Returns(RepositoryLocationAdministrationService.Object);
             Application.SetupGet(application => application.RepositoryRecovery).Returns(RepositoryRecoveryActionService.Object);
@@ -48,6 +53,10 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.Test.ViewModels
         internal Mock<IAdministrativeAuthorizationService> AdministrativeAuthorizationService { get; } = new(MockBehavior.Strict);
 
         internal Mock<IApplication> Application { get; } = new(MockBehavior.Strict);
+
+        internal Mock<IPersistenceOperationState> PersistenceState { get; } = new(MockBehavior.Strict);
+
+        internal bool IsPersistenceBusy { get; set; }
 
         internal Mock<IDialogService> DialogService { get; } = new(MockBehavior.Strict);
 

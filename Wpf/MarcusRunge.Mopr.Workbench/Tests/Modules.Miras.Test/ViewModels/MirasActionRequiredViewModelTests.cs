@@ -1,3 +1,4 @@
+﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Miras.Enums;
 using MarcusRunge.Mopr.Workbench.Services.Miras.Models;
 using Moq;
@@ -7,6 +8,21 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.Test.ViewModels
 {
     public sealed class MirasActionRequiredViewModelTests
     {
+        [Fact]
+        public void PersistenceBusy_WhenChanged_DisablesAndRestoresRetry()
+        {
+            using var context = new MirasActionRequiredViewModelTestContext();
+            Assert.True(context.ViewModel.RetryCommand.CanExecute());
+
+            context.IsPersistenceBusy = true;
+            context.PersistenceState.Raise(state => state.StateChanged += null, new PersistenceOperationStateChangedEventArgs(1));
+            Assert.False(context.ViewModel.RetryCommand.CanExecute());
+
+            context.IsPersistenceBusy = false;
+            context.PersistenceState.Raise(state => state.StateChanged += null, new PersistenceOperationStateChangedEventArgs(0));
+            Assert.True(context.ViewModel.RetryCommand.CanExecute());
+        }
+
         [Fact]
         public async Task DeferForSessionCommand_WithRepositoryUnavailable_DefersIssueAndRemovesOpenItem()
         {

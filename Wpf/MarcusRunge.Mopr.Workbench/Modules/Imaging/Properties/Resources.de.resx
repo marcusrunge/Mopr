@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <!-- 
     Microsoft ResX Schema 
@@ -1021,4 +1021,7 @@
   <data name="ReviewMeasurementSave_Cancel" xml:space="preserve"><value>Abbrechen</value></data>
   <data name="ReviewMeasurementSave_Failed" xml:space="preserve"><value>Die ausgewählte Messung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut. Es wurde kein Review erstellt.</value></data>
   <data name="ReviewMeasurementSave_Working" xml:space="preserve"><value>Review-Vorgang läuft. Bitte warten.</value></data>
+  <data name="CommandBar_ImportedSeriesLoading" xml:space="preserve">
+    <value>Importierte Serien werden geladen...</value>
+  </data>
 </root>

@@ -414,6 +414,8 @@ partial class PersistenceDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ResolvedByUserId");
 
+                b.HasIndex("SubjectEntityId");
+
                 b.HasIndex("ResponseRequiredFromUserId", "State");
 
                 b.HasIndex("SubjectType", "SubjectEntityId", "StudyInstanceUid", "SeriesInstanceUid", "SopInstanceUid", "FrameIndex");

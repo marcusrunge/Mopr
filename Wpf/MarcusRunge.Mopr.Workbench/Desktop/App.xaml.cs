@@ -428,7 +428,10 @@ namespace MarcusRunge.Mopr.Workbench
 
             try
             {
-                var fallbackTarget = await ResolveStartupFailureTargetAsync(cancellationToken).ConfigureAwait(false);
+                // A failed database initialization must not be presented as an identity failure.
+                string fallbackTarget = IsPendingModelChangesFailure(exception)
+                    ? NavigationNames.DatabaseUpdateRequired
+                    : NavigationNames.StartupInitializationFailed;
                 await NavigateAsync(fallbackTarget, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -439,6 +442,16 @@ namespace MarcusRunge.Mopr.Workbench
             {
                 _startupDiagnostics.WriteError("The protected startup failure state could not be displayed.", navigationException);
             }
+        }
+
+        private static bool IsPendingModelChangesFailure(Exception exception)
+        {
+            for (Exception? current = exception; current is not null; current = current.InnerException)
+            {
+                if (current is InvalidOperationException && current.Message.Contains("PendingModelChangesWarning", StringComparison.Ordinal)) return true;
+            }
+
+            return false;
         }
 
         private async Task HandleForwardedRequestAsync(SingleInstanceRequest request, CancellationToken cancellationToken)

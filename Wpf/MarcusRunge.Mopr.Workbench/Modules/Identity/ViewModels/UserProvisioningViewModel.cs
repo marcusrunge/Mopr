@@ -1,4 +1,7 @@
-﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
+﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
+using System.Windows;
+using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
 using System.Windows;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Administration.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Identity.Models;
@@ -19,6 +22,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Identity.ViewModels
     {
         private readonly IAdministrativeAuthorizationService _administrativeAuthorizationService;
         private readonly IApplication _application;
+        private readonly IApplicationCultureService _cultureService;
+        private string? _statusResourceKey;
         private bool _persistenceStateSubscribed;
         private readonly IEventAggregator _eventAggregator;
         private readonly ILifetimeService _lifetimeService;
@@ -39,9 +44,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Identity.ViewModels
         /// <summary>
         /// Initializes a new instance of the <see cref="UserProvisioningViewModel"/> class.
         /// </summary>
-        public UserProvisioningViewModel(IApplication application, IAdministrativeAuthorizationService administrativeAuthorizationService, IOperatingSystemIdentityProvider operatingSystemIdentityProvider, ILifetimeService lifetimeService, IRegionManager regionManager, IEventAggregator eventAggregator)
+        public UserProvisioningViewModel(IApplication application, IAdministrativeAuthorizationService administrativeAuthorizationService, IOperatingSystemIdentityProvider operatingSystemIdentityProvider, ILifetimeService lifetimeService, IRegionManager regionManager, IEventAggregator eventAggregator, IApplicationCultureService cultureService)
         {
             _application = application ?? throw new ArgumentNullException(nameof(application));
+            _cultureService = cultureService ?? throw new ArgumentNullException(nameof(cultureService));
+            WeakEventManager<IApplicationCultureService, ApplicationCultureChangedEventArgs>.AddHandler(_cultureService, nameof(IApplicationCultureService.CultureChanged), OnCultureChanged);
             _administrativeAuthorizationService = administrativeAuthorizationService ?? throw new ArgumentNullException(nameof(administrativeAuthorizationService));
             _operatingSystemIdentityProvider = operatingSystemIdentityProvider ?? throw new ArgumentNullException(nameof(operatingSystemIdentityProvider));
             _lifetimeService = lifetimeService ?? throw new ArgumentNullException(nameof(lifetimeService));
@@ -192,6 +199,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Identity.ViewModels
             get => _statusMessage;
             private set
             {
+                _statusResourceKey = null;
                 if (SetProperty(ref _statusMessage, value))
                 {
                     RaisePropertyChanged(nameof(HasStatusMessage));
@@ -272,6 +280,19 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Identity.ViewModels
             _ => Resources.IdentityProvisioningValidationSummary
         };
 
+        private void SetLocalizedStatus(string resourceKey)
+        {
+            _statusResourceKey = resourceKey;
+            SetProperty(ref _statusMessage, Resources.ResourceManager.GetString(resourceKey, _cultureService.CurrentCulture) ?? string.Empty, nameof(StatusMessage));
+            RaisePropertyChanged(nameof(HasStatusMessage));
+        }
+
+        private void OnCultureChanged(object? sender, ApplicationCultureChangedEventArgs args)
+        {
+            // Reproject only the visible status. Never restart provisioning or mutate entered data.
+            if (_statusResourceKey is not null) SetLocalizedStatus(_statusResourceKey);
+        }
+
         private bool CanProvision() =>
             HasAdministrativeAuthorization &&
             !IsBusy &&
@@ -292,7 +313,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Identity.ViewModels
         private async Task LoadOperatingSystemIdentityAsync(CancellationToken cancellationToken)
         {
             IsBusy = true;
-            StatusMessage = Resources.IdentityProvisioningLoadingIdentity;
+            SetLocalizedStatus(nameof(Resources.IdentityProvisioningLoadingIdentity));
             ValidationMessage = string.Empty;
 
             try
@@ -357,7 +378,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Identity.ViewModels
             }
 
             IsBusy = true;
-            StatusMessage = Resources.IdentityProvisioningSaving;
+            SetLocalizedStatus(nameof(Resources.IdentityProvisioningSaving));
             ValidationMessage = string.Empty;
 
             try
@@ -376,6 +397,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Identity.ViewModels
                 {
                     case UserProvisioningStatus.Completed:
                     case UserProvisioningStatus.UserAlreadyExists:
+                        SetLocalizedStatus(nameof(Resources.IdentityProvisioningFinishing));
                         // The product service has already populated the current-user
                         // context. The composition root owns MIRAS and final navigation.
                         _eventAggregator.GetEvent<InitialUserProvisioningCompletedEvent>().Publish();

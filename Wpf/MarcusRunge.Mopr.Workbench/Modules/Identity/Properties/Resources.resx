@@ -273,4 +273,31 @@
   <data name="IdentityProvisioningPersonnelNumberTooLong" xml:space="preserve">
     <value>The personnel number is too long.</value>
   </data>
+  <data name="IdentityProvisioningProgressTitle" xml:space="preserve">
+    <value>MOPR is processing your information</value>
+  </data>
+  <data name="IdentityProvisioningProgressHint" xml:space="preserve">
+    <value>Please wait until the operation is complete.</value>
+  </data>
+  <data name="IdentityProvisioningFinishing" xml:space="preserve">
+    <value>User created. Finishing setup ...</value>
+  </data>
+  <data name="DatabaseUpdateRequiredTitle" xml:space="preserve">
+    <value>Database update required</value>
+  </data>
+  <data name="DatabaseUpdateRequiredDescription" xml:space="preserve">
+    <value>The application database model does not match the migration state required by this version of MOPR.</value>
+  </data>
+  <data name="DatabaseUpdateRequiredAction" xml:space="preserve">
+    <value>MOPR cannot complete initialization. An administrator must check and update the database migrations. Do not reset the database or delete existing users.</value>
+  </data>
+  <data name="StartupInitializationFailedTitle" xml:space="preserve">
+    <value>Application initialization failed</value>
+  </data>
+  <data name="StartupInitializationFailedDescription" xml:space="preserve">
+    <value>MOPR could not complete its startup initialization.</value>
+  </data>
+  <data name="StartupInitializationFailedAction" xml:space="preserve">
+    <value>Protected functions remain unavailable. Check the startup log or contact MOPR support. No user has been signed in.</value>
+  </data>
 </root>

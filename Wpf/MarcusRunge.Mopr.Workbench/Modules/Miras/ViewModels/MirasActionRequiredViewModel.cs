@@ -1,4 +1,5 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
+﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
 using System.Windows;
 using MirasResources = MarcusRunge.Mopr.Workbench.Services.Miras.Properties.Resources;
@@ -28,6 +29,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
     {
         private readonly IAdministrativeAuthorizationService _administrativeAuthorizationService;
         private readonly IApplication _application;
+        private readonly IPersistenceOperationState? _persistenceState;
         private readonly IEventAggregator _eventAggregator;
         private readonly ILifetimeService _lifetimeService;
         private readonly IMiras _miras;
@@ -53,6 +55,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
         public MirasActionRequiredViewModel(IApplication application, IMiras miras, IAdministrativeAuthorizationService administrativeAuthorizationService, IEventAggregator eventAggregator, ILifetimeService lifetimeService, IRegionManager regionManager, IApplicationCultureService cultureService)
         {
             _application = application ?? throw new ArgumentNullException(nameof(application));
+            _persistenceState = _application.PersistenceOperationState;
+            if (_persistenceState is not null) WeakEventManager<IPersistenceOperationState, PersistenceOperationStateChangedEventArgs>.AddHandler(_persistenceState, nameof(IPersistenceOperationState.StateChanged), OnPersistenceStateChanged);
             _eventAggregator = eventAggregator ?? throw new ArgumentNullException(nameof(eventAggregator));
             _miras = miras ?? throw new ArgumentNullException(nameof(miras));
             _cultureService = cultureService ?? throw new ArgumentNullException(nameof(cultureService));
@@ -69,7 +73,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
 
         public static string Description => Resources.MirasActionRequiredDescription;
         public static string Title => Resources.MirasActionRequiredTitle;
-        public bool CanCorrectSelectedRepository => HasAdministrativeAuthorization && !IsBusy && SelectedIssue is { IssueType: MirasIssueType.RepositoryUnavailable, RepositoryLocationId: not null };
+        public bool CanCorrectSelectedRepository => HasAdministrativeAuthorization && !IsBusy && !IsPersistenceBusy && SelectedIssue is { IssueType: MirasIssueType.RepositoryUnavailable, RepositoryLocationId: not null };
         public DelegateCommand DeferForSessionCommand => _deferForSessionCommand ??= new DelegateCommand(ExecuteDeferForSession, () => !IsBusy && SelectedIssue?.CanDeferForSession == true);
         public bool HasAdministrativeAuthorization => _administrativeAuthorizationService.IsElevatedAdministrator;
         public bool HasIssues => Issues.Count > 0;
@@ -124,7 +128,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
             }
         }
 
-        public DelegateCommand RetryCommand => _retryCommand ??= new DelegateCommand(() => _ = RetryAsync(), () => !IsBusy && _miras.Flow is not null);
+        public DelegateCommand RetryCommand => _retryCommand ??= new DelegateCommand(() => _ = RetryAsync(), () => !IsBusy && !IsPersistenceBusy && _miras.Flow is not null);
         public DelegateCommand ReturnToAdministrationCommand => _returnToAdministrationCommand ??= new DelegateCommand(ExecuteReturnToAdministration, () => IsAdministrativeContext && !IsBusy);
 
         public MirasIssueItemViewModel? SelectedIssue
@@ -199,9 +203,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
             RepositoryRecoveryActionStatus.Failed or _ => nameof(Resources.MirasActionRequiredCorrectionFailed)
         };
 
-        private bool CanRecover() => HasAdministrativeAuthorization && IsInfrastructureRecoveryVisible && !IsBusy && !string.IsNullOrWhiteSpace(RepositoryPath) && _miras.RepositoryInfrastructureRecovery is not null && _miras.Flow is not null;
+        private bool CanRecover() => HasAdministrativeAuthorization && IsInfrastructureRecoveryVisible && !IsBusy && !IsPersistenceBusy && !string.IsNullOrWhiteSpace(RepositoryPath) && _miras.RepositoryInfrastructureRecovery is not null && _miras.Flow is not null;
 
-        private bool CanSelectRepository() => HasAdministrativeAuthorization && IsInfrastructureRecoveryVisible && !IsBusy && _application.DialogService?.FileDialogService is not null;
+        private bool CanSelectRepository() => HasAdministrativeAuthorization && IsInfrastructureRecoveryVisible && !IsBusy && !IsPersistenceBusy && _application.DialogService?.FileDialogService is not null;
 
         private async Task CompleteSuccessfulVerificationAsync(string statusMessage, CancellationToken cancellationToken)
         {
@@ -243,6 +247,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
 
         private async Task ExecuteRepositoryActionAsync(Func<MirasIssueItemViewModel, CancellationToken, Task<RepositoryRecoveryActionResult>> action)
         {
+            if (IsBusy || IsPersistenceBusy || !CanCorrectSelectedRepository) return;
             ArgumentNullException.ThrowIfNull(action);
 
             var issue = SelectedIssue;
@@ -425,6 +430,28 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
             RaiseRepositoryActionStates();
         }
 
+        private bool IsPersistenceBusy => _persistenceState?.IsBusy == true;
+
+        private void OnPersistenceStateChanged(object? sender, PersistenceOperationStateChangedEventArgs args)
+        {
+            // Persistence can complete on a worker thread; Prism commands are refreshed on the UI dispatcher.
+            var dispatcher = WpfApplication.Current?.Dispatcher;
+            if (dispatcher is not null && !dispatcher.CheckAccess())
+            {
+                _ = dispatcher.BeginInvoke(new Action(RaisePersistenceCommandStates));
+                return;
+            }
+
+            RaisePersistenceCommandStates();
+        }
+
+        private void RaisePersistenceCommandStates()
+        {
+            SelectRepositoryCommand.RaiseCanExecuteChanged();
+            RecoverCommand.RaiseCanExecuteChanged();
+            RaiseRepositoryActionStates();
+        }
+
         private void RaiseRepositoryActionStates()
         {
             RaisePropertyChanged(nameof(CanCorrectSelectedRepository));
@@ -436,6 +463,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
 
         private async Task RecoverAsync()
         {
+            if (!CanRecover()) return;
             var cancellationToken = _navigationCancellation?.Token ?? _lifetimeService.ApplicationStopping;
             var recoveryService = _miras.RepositoryInfrastructureRecovery;
             var flow = _miras.Flow;
@@ -495,6 +523,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
 
         private async Task RelocateAsync()
         {
+            if (IsBusy || IsPersistenceBusy || !CanCorrectSelectedRepository) return;
             var issue = SelectedIssue;
             var fileDialogService = _application.DialogService?.FileDialogService;
 
@@ -525,6 +554,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
 
         private async Task RemoveRepositoryAsync()
         {
+            if (IsBusy || IsPersistenceBusy || !CanCorrectSelectedRepository) return;
             var issue = SelectedIssue;
 
             if (issue?.RepositoryLocationId is not int repositoryLocationId)
@@ -539,6 +569,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Miras.ViewModels
 
         private async Task RetryAsync()
         {
+            if (IsBusy || IsPersistenceBusy) return;
             var cancellationToken = _navigationCancellation?.Token ?? _lifetimeService.ApplicationStopping;
 
             try

@@ -297,6 +297,27 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Identity.Properties {
         /// <summary>
         ///   Sucht eine lokalisierte Zeichenfolge, die Creating and signing in your MOPR user... ähnelt.
         /// </summary>
+        /// <summary>Gets the localized value for IdentityProvisioningProgressTitle.</summary>
+        public static string IdentityProvisioningProgressTitle {
+            get {
+                return ResourceManager.GetString("IdentityProvisioningProgressTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>Gets the localized value for IdentityProvisioningProgressHint.</summary>
+        public static string IdentityProvisioningProgressHint {
+            get {
+                return ResourceManager.GetString("IdentityProvisioningProgressHint", resourceCulture);
+            }
+        }
+
+        /// <summary>Gets the localized value for IdentityProvisioningFinishing.</summary>
+        public static string IdentityProvisioningFinishing {
+            get {
+                return ResourceManager.GetString("IdentityProvisioningFinishing", resourceCulture);
+            }
+        }
+
         public static string IdentityProvisioningSaving {
             get {
                 return ResourceManager.GetString("IdentityProvisioningSaving", resourceCulture);

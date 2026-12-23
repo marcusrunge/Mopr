@@ -19,6 +19,8 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Identity
             containerRegistry.RegisterForNavigation<UserProvisioningView>(NavigationNames.IdentityProvisioning);
             containerRegistry.RegisterForNavigation<UserBlockedView>(NavigationNames.IdentityBlocked);
             containerRegistry.RegisterForNavigation<IdentityUnavailableView>(NavigationNames.IdentityUnavailable);
+            containerRegistry.RegisterForNavigation<DatabaseUpdateRequiredView>(NavigationNames.DatabaseUpdateRequired);
+            containerRegistry.RegisterForNavigation<StartupInitializationFailedView>(NavigationNames.StartupInitializationFailed);
         }
     }
 }

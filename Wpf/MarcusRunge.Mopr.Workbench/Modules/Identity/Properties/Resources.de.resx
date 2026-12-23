@@ -273,4 +273,31 @@
   <data name="IdentityProvisioningPersonnelNumberTooLong" xml:space="preserve">
     <value>Die Personalnummer ist zu lang.</value>
   </data>
+  <data name="IdentityProvisioningProgressTitle" xml:space="preserve">
+    <value>MOPR verarbeitet Ihre Angaben</value>
+  </data>
+  <data name="IdentityProvisioningProgressHint" xml:space="preserve">
+    <value>Bitte warten Sie, bis der Vorgang abgeschlossen ist.</value>
+  </data>
+  <data name="IdentityProvisioningFinishing" xml:space="preserve">
+    <value>Benutzer wurde angelegt. Die Einrichtung wird abgeschlossen ...</value>
+  </data>
+  <data name="DatabaseUpdateRequiredTitle" xml:space="preserve">
+    <value>Datenbankaktualisierung erforderlich</value>
+  </data>
+  <data name="DatabaseUpdateRequiredDescription" xml:space="preserve">
+    <value>Das Datenbankmodell der Anwendung stimmt nicht mit dem Migrationsstand dieser MOPR-Version überein.</value>
+  </data>
+  <data name="DatabaseUpdateRequiredAction" xml:space="preserve">
+    <value>MOPR kann die Initialisierung nicht abschließen. Die Datenbankmigrationen müssen geprüft und aktualisiert werden. Setzen Sie die Datenbank nicht zurück und löschen Sie keine vorhandenen Benutzer.</value>
+  </data>
+  <data name="StartupInitializationFailedTitle" xml:space="preserve">
+    <value>Anwendungsinitialisierung fehlgeschlagen</value>
+  </data>
+  <data name="StartupInitializationFailedDescription" xml:space="preserve">
+    <value>MOPR konnte die Initialisierung beim Start nicht abschließen.</value>
+  </data>
+  <data name="StartupInitializationFailedAction" xml:space="preserve">
+    <value>Geschützte Funktionen bleiben gesperrt. Prüfen Sie das Startprotokoll oder wenden Sie sich an den MOPR-Support. Es wurde kein Benutzer angemeldet.</value>
+  </data>
 </root>

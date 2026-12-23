@@ -20,6 +20,10 @@
         /// </summary>
         public const string IdentityUnavailable = nameof(IdentityUnavailable);
 
+        public const string DatabaseUpdateRequired = nameof(DatabaseUpdateRequired);
+
+        public const string StartupInitializationFailed = nameof(StartupInitializationFailed);
+
         /// <summary>
         /// Navigation target for the Imaging view.
         /// </summary>

@@ -150,6 +150,37 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             }
         }
 
+        private bool _isImportedSeriesLoading;
+
+        public bool IsImportedSeriesLoading
+        {
+            get => _isImportedSeriesLoading;
+            private set => SetProperty(ref _isImportedSeriesLoading, value);
+        }
+
+        private string _importedSeriesProgressResourceKey = nameof(Resources.CommandBar_ImportedSeriesResolving);
+        private int _importedSeriesProcessedFiles;
+        private int _importedSeriesTotalFiles;
+
+        public string ImportedSeriesProgressText
+        {
+            get
+            {
+                string phase = GetCommandBarResource(_importedSeriesProgressResourceKey);
+                return _importedSeriesTotalFiles > 0
+                    ? $"{phase} ({_importedSeriesProcessedFiles.ToString(_cultureService.CurrentCulture)}/{_importedSeriesTotalFiles.ToString(_cultureService.CurrentCulture)})"
+                    : phase;
+            }
+        }
+
+        private void UpdateImportedSeriesProgress(string resourceKey, int processedFiles = 0, int totalFiles = 0)
+        {
+            _importedSeriesProgressResourceKey = resourceKey;
+            _importedSeriesProcessedFiles = Math.Max(0, processedFiles);
+            _importedSeriesTotalFiles = Math.Max(0, totalFiles);
+            RaisePropertyChanged(nameof(ImportedSeriesProgressText));
+        }
+
         public bool IsCancelVisible => IsBusy;
         public bool IsCrosshairActive => ActiveTool == ImagingTool.Crosshair;
         public bool IsMeasureActive => ActiveTool == ImagingTool.Measure;
@@ -207,6 +238,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             // Only display projections change; tool selection, layout and session state remain untouched.
             RaisePropertyChanged(nameof(CurrentLayoutDisplayText));
             RaisePropertyChanged(nameof(OpenButtonText));
+            RaisePropertyChanged(nameof(ImportedSeriesProgressText));
         }
 
         public override void Destroy()
@@ -459,12 +491,17 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             try
             {
                 IsBusy = true;
+                IsImportedSeriesLoading = true;
+                UpdateImportedSeriesProgress(nameof(Resources.CommandBar_ImportedSeriesResolving));
                 StatusText = Resources.CommandBar_ImportedSeriesResolving;
                 _openCancellationTokenSource = new CancellationTokenSource();
 
                 var progress = new Progress<ImagingStudyLoadProgress>(value =>
                 {
-                    StatusText = value.Message;
+                    // Progress<T> can deliver queued callbacks after the operation has ended.
+                    if (!IsImportedSeriesLoading || _openCancellationTokenSource?.IsCancellationRequested != false) return;
+                    UpdateImportedSeriesProgress("CommandBar_ImportedSeriesLoading", value.ProcessedFiles, value.TotalFiles);
+                    StatusText = value.DisplayText;
                     if (value.ResourceKey is not null) _eventAggregator.GetEvent<GlobalLocalizedStatusChangedEvent>().Publish(value.ResourceKey);
                 });
 
@@ -506,6 +543,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                     return;
                 }
 
+                UpdateImportedSeriesProgress("CommandBar_ImportedSeriesLoading");
                 await _core.ImagingService!.ImagingStudyService!.LoadStudyFromSeriesAsync(
                     loadResult.StudyInstanceUid,
                     imagingRequests,
@@ -527,6 +565,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
             {
                 _openCancellationTokenSource?.Dispose();
                 _openCancellationTokenSource = null;
+                IsImportedSeriesLoading = false;
                 IsBusy = false;
             }
         }
