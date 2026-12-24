@@ -1,3 +1,4 @@
+﻿using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
 using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Events;
@@ -221,6 +222,62 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             context.ImagingSessionService.Raise(value => value.StateChanged += null, EventArgs.Empty);
 
             Assert.Equal(0, canExecuteChangedCount);
+        }
+
+        [Fact]
+        public void PersistenceBusy_Should_Disable_DatabaseDependent_Commands_And_Restore_Their_Previous_Eligibility()
+        {
+            var context = new ImagingCommandBarViewModelTestContext(hasOpenStudy: true, hasUnsavedChanges: true);
+            var persistence = new Mock<IPersistenceOperationState>();
+            bool busy = false;
+            persistence.SetupGet(value => value.IsBusy).Returns(() => busy);
+            SetPersistenceState(context.ViewModel, persistence.Object);
+
+            // The busy guard must not change whether the session has unsaved work.
+            Assert.True(context.ViewModel.OpenCommand.CanExecute());
+            Assert.True(context.ViewModel.OpenImportedSeriesCommand.CanExecute());
+            Assert.True(context.ViewModel.ImportCommand.CanExecute());
+            Assert.True(context.ViewModel.CloseStudyCommand.CanExecute());
+            Assert.True(context.ViewModel.SaveCommand.CanExecute());
+
+            busy = true;
+            Assert.False(context.ViewModel.OpenCommand.CanExecute());
+            Assert.False(context.ViewModel.OpenImportedSeriesCommand.CanExecute());
+            Assert.False(context.ViewModel.ImportCommand.CanExecute());
+            Assert.False(context.ViewModel.CloseStudyCommand.CanExecute());
+            Assert.False(context.ViewModel.SaveCommand.CanExecute());
+
+            busy = false;
+            Assert.True(context.ViewModel.OpenCommand.CanExecute());
+            Assert.True(context.ViewModel.OpenImportedSeriesCommand.CanExecute());
+            Assert.True(context.ViewModel.ImportCommand.CanExecute());
+            Assert.True(context.ViewModel.CloseStudyCommand.CanExecute());
+            Assert.True(context.ViewModel.SaveCommand.CanExecute());
+        }
+
+        [Fact]
+        public void PersistenceCompletion_Should_Not_Enable_Save_Or_Close_When_Study_Is_Absent()
+        {
+            var context = new ImagingCommandBarViewModelTestContext(hasOpenStudy: false, hasUnsavedChanges: false);
+            var persistence = new Mock<IPersistenceOperationState>();
+            bool busy = true;
+            persistence.SetupGet(value => value.IsBusy).Returns(() => busy);
+            SetPersistenceState(context.ViewModel, persistence.Object);
+
+            Assert.False(context.ViewModel.SaveCommand.CanExecute());
+            Assert.False(context.ViewModel.CloseStudyCommand.CanExecute());
+
+            busy = false;
+            Assert.False(context.ViewModel.SaveCommand.CanExecute());
+            Assert.False(context.ViewModel.CloseStudyCommand.CanExecute());
+            Assert.True(context.ViewModel.OpenCommand.CanExecute());
+        }
+
+        private static void SetPersistenceState(ImagingCommandBarViewModel viewModel, IPersistenceOperationState state)
+        {
+            // The existing test context creates the view model with no persistence state; inject only the guard dependency.
+            FieldInfo field = typeof(ImagingCommandBarViewModel).GetField("_persistenceState", BindingFlags.Instance | BindingFlags.NonPublic) ?? throw new MissingFieldException(typeof(ImagingCommandBarViewModel).FullName, "_persistenceState");
+            field.SetValue(viewModel, state);
         }
 
         private static void SetIsBusy(ImagingCommandBarViewModel viewModel, bool value)

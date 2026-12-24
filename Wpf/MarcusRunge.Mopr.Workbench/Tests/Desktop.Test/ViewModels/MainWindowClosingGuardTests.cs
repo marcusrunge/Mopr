@@ -1,4 +1,4 @@
-﻿using MarcusRunge.Mopr.Workbench.Services.Review.Contracts;
+using MarcusRunge.Mopr.Workbench.Services.Review.Contracts;
 using MarcusRunge.Mopr.Workbench.Modules.Review.Contracts;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Administration.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
@@ -25,6 +25,122 @@ namespace MarcusRunge.Mopr.Workbench.Test.ViewModels
 {
     public sealed class MainWindowClosingGuardTests
     {
+        [Fact]
+        public void GlobalLocalizedStatus_CultureChanges_ReprojectsWithoutReloadingReviewWorkspace()
+        {
+            var context = new TestContext(hasUnsavedChanges: false);
+            var english = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+            var german = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+            System.Globalization.CultureInfo currentCulture = english;
+            context.ApplicationCultureService.SetupGet(service => service.CurrentCulture).Returns(() => currentCulture);
+            var statusEvent = context.EventAggregator.GetEvent<GlobalModuleLocalizedStatusChangedEvent>();
+            const string key = "ImagingStudyService_ScanCompletedProgress";
+            var resourceManager = MarcusRunge.Mopr.Workbench.Services.Core.Properties.Resources.ResourceManager;
+
+            statusEvent.Publish(new GlobalModuleLocalizedStatus(resourceManager, key));
+            Assert.Equal(resourceManager.GetString(key, english), context.ViewModel.GlobalStatusText);
+
+            currentCulture = german;
+            context.ApplicationCultureService.Raise(service => service.CultureChanged += null, new MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models.ApplicationCultureChangedEventArgs(english, german));
+            Assert.Equal(resourceManager.GetString(key, german), context.ViewModel.GlobalStatusText);
+
+            currentCulture = english;
+            context.ApplicationCultureService.Raise(service => service.CultureChanged += null, new MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models.ApplicationCultureChangedEventArgs(german, english));
+            Assert.Equal(resourceManager.GetString(key, english), context.ViewModel.GlobalStatusText);
+            context.ReviewWorkspaceService.Verify(service => service.LoadForCurrentUserAsync(It.IsAny<CancellationToken>()), Times.Never);
+            context.ViewModel.Destroy();
+        }
+
+        [Fact]
+        public async Task GlobalProgress_DestroyDuringDelay_ShouldNeverShowProgress()
+        {
+            var context = new TestContext(hasUnsavedChanges: false);
+            var progressEvent = context.EventAggregator.GetEvent<GlobalOperationProgressChangedEvent>();
+            Guid operationId = Guid.NewGuid();
+
+            progressEvent.Publish(new GlobalOperationProgress(operationId, true, 0, 0));
+            Assert.False(context.ViewModel.HasGlobalProgress);
+            context.ViewModel.Destroy();
+            await Task.Delay(400, Xunit.TestContext.Current.CancellationToken);
+
+            Assert.False(context.ViewModel.HasGlobalProgress);
+            progressEvent.Publish(new GlobalOperationProgress(operationId, true, 5, 10));
+            Assert.False(context.ViewModel.HasGlobalProgress);
+        }
+
+        [Fact]
+        public async Task GlobalProgress_DestroyWhileVisible_ShouldHideAndIgnoreLaterEvents()
+        {
+            var context = new TestContext(hasUnsavedChanges: false);
+            var progressEvent = context.EventAggregator.GetEvent<GlobalOperationProgressChangedEvent>();
+            Guid operationId = Guid.NewGuid();
+
+            progressEvent.Publish(new GlobalOperationProgress(operationId, true, 1, 4));
+            await Task.Delay(450, Xunit.TestContext.Current.CancellationToken);
+            Assert.True(context.ViewModel.HasGlobalProgress);
+
+            context.ViewModel.Destroy();
+            Assert.False(context.ViewModel.HasGlobalProgress);
+            progressEvent.Publish(new GlobalOperationProgress(Guid.NewGuid(), true, 0, 0));
+            await Task.Delay(400, Xunit.TestContext.Current.CancellationToken);
+            Assert.False(context.ViewModel.HasGlobalProgress);
+        }
+
+        [Fact]
+        public async Task GlobalProgress_CompletedBeforeDelay_ShouldNeverBecomeVisible()
+        {
+            var context = new TestContext(hasUnsavedChanges: false);
+            var progressEvent = context.EventAggregator.GetEvent<GlobalOperationProgressChangedEvent>();
+            Guid operationId = Guid.NewGuid();
+
+            progressEvent.Publish(new GlobalOperationProgress(operationId, true, 0, 0));
+            Assert.False(context.ViewModel.HasGlobalProgress);
+            progressEvent.Publish(new GlobalOperationProgress(operationId, false, 0, 0));
+            await Task.Delay(400, Xunit.TestContext.Current.CancellationToken);
+
+            Assert.False(context.ViewModel.HasGlobalProgress);
+            context.ViewModel.Destroy();
+        }
+
+        [Fact]
+        public async Task GlobalProgress_LongOperation_ShouldAppearAndHideOnCompletion()
+        {
+            var context = new TestContext(hasUnsavedChanges: false);
+            var progressEvent = context.EventAggregator.GetEvent<GlobalOperationProgressChangedEvent>();
+            Guid operationId = Guid.NewGuid();
+
+            progressEvent.Publish(new GlobalOperationProgress(operationId, true, 3, 12));
+            Assert.False(context.ViewModel.HasGlobalProgress);
+            Assert.False(context.ViewModel.IsGlobalProgressIndeterminate);
+            Assert.Equal(25d, context.ViewModel.GlobalProgressPercentage);
+            await Task.Delay(450, Xunit.TestContext.Current.CancellationToken);
+
+            Assert.True(context.ViewModel.HasGlobalProgress);
+            progressEvent.Publish(new GlobalOperationProgress(operationId, false, 0, 0));
+            Assert.False(context.ViewModel.HasGlobalProgress);
+            context.ViewModel.Destroy();
+        }
+
+        [Fact]
+        public async Task GlobalProgress_StaleCompletion_ShouldNotStopNewOperation()
+        {
+            var context = new TestContext(hasUnsavedChanges: false);
+            var progressEvent = context.EventAggregator.GetEvent<GlobalOperationProgressChangedEvent>();
+            Guid firstId = Guid.NewGuid();
+            Guid secondId = Guid.NewGuid();
+
+            progressEvent.Publish(new GlobalOperationProgress(firstId, true, 0, 0));
+            progressEvent.Publish(new GlobalOperationProgress(secondId, true, 0, 0));
+            progressEvent.Publish(new GlobalOperationProgress(firstId, false, 0, 0));
+            await Task.Delay(450, Xunit.TestContext.Current.CancellationToken);
+
+            Assert.True(context.ViewModel.HasGlobalProgress);
+            Assert.True(context.ViewModel.IsGlobalProgressIndeterminate);
+            progressEvent.Publish(new GlobalOperationProgress(secondId, false, 0, 0));
+            Assert.False(context.ViewModel.HasGlobalProgress);
+            context.ViewModel.Destroy();
+        }
+
         [Fact]
         public void GlobalStatusChangedEvent_Should_Update_And_Clear_Shell_Status_And_Unsubscribe_On_Destroy()
         {
