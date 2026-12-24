@@ -50,6 +50,9 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
         private readonly IReviewWindowService _reviewWindowService;
         private readonly IReviewWorkspaceService _reviewWorkspaceService;
         private Guid _activeProgressOperationId;
+        private CancellationTokenSource? _progressVisibilityDelayCancellation;
+        private bool _progressOperationActive;
+        private bool _progressViewDestroyed;
         private DelegateCommand<ApplicationCultureOption>? _changeCultureCommand;
         private DelegateCommand? _closeNavigationMenuCommand;
         private string _currentUserDetails = string.Empty;
@@ -290,6 +293,10 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
         /// <inheritdoc/>
         public override void Destroy()
         {
+            _progressViewDestroyed = true;
+            _progressOperationActive = false;
+            CancelProgressVisibilityDelay();
+            HasGlobalProgress = false;
             _applicationCultureService.CultureChanged -= OnApplicationCultureChanged;
             _currentUserContext?.CurrentUserChanged -= OnCurrentUserChanged;
             _reviewService.ReviewChanged -= OnReviewChanged;
@@ -435,6 +442,49 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
             RefreshLocalizedStatus();
         }
 
+        private void CancelProgressVisibilityDelay()
+        {
+            // The delay owns disposal of its CTS after cancellation has been observed.
+            var cancellation = _progressVisibilityDelayCancellation;
+            _progressVisibilityDelayCancellation = null;
+            cancellation?.Cancel();
+        }
+
+        private async Task ShowProgressAfterDelayAsync(Guid operationId, CancellationTokenSource cancellation)
+        {
+            try
+            {
+                // Delay only the visual indicator, never the operation or its command guards.
+                await Task.Delay(300, cancellation.Token);
+                var dispatcher = WpfApplication.Current?.Dispatcher;
+                if (dispatcher is not null && !dispatcher.CheckAccess())
+                {
+                    await dispatcher.InvokeAsync(() => ShowProgressIfStillActive(operationId, cancellation));
+                }
+                else
+                {
+                    ShowProgressIfStillActive(operationId, cancellation);
+                }
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+            {
+                // Short operations should never flash a progress indicator.
+            }
+            finally
+            {
+                cancellation.Dispose();
+            }
+        }
+
+        private void ShowProgressIfStillActive(Guid operationId, CancellationTokenSource cancellation)
+        {
+            if (_progressViewDestroyed || !_progressOperationActive || _activeProgressOperationId != operationId ||
+                !ReferenceEquals(_progressVisibilityDelayCancellation, cancellation) || cancellation.IsCancellationRequested) return;
+
+            _progressVisibilityDelayCancellation = null;
+            HasGlobalProgress = true;
+        }
+
         private void OnGlobalOperationProgressChanged(GlobalOperationProgress progress)
         {
             var dispatcher = WpfApplication.Current?.Dispatcher;
@@ -444,17 +494,30 @@ namespace MarcusRunge.Mopr.Workbench.ViewModels
                 return;
             }
 
+            if (_progressViewDestroyed) return;
+
             if (!progress.IsActive)
             {
-                if (_activeProgressOperationId == progress.OperationId) HasGlobalProgress = false;
+                if (_activeProgressOperationId != progress.OperationId) return;
+                _progressOperationActive = false;
+                CancelProgressVisibilityDelay();
+                HasGlobalProgress = false;
                 return;
             }
 
-            // The shell is a display surface, not a scheduler or a persistence lock.
-            _activeProgressOperationId = progress.OperationId;
+            if (!_progressOperationActive || _activeProgressOperationId != progress.OperationId)
+            {
+                CancelProgressVisibilityDelay();
+                HasGlobalProgress = false;
+                _activeProgressOperationId = progress.OperationId;
+                _progressOperationActive = true;
+                var cancellation = new CancellationTokenSource();
+                _progressVisibilityDelayCancellation = cancellation;
+                _ = ShowProgressAfterDelayAsync(progress.OperationId, cancellation);
+            }
+
             _globalProgressProcessed = progress.Processed;
             _globalProgressTotal = progress.Total;
-            HasGlobalProgress = true;
             RaisePropertyChanged(nameof(IsGlobalProgressIndeterminate));
             RaisePropertyChanged(nameof(GlobalProgressPercentage));
         }

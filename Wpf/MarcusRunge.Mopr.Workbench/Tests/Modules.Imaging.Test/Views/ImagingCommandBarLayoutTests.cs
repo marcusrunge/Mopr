@@ -20,76 +20,38 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.Views
         private static readonly XNamespace XamlNamespace = "http://schemas.microsoft.com/winfx/2006/xaml";
 
         [Fact]
-        public void All_Imaging_Commands_Should_Share_One_Responsive_ScrollViewer()
+        public void All_Imaging_Commands_Should_Use_A_Wrapping_Panel_Without_Horizontal_Scrolling()
         {
             XDocument document = LoadView("ImagingCommandBarView.xaml");
-            XElement rootGrid = document.Root!.Element(PresentationNamespace + "Grid")!;
-            XElement scrollViewer = rootGrid.Elements(PresentationNamespace + "ScrollViewer").Single();
-            XElement commandPanel = scrollViewer.Element(PresentationNamespace + "StackPanel")!;
-            XElement study = commandPanel.Elements(PresentationNamespace + "ToggleButton").Single(element => (string?)element.Attribute(XamlNamespace + "Name") == "StudyMenuToggleButton");
-            XElement synchronization = commandPanel.Elements(PresentationNamespace + "ToggleButton").Single(element => (string?)element.Attribute(XamlNamespace + "Name") == "SynchronizationToggleButton");
+            XElement commandPanel = document.Descendants(PresentationNamespace + "WrapPanel").Single(element => element.Descendants(PresentationNamespace + "ToggleButton").Any(button => (string?)button.Attribute(XamlNamespace + "Name") == "StudyMenuToggleButton"));
+            XElement study = commandPanel.Descendants(PresentationNamespace + "ToggleButton").Single(element => (string?)element.Attribute(XamlNamespace + "Name") == "StudyMenuToggleButton");
+            XElement synchronization = commandPanel.Descendants(PresentationNamespace + "ToggleButton").Single(element => (string?)element.Attribute(XamlNamespace + "Name") == "SynchronizationToggleButton");
+            XElement measurementSelector = commandPanel.Descendants(PresentationNamespace + "ComboBox").Single(element => ((string?)element.Attribute("ItemsSource"))?.Contains("MeasurementTypes", StringComparison.Ordinal) == true);
+            XElement selectorGroup = measurementSelector.Parent!;
 
-            Assert.Empty(rootGrid.Elements(PresentationNamespace + "Grid.ColumnDefinitions"));
-            Assert.Equal("Auto", (string?)scrollViewer.Attribute("HorizontalScrollBarVisibility"));
-            Assert.Equal("Disabled", (string?)scrollViewer.Attribute("VerticalScrollBarVisibility"));
+            Assert.Same(commandPanel, study.Ancestors(PresentationNamespace + "WrapPanel").First());
+            Assert.Same(commandPanel, synchronization.Ancestors(PresentationNamespace + "WrapPanel").First());
+            Assert.Equal(PresentationNamespace + "StackPanel", selectorGroup.Name);
+            Assert.Contains(selectorGroup.Elements(PresentationNamespace + "TextBlock"), element => element.Attribute("Text") is not null);
+            Assert.DoesNotContain(document.Descendants(PresentationNamespace + "ScrollViewer"), element => (string?)element.Attribute("HorizontalScrollBarVisibility") is "Auto" or "Visible");
             Assert.DoesNotContain(document.Descendants().Attributes(), attribute => attribute.Value.Contains("StatusText", StringComparison.Ordinal));
-            Assert.Same(scrollViewer, study.Ancestors(PresentationNamespace + "ScrollViewer").Single());
-            Assert.Same(scrollViewer, synchronization.Ancestors(PresentationNamespace + "ScrollViewer").Single());
             Assert.DoesNotContain(document.Descendants(), element => element.Attributes().Any(attribute => attribute.Name.LocalName is "Canvas.Left" or "Canvas.Top"));
-            Assert.DoesNotContain(document.Descendants().Attributes("Margin"), attribute => attribute.Value.Split(',').Any(value => double.TryParse(value, out double margin) && margin < 0));
         }
 
         [Fact]
-        public void Initial_Command_Position_And_Responsive_Scroll_Should_Behave_At_Requested_Sizes_And_Scales()
+        public void Wrapping_Panel_Should_Grow_Vertically_When_Available_Width_Decreases()
         {
             RunOnSta(() =>
             {
-                foreach (double physicalWidth in new[] { 1280.0, 1600.0, 1920.0, 2560.0 })
-                {
-                    foreach (double scale in new[] { 1.0, 1.25, 1.5 })
-                    {
-                        double logicalWidth = physicalWidth / scale;
-                        ViewModelLocationProvider.Register<ImagingCommandBarView>(() => new CommandBarViewModel());
-                        var view = new ImagingCommandBarView { Width = logicalWidth, Height = 52 };
-                        view.Measure(new Size(logicalWidth, 52));
-                        view.Arrange(new Rect(0, 0, logicalWidth, 52));
-                        view.UpdateLayout();
+                var panel = new WrapPanel { ItemHeight = 42 };
+                for (int index = 0; index < 12; index++) panel.Children.Add(new Button { Width = 120, Height = 42 });
 
-                        var scrollViewer = FindVisual<ScrollViewer>(view, _ => true);
-                        var study = Assert.IsType<ToggleButton>(view.FindName("StudyMenuToggleButton"));
-                        var synchronization = Assert.IsType<ToggleButton>(view.FindName("SynchronizationToggleButton"));
-                        double studyLeft = study.TranslatePoint(new Point(0, 0), scrollViewer).X;
-                        double studyRight = study.TranslatePoint(new Point(study.ActualWidth, 0), scrollViewer).X;
-                        double syncRight = synchronization.TranslatePoint(new Point(synchronization.ActualWidth, 0), scrollViewer).X;
+                panel.Measure(new Size(2560, double.PositiveInfinity));
+                double wideHeight = panel.DesiredSize.Height;
+                panel.Measure(new Size(900, double.PositiveInfinity));
+                double narrowHeight = panel.DesiredSize.Height;
 
-                        Assert.Equal(0, scrollViewer.HorizontalOffset);
-                        Assert.True(studyLeft >= -0.1, $"The first command starts clipped at {physicalWidth}px/{scale:P0}.");
-                        Assert.True(studyRight <= scrollViewer.ViewportWidth + 0.1, $"The first command is not fully visible at {physicalWidth}px/{scale:P0}.");
-
-                        if (scrollViewer.ExtentWidth > scrollViewer.ViewportWidth + 0.1)
-                        {
-                            scrollViewer.ScrollToHorizontalOffset(scrollViewer.ExtentWidth);
-                            view.UpdateLayout();
-                            syncRight = synchronization.TranslatePoint(new Point(synchronization.ActualWidth, 0), scrollViewer).X;
-                            Assert.True(syncRight <= scrollViewer.ViewportWidth + 0.1, $"Synchronization cannot be reached at {physicalWidth}px/{scale:P0}: sync={syncRight}, offset={scrollViewer.HorizontalOffset}, viewport={scrollViewer.ViewportWidth}, extent={scrollViewer.ExtentWidth}.");
-                            view.Width = 2560 / scale;
-                            view.Measure(new Size(view.Width, 52));
-                            view.Arrange(new Rect(0, 0, view.Width, 52));
-                            view.UpdateLayout();
-                            studyLeft = study.TranslatePoint(new Point(0, 0), scrollViewer).X;
-                            studyRight = study.TranslatePoint(new Point(study.ActualWidth, 0), scrollViewer).X;
-                            syncRight = synchronization.TranslatePoint(new Point(synchronization.ActualWidth, 0), scrollViewer).X;
-                            Assert.Equal(0, scrollViewer.HorizontalOffset);
-                            Assert.True(scrollViewer.ExtentWidth <= scrollViewer.ViewportWidth + 0.1, $"The commands should fit after widening at {physicalWidth}px/{scale:P0}.");
-                            Assert.True(studyLeft >= -0.1 && studyRight <= scrollViewer.ViewportWidth + 0.1, $"The first command remains clipped after widening at {physicalWidth}px/{scale:P0}.");
-                            Assert.True(syncRight <= scrollViewer.ViewportWidth + 0.1, $"Synchronization remains clipped after widening at {physicalWidth}px/{scale:P0}.");
-                        }
-                        else
-                        {
-                            Assert.True(syncRight <= scrollViewer.ViewportWidth + 0.1, $"The final command is clipped despite sufficient width at {physicalWidth}px/{scale:P0}.");
-                        }
-                    }
-                }
+                Assert.True(narrowHeight > wideHeight, $"Expected wrapping to increase height: wide={wideHeight}, narrow={narrowHeight}.");
             });
         }
 

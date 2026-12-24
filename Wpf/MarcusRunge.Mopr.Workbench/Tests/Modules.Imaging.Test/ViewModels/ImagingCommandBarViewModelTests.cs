@@ -1,4 +1,4 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Enums;
+using MarcusRunge.Mopr.Workbench.Contracts.Enums;
 using MarcusRunge.Mopr.Workbench.Contracts.Imaging;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.Events;
 using MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels;
@@ -30,7 +30,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             context.ImportedSeriesLoader.Verify(value => value.ResolveAsync(It.Is<IReadOnlyList<ImportedSeriesLoadRequest>>(items => items.SequenceEqual(requests)), It.IsAny<CancellationToken>()), Times.Once);
             context.ImagingStudyService.Verify(value => value.LoadStudyFromSeriesAsync("study", It.Is<IReadOnlyList<ImagingSeriesLoadRequest>>(items => items.Count == 2), It.IsAny<IProgress<ImagingStudyLoadProgress>?>(), It.IsAny<CancellationToken>()), Times.Once);
             Assert.False(context.ViewModel.IsBusy);
-            Assert.False(context.ViewModel.CancelOpenCommand.CanExecute());
         }
 
         [Fact]
@@ -62,7 +61,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
         }
 
         [Fact]
-        public async Task CancelOpenCommand_Should_Cancel_Blocking_ImportedSeries_Load()
+        public async Task Destroy_Should_Cancel_Blocking_ImportedSeries_Load()
         {
             var context = new ImagingCommandBarViewModelTestContext();
             ImportedSeriesLoadRequest[] requests = [new(17, "series-1")];
@@ -80,13 +79,12 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.Test.ViewModels
             await operationStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
 
             Assert.True(context.ViewModel.IsBusy);
-            Assert.True(context.ViewModel.CancelOpenCommand.CanExecute());
-            context.ViewModel.CancelOpenCommand.Execute();
+            // The toolbar no longer exposes cancellation; destroying the view model must still cancel active work.
+            context.ViewModel.Destroy();
             await openTask.WaitAsync(TestContext.Current.CancellationToken);
 
             Assert.True(observedCancellationToken.IsCancellationRequested);
             Assert.False(context.ViewModel.IsBusy);
-            Assert.False(context.ViewModel.CancelOpenCommand.CanExecute());
             context.ImagingStudyService.Verify(value => value.LoadStudyFromSeriesAsync(It.IsAny<string>(), It.IsAny<IReadOnlyList<ImagingSeriesLoadRequest>>(), It.IsAny<IProgress<ImagingStudyLoadProgress>?>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 

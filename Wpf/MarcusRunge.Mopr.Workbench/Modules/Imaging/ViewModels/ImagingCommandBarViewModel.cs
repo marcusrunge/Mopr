@@ -38,7 +38,7 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private readonly IApplication _wpf;
         private MeasurementType _activeMeasurementType;
         private ImagingTool _activeTool;
-        private DelegateCommand? _applyCtBoneWindowCommand, _applyCtBrainWindowCommand, _applyCtLungWindowCommand, _applyCtMediastinumWindowCommand, _cancelOpenCommand, _closeStudyCommand, _crosshairCommand, _flipHorizontalCommand, _flipVerticalCommand, _importCommand, _layoutCommand, _measureCommand, _openCommand, _openImportedSeriesCommand, _panCommand, _resetFlipCommand, _resetRotationCommand, _resetViewCommand, _resetWindowLevelToDefaultCommand, _rotateLeftCommand, _rotateRightCommand, _saveCommand, _windowLevelCommand, _zoomCommand;
+        private DelegateCommand? _applyCtBoneWindowCommand, _applyCtBrainWindowCommand, _applyCtLungWindowCommand, _applyCtMediastinumWindowCommand, _closeStudyCommand, _crosshairCommand, _flipHorizontalCommand, _flipVerticalCommand, _importCommand, _layoutCommand, _measureCommand, _openCommand, _openImportedSeriesCommand, _panCommand, _resetFlipCommand, _resetRotationCommand, _resetViewCommand, _resetWindowLevelToDefaultCommand, _rotateLeftCommand, _rotateRightCommand, _saveCommand, _windowLevelCommand, _zoomCommand;
         private ImagingLayout _currentLayout;
 
         private bool _isBusy;
@@ -107,8 +107,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
 
         public DelegateCommand ApplyCtMediastinumWindowCommand => _applyCtMediastinumWindowCommand ??= new DelegateCommand(ApplyMediastinumWindow);
 
-        public DelegateCommand CancelOpenCommand => _cancelOpenCommand ??= new DelegateCommand(CancelOpen, CanCancelOpen);
-
         public DelegateCommand CloseStudyCommand => _closeStudyCommand ??= new DelegateCommand(CloseStudy, CanCloseStudy);
 
         public DelegateCommand CrosshairCommand => _crosshairCommand ??= new DelegateCommand(ActivateCrosshair);
@@ -149,15 +147,11 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
                 _openCommand?.RaiseCanExecuteChanged();
                 _openImportedSeriesCommand?.RaiseCanExecuteChanged();
                 _importCommand?.RaiseCanExecuteChanged();
-                _cancelOpenCommand?.RaiseCanExecuteChanged();
                 _closeStudyCommand?.RaiseCanExecuteChanged();
                 _saveCommand?.RaiseCanExecuteChanged();
                 RaisePropertyChanged(nameof(OpenButtonText));
-                RaisePropertyChanged(nameof(IsCancelVisible));
             }
         }
-
-        public bool IsCancelVisible => IsBusy;
 
         public bool IsCrosshairActive => ActiveTool == ImagingTool.Crosshair;
 
@@ -267,19 +261,6 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Imaging.ViewModels
         private void ApplyLungWindow() => _core.ImagingService!.ImagingWindowLevelService!.SetWindowLevel(windowCenter: -600, windowWidth: 1500);
 
         private void ApplyMediastinumWindow() => _core.ImagingService!.ImagingWindowLevelService!.SetWindowLevel(windowCenter: 40, windowWidth: 400);
-
-        private bool CanCancelOpen() => IsBusy;
-
-        private void CancelOpen()
-        {
-            if (_openCancellationTokenSource is null)
-            {
-                return;
-            }
-
-            StatusText = Resources.CommandBar_Canceling;
-            _openCancellationTokenSource.Cancel();
-        }
 
         private bool CanCloseStudy() => !IsBusy && _persistenceState?.IsBusy != true && _imagingSessionService.HasOpenStudy;
 

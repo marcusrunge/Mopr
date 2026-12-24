@@ -12,7 +12,7 @@
              mc:Ignorable="d" prism:ViewModelLocator.AutoWireViewModel="True">
 
     <Grid Background="{StaticResource WorkbenchBackgroundBrush}">
-        <Grid.RowDefinitions><RowDefinition Height="56" /><RowDefinition Height="52" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="56" /><RowDefinition Height="Auto" MinHeight="52" /><RowDefinition Height="*" /></Grid.RowDefinitions>
         <Border Grid.Row="0" Background="{StaticResource WorkbenchHeaderBackgroundBrush}" BorderBrush="{StaticResource WorkbenchBorderBrush}" BorderThickness="0,0,0,1">
             <Grid Margin="16,0">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="40" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="32" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>

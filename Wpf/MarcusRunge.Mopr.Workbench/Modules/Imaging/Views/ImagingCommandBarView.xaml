@@ -76,10 +76,12 @@
     </UserControl.Resources>
 
     <Grid Margin="12,0">
-        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" CanContentScroll="False">
-            <StackPanel HorizontalAlignment="Left"
-                        VerticalAlignment="Center"
-                        Orientation="Horizontal">
+        <!-- The host row is Auto-sized; fixed item height gives every wrapped row equal rhythm. -->
+        <WrapPanel Margin="12,5"
+                   HorizontalAlignment="Left"
+                   VerticalAlignment="Center"
+                   Orientation="Horizontal"
+                   ItemHeight="42">
 
             <ToggleButton x:Name="StudyMenuToggleButton"
                           MinWidth="126"
@@ -157,10 +159,7 @@
                     Command="{Binding SaveCommand}"
                     Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_Save}" />
 
-            <Button Margin="0,0,8,0"
-                    Command="{Binding CancelOpenCommand}"
-                    Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_Cancel}"
-                    Visibility="{Binding IsCancelVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
 
             <Button Margin="0,0,8,0"
                     Command="{Binding LayoutCommand}"
@@ -242,11 +241,13 @@
                           Content="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_Measure}"
                           IsChecked="{Binding IsMeasureActive, Mode=OneWay}" />
 
+            <!-- Keep the measurement label and selector together when the toolbar wraps. -->
+            <StackPanel Orientation="Horizontal" Margin="0,0,8,0" VerticalAlignment="Center">
             <TextBlock Margin="0,0,5,0"
                        VerticalAlignment="Center"
                        Text="{localization:LocalizedResource ResourceType={x:Type properties:Resources}, Key=CommandBar_MeasurementType}" />
             <ComboBox Width="112"
-                      Margin="0,0,8,0"
+                      Margin="0,0,0,0"
                       VerticalAlignment="Center"
                       IsEnabled="{Binding IsMeasureActive}"
                       ItemsSource="{Binding MeasurementTypes}"
@@ -264,6 +265,7 @@
                     </DataTemplate>
                 </ComboBox.ItemTemplate>
             </ComboBox>
+            </StackPanel>
 
             <Button Margin="0,0,8,0"
                     Command="{Binding ResetViewCommand}"
@@ -341,7 +343,6 @@
                 </Border>
             </Popup>
 
-            </StackPanel>
-        </ScrollViewer>
+        </WrapPanel>
     </Grid>
 </UserControl>
