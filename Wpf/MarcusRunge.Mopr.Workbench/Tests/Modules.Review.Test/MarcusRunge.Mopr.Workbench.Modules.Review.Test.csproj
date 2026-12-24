@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<TargetFramework>net11.0-windows</TargetFramework>
@@ -25,4 +25,7 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\Modules\Review\MarcusRunge.Mopr.Workbench.Modules.Review.csproj" />
+  </ItemGroup>
 </Project>
