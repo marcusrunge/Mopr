@@ -1,4 +1,4 @@
-﻿using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization;
+using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Services;
 using MarcusRunge.Mopr.Workbench.Core.Localization;
 using System;
@@ -27,7 +27,7 @@ internal sealed class ApplicationCultureBootstrapper(IUserLocalizationPreference
         {
             loadException = exception;
         }
-        var cultureName = ApplicationCultures.Normalize(storedCultureName) ?? ApplicationCultures.GetFallbackName(CultureInfo.InstalledUICulture);
+        var cultureName = ApplicationCultures.Normalize(storedCultureName) ?? ApplicationCultures.GetFallbackName(CultureInfo.CurrentUICulture);
         var culture = ApplicationCultures.Create(cultureName);
         ApplicationCultureApplier.Apply(culture);
         return new ApplicationCultureBootstrapResult(culture, loadException);

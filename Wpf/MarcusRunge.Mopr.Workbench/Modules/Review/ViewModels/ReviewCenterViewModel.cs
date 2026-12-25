@@ -1,4 +1,4 @@
-﻿using MarcusRunge.Mopr.Workbench.Services.Application.Contracts;
+using MarcusRunge.Mopr.Workbench.Services.Application.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Persistence.Contracts;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Lifetime.Services;
 using MarcusRunge.Mopr.Workbench.Contracts.Application.Localization.Models;
@@ -12,6 +12,7 @@ using MarcusRunge.Mopr.Workbench.Services.Core.Contracts;
 using MarcusRunge.Mopr.Workbench.Services.Review.Contracts;
 using System.Collections.ObjectModel;
 using System.Windows;
+using System.Windows.Data;
 
 namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
 {
@@ -439,6 +440,9 @@ namespace MarcusRunge.Mopr.Workbench.Modules.Review.ViewModels
             RebuildCommentItems(preserveSelection: true);
             RebuildTimelineProjection();
 
+            // Refresh presentation bindings without replacing reviews or changing the selected entity.
+            CollectionViewSource.GetDefaultView(FilteredReviews)?.Refresh();
+            RaisePropertyChanged(nameof(SelectedReview));
             RaisePropertyChanged(nameof(Title));
             RaisePropertyChanged(nameof(CreatedAtDisplayText));
             RaisePropertyChanged(nameof(AssigneeDisplayText));
