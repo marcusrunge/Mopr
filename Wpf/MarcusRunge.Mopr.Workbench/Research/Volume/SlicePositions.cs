@@ -30,7 +30,8 @@ public static class SlicePositions
         for (int i = 1; i < offsets.Length; i++)
         {
             double gap = offsets[i] - offsets[i - 1];
-            double duplicateLimit = absoluteTolerance + relativeTolerance * Math.Max(Math.Abs(offsets[i]), Math.Abs(offsets[i - 1]));
+            // Compare a local gap, not absolute patient coordinates, to avoid false duplicates far from the origin.
+            double duplicateLimit = absoluteTolerance + relativeTolerance * Math.Abs(gap);
             if (gap <= duplicateLimit) duplicates = true;
             if (Math.Abs(gap - nominal) > absoluteTolerance + relativeTolerance * Math.Max(Math.Abs(gap), Math.Abs(nominal))) uniform = false;
         }
