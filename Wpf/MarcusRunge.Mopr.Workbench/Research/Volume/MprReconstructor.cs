@@ -12,7 +12,14 @@ public static class MprReconstructor
     public static MprImage Trilinear(ScalarVolume volume, MprPlane plane, double background = 0, CancellationToken cancellationToken = default) =>
         Reconstruct(volume, plane, background, true, cancellationToken);
 
-    private static MprImage Reconstruct(ScalarVolume volume, MprPlane plane, double background, bool interpolate, CancellationToken cancellationToken)
+    private static MprImage Reconstruct(ScalarVolume volume, MprPlane plane, double background, bool interpolate, CancellationToken cancellationToken) =>
+        ReconstructCore(volume, plane, background, interpolate, cancellationToken, null);
+
+    /// <summary>Internal observation seam for deterministic cancellation tests; not part of the public MPR API.</summary>
+    internal static MprImage ReconstructWithRowObserver(ScalarVolume volume, MprPlane plane, bool interpolate, CancellationToken cancellationToken, Action<int> rowStarted) =>
+        ReconstructCore(volume, plane, 0, interpolate, cancellationToken, rowStarted ?? throw new ArgumentNullException(nameof(rowStarted)));
+
+    private static MprImage ReconstructCore(ScalarVolume volume, MprPlane plane, double background, bool interpolate, CancellationToken cancellationToken, Action<int>? rowStarted)
     {
         ArgumentNullException.ThrowIfNull(volume);
         ArgumentNullException.ThrowIfNull(plane);
@@ -28,6 +35,8 @@ public static class MprReconstructor
         for (int y = 0; y < plane.Height; y++)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            // The optional observer is internal and allows tests to cancel after a completed row.
+            rowStarted?.Invoke(y);
             var rowOrigin = plane.Origin + (y * verticalStep);
             for (int x = 0; x < plane.Width; x++)
             {
