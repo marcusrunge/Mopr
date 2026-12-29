@@ -14,7 +14,7 @@ public sealed class Mc33MeshBuilderTests
     [Fact] public void ThreeCrossingEdgesProduceOneTriangleWithUnitNormals()
     {
         var builder = new Mc33MeshBuilder(Volume(), 50, new MeshResourceBudget(3, 1));
-        builder.AddTriangle(0, 0, 0, 0, 3, 8);
+        builder.AddTriangle(0, 0, 0, 0, 3, 8, cancellationToken: TestContext.Current.CancellationToken);
         var mesh = builder.Build(TestContext.Current.CancellationToken);
         Assert.Equal(3, mesh.VertexCount);
         Assert.Equal(1, mesh.TriangleCount);
@@ -31,10 +31,29 @@ public sealed class Mc33MeshBuilderTests
         Assert.Equal(2, mesh.TriangleCount);
     }
 
-    [Fact] public void TriangleBudgetIsEnforcedBeforeEmission()
+    [Fact] public void FailedVertexBudgetDoesNotMutateTheBuilder()
+    {
+        var builder = new Mc33MeshBuilder(Volume(), 50, new MeshResourceBudget(2, 2));
+        Assert.Throws<MeshBudgetExceededException>(() => builder.AddTriangle(0, 0, 0, 0, 3, 8));
+        var mesh = builder.Build();
+        Assert.Equal(0, mesh.VertexCount);
+        Assert.Equal(0, mesh.TriangleCount);
+    }
+
+    [Fact] public void FailedTriangleBudgetDoesNotMutateTheBuilder()
     {
         var builder = new Mc33MeshBuilder(Volume(), 50, new MeshResourceBudget(3, 0));
         Assert.Throws<MeshBudgetExceededException>(() => builder.AddTriangle(0, 0, 0, 0, 3, 8));
+        Assert.Equal(0, builder.Build().VertexCount);
+    }
+
+    [Fact] public void CancellationBeforeEmissionLeavesAnEmptyMesh()
+    {
+        var builder = new Mc33MeshBuilder(Volume(), 50, new MeshResourceBudget());
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+        Assert.Throws<OperationCanceledException>(() => builder.AddTriangle(0, 0, 0, 0, 3, 8, cancellationToken: source.Token));
+        Assert.Equal(0, builder.Build().TriangleCount);
     }
 
     [Fact] public void MissingInteriorPositionIsRejected()

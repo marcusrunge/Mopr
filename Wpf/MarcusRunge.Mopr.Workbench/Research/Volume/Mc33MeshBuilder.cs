@@ -1,6 +1,6 @@
 namespace MarcusRunge.Mopr.Workbench.Research.Volume;
 
-/// <summary>Budgeted, deterministic triangle assembly for MC33 tilings.</summary>
+/// <summary>Deterministic, resource-bounded assembly of MC33 tiling triangles in DICOM-LPS millimetres.</summary>
 internal sealed class Mc33MeshBuilder
 {
     private readonly ScalarVolume volume;
@@ -19,51 +19,54 @@ internal sealed class Mc33MeshBuilder
         this.isoValue = isoValue;
     }
 
-    /// <summary>Adds a tiling triangle; edge index 12 denotes the optional cell-internal vertex.</summary>
-    internal void AddTriangle(int i, int j, int k, int a, int b, int c, Vector3D? interior = null)
+    /// <summary>Adds one triangle. Edge 12 identifies the optional vertex inside the current cell.</summary>
+    internal void AddTriangle(int i, int j, int k, int a, int b, int c, Vector3D? interior = null, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if ((uint)a > 12 || (uint)b > 12 || (uint)c > 12) throw new ArgumentOutOfRangeException(nameof(a));
         if ((a == 12 || b == 12 || c == 12) && (!interior.HasValue || !interior.Value.IsFinite))
-            throw new ArgumentException("The interior vertex must be finite when edge 12 is referenced.", nameof(interior));
+            throw new ArgumentException("A finite interior vertex is required for edge 12.", nameof(interior));
+        if (a == b || b == c || a == c) return;
 
-        Vector3D Position(int edge) => edge == 12 ? interior!.Value : Mc33EdgeInterpolation.Interpolate(volume, i, j, k, edge, isoValue);
-        var pa = Position(a); var pb = Position(b); var pc = Position(c);
-        var normal = (pb - pa).Cross(pc - pa);
-        if (!normal.IsFinite || !double.IsFinite(normal.Length) || normal.Length <= 1e-12) return;
-        if ((long)indices.Count / 3 >= budget.MaxTriangles) throw new MeshBudgetExceededException("MC33 triangle budget exceeded.");
+        Span<int> edges = stackalloc int[3] { a, b, c };
+        Span<Vector3D> points = stackalloc Vector3D[3];
+        Span<int> resolved = stackalloc int[3];
+        Span<(long A, long B)> keys = stackalloc (long A, long B)[3];
+        int pending = 0;
 
-        int GetIndex(int edge, Vector3D position)
+        for (int n = 0; n < 3; n++)
         {
-            if (edge != 12)
-            {
-                var key = Mc33CellTopology.GlobalEdgeKey(i, j, k, edge, volume);
-                if (sharedEdges.TryGetValue(key, out int cached)) return cached;
-                if (positions.Count >= budget.MaxVertices) throw new MeshBudgetExceededException("MC33 vertex budget exceeded.");
-                int index = positions.Count;
-                positions.Add(position);
-                accumulatedNormals.Add(new(0, 0, 0));
-                sharedEdges.Add(key, index);
-                return index;
-            }
-
-            // The interior point is local to one cube; reuse it within that cube.
-            var interiorKey = ((long)k * volume.Height + j) * volume.Width + i;
-            var keyForCell = (-1L, interiorKey);
-            if (sharedEdges.TryGetValue(keyForCell, out int existing)) return existing;
-            if (positions.Count >= budget.MaxVertices) throw new MeshBudgetExceededException("MC33 vertex budget exceeded.");
-            int created = positions.Count;
-            positions.Add(position);
-            accumulatedNormals.Add(new(0, 0, 0));
-            sharedEdges.Add(keyForCell, created);
-            return created;
+            int edge = edges[n];
+            points[n] = edge == 12 ? interior!.Value : Mc33EdgeInterpolation.Interpolate(volume, i, j, k, edge, isoValue);
+            keys[n] = edge == 12
+                ? (-1L, ((long)k * volume.Height + j) * volume.Width + i)
+                : Mc33CellTopology.GlobalEdgeKey(i, j, k, edge, volume);
         }
 
-        int ia = GetIndex(a, pa), ib = GetIndex(b, pb), ic = GetIndex(c, pc);
-        if (ia == ib || ib == ic || ia == ic) return;
-        indices.Add(ia); indices.Add(ib); indices.Add(ic);
-        accumulatedNormals[ia] += normal;
-        accumulatedNormals[ib] += normal;
-        accumulatedNormals[ic] += normal;
+        var normal = (points[1] - points[0]).Cross(points[2] - points[0]);
+        if (!normal.IsFinite || !double.IsFinite(normal.Length) || normal.Length <= 1e-12) return;
+
+        // Resolve and budget the entire triangle before mutating any mesh collection.
+        for (int n = 0; n < 3; n++)
+        {
+            if (sharedEdges.TryGetValue(keys[n], out int existing)) resolved[n] = existing;
+            else resolved[n] = checked(positions.Count + pending++);
+        }
+        if (resolved[0] == resolved[1] || resolved[1] == resolved[2] || resolved[0] == resolved[2]) return;
+        if ((long)indices.Count / 3 >= budget.MaxTriangles) throw new MeshBudgetExceededException("MC33 triangle budget exceeded.");
+        if ((long)positions.Count + pending > budget.MaxVertices) throw new MeshBudgetExceededException("MC33 vertex budget exceeded.");
+        if ((long)indices.Count + 3 > Array.MaxLength) throw new MeshBudgetExceededException("MC33 triangle index array limit exceeded.");
+
+        cancellationToken.ThrowIfCancellationRequested();
+        for (int n = 0; n < 3; n++)
+        {
+            if (resolved[n] < positions.Count) continue;
+            positions.Add(points[n]);
+            accumulatedNormals.Add(new(0, 0, 0));
+            sharedEdges.Add(keys[n], resolved[n]);
+        }
+        indices.Add(resolved[0]); indices.Add(resolved[1]); indices.Add(resolved[2]);
+        for (int n = 0; n < 3; n++) accumulatedNormals[resolved[n]] += normal;
     }
 
     internal TriangleMesh Build(CancellationToken cancellationToken = default)
@@ -73,7 +76,7 @@ internal sealed class Mc33MeshBuilder
         for (int i = 0; i < normals.Length; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!accumulatedNormals[i].IsFinite || accumulatedNormals[i].Length <= 0)
+            if (!accumulatedNormals[i].IsFinite || !double.IsFinite(accumulatedNormals[i].Length) || accumulatedNormals[i].Length <= 0)
                 throw new InvalidOperationException("MC33 mesh contains an invalid accumulated normal.");
             normals[i] = accumulatedNormals[i].Unit();
         }
