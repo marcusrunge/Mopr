@@ -49,8 +49,19 @@ internal sealed class Mc33MeshBuilder
         // Resolve and budget the entire triangle before mutating any mesh collection.
         for (int n = 0; n < 3; n++)
         {
-            if (sharedEdges.TryGetValue(keys[n], out int existing)) resolved[n] = existing;
-            else resolved[n] = checked(positions.Count + pending++);
+            if (sharedEdges.TryGetValue(keys[n], out int existing))
+            {
+                resolved[n] = existing;
+                continue;
+            }
+
+            // A new key may already have been reserved by another corner of this triangle.
+            int previous = -1;
+            for (int m = 0; m < n; m++)
+            {
+                if (keys[m] == keys[n]) { previous = m; break; }
+            }
+            resolved[n] = previous >= 0 ? resolved[previous] : checked(positions.Count + pending++);
         }
         if (resolved[0] == resolved[1] || resolved[1] == resolved[2] || resolved[0] == resolved[2]) return;
         if ((long)indices.Count / 3 >= budget.MaxTriangles) throw new MeshBudgetExceededException("MC33 triangle budget exceeded.");
@@ -60,7 +71,7 @@ internal sealed class Mc33MeshBuilder
         cancellationToken.ThrowIfCancellationRequested();
         for (int n = 0; n < 3; n++)
         {
-            if (resolved[n] < positions.Count) continue;
+            if (resolved[n] < positions.Count || sharedEdges.ContainsKey(keys[n])) continue;
             positions.Add(points[n]);
             accumulatedNormals.Add(new(0, 0, 0));
             sharedEdges.Add(keys[n], resolved[n]);
