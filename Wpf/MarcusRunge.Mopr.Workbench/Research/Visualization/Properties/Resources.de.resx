@@ -10,6 +10,15 @@
   <data name="Load" xml:space="preserve"><value>Modell laden</value></data>
   <data name="Cancel" xml:space="preserve"><value>Abbrechen</value></data>
   <data name="FitToModel" xml:space="preserve"><value>Modell einpassen</value></data>
+  <data name="ResetView" xml:space="preserve"><value>Ansicht zurücksetzen</value></data>
+  <data name="CameraControls" xml:space="preserve"><value>Kamerasteuerung</value></data>
+  <data name="CameraNavigationHelp" xml:space="preserve"><value>Linke Taste ziehen: drehen · Mittlere Taste ziehen: verschieben · Rad: zoomen · Doppelklick: einpassen · F: einpassen · R: zurücksetzen</value></data>
+  <data name="Anterior" xml:space="preserve"><value>Anterior</value></data>
+  <data name="Posterior" xml:space="preserve"><value>Posterior</value></data>
+  <data name="Left" xml:space="preserve"><value>Links</value></data>
+  <data name="Right" xml:space="preserve"><value>Rechts</value></data>
+  <data name="Superior" xml:space="preserve"><value>Superior</value></data>
+  <data name="Inferior" xml:space="preserve"><value>Inferior</value></data>
   <data name="Wireframe" xml:space="preserve"><value>Drahtgitter</value></data>
   <data name="CurrentModel" xml:space="preserve"><value>Ausgewähltes Modell</value></data>
   <data name="VertexCountFormat" xml:space="preserve"><value>Eckpunkte: {0:N0}</value></data>

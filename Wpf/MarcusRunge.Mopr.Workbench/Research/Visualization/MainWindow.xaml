@@ -6,7 +6,7 @@
         xmlns:views="clr-namespace:MarcusRunge.Mopr.Workbench.Research.Visualization.Behaviors"
         xmlns:viewModels="clr-namespace:MarcusRunge.Mopr.Workbench.Research.Visualization.ViewModels"
         Title="{x:Static properties:Resources.WindowTitle}" Height="760" Width="1180" MinHeight="560" MinWidth="850"
-        Background="#FFF3F5F8" views:WindowLifecycleBehavior.Enabled="True">
+        Background="#FFF3F5F8" views:WindowLifecycleBehavior.Enabled="True" views:WindowCameraShortcutBehavior.Enabled="True">
   <Window.DataContext>
     <viewModels:VisualizationViewModel />
   </Window.DataContext>
@@ -37,10 +37,13 @@
       </Grid.ColumnDefinitions>
       <Border Grid.Column="0" Background="#FF101820" CornerRadius="8" ClipToBounds="True">
         <helix:Viewport3DX EffectsManager="{Binding EffectsManager}" Camera="{Binding Camera}"
-                           CameraMode="Inspect" IsRotationEnabled="True" IsPanEnabled="True" IsZoomEnabled="True"
-                           IsInertiaEnabled="True" ShowCoordinateSystem="True"
+                           CameraMode="Inspect" CameraRotationMode="Turntable" IsRotationEnabled="True" IsPanEnabled="True" IsZoomEnabled="True"
+                           FixedRotationPoint="{Binding CameraTarget}" FixedRotationPointEnabled="True" ModelUpDirection="0,0,1"
+                           IsInertiaEnabled="False" ZoomAroundMouseDownPoint="False"
+                           ZoomDistanceLimitNear="{Binding ZoomDistanceLimitNear}" ZoomDistanceLimitFar="{Binding ZoomDistanceLimitFar}"
+                           ShowCoordinateSystem="True"
                            CoordinateSystemLabelX="R" CoordinateSystemLabelY="A" CoordinateSystemLabelZ="S"
-                           views:ViewportBehavior.TrackViewport="True">
+                           views:ViewportBehavior.TrackViewport="True" views:ViewportInteractionBehavior.Enabled="True" Focusable="True">
           <helix:Viewport3DX.Items>
             <helix:DirectionalLight3D Color="#FFFFFFFF" Direction="-0.7,-0.6,-1" />
             <helix:DirectionalLight3D Color="#FF8098B0" Direction="0.8,0.3,0.5" />
@@ -59,6 +62,17 @@
           <TextBlock Text="{Binding BoundsText}" Margin="0,0,0,18" Foreground="#FF536273" TextWrapping="Wrap" />
           <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" Foreground="#FF34495E" TextWrapping="Wrap" />
           <TextBlock Text="{Binding ErrorMessage}" Margin="0,8,0,0" Foreground="#FFB42318" TextWrapping="Wrap" />
+          <TextBlock Text="{x:Static properties:Resources.CameraControls}" Margin="0,18,0,8" FontSize="16" FontWeight="SemiBold" Foreground="#FF243447" />
+          <Button Content="{x:Static properties:Resources.ResetView}" Command="{Binding ResetViewCommand}" HorizontalAlignment="Left" Margin="0,0,0,8" Padding="12,5" />
+          <UniformGrid Columns="2">
+            <Button Content="{x:Static properties:Resources.Anterior}" Command="{Binding AnteriorViewCommand}" Margin="0,0,6,6" Padding="8,5" />
+            <Button Content="{x:Static properties:Resources.Posterior}" Command="{Binding PosteriorViewCommand}" Margin="0,0,0,6" Padding="8,5" />
+            <Button Content="{x:Static properties:Resources.Left}" Command="{Binding LeftViewCommand}" Margin="0,0,6,6" Padding="8,5" />
+            <Button Content="{x:Static properties:Resources.Right}" Command="{Binding RightViewCommand}" Margin="0,0,0,6" Padding="8,5" />
+            <Button Content="{x:Static properties:Resources.Superior}" Command="{Binding SuperiorViewCommand}" Margin="0,0,6,0" Padding="8,5" />
+            <Button Content="{x:Static properties:Resources.Inferior}" Command="{Binding InferiorViewCommand}" Padding="8,5" />
+          </UniformGrid>
+          <TextBlock Text="{x:Static properties:Resources.CameraNavigationHelp}" Margin="0,10,0,0" Foreground="#FF536273" FontSize="12" TextWrapping="Wrap" />
         </StackPanel>
       </Border>
     </Grid>

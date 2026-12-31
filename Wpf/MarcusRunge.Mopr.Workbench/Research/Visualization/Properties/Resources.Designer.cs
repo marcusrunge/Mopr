@@ -16,6 +16,15 @@ public static class Resources
     public static string Load => GetString(nameof(Load));
     public static string Cancel => GetString(nameof(Cancel));
     public static string FitToModel => GetString(nameof(FitToModel));
+    public static string ResetView => GetString(nameof(ResetView));
+    public static string CameraControls => GetString(nameof(CameraControls));
+    public static string CameraNavigationHelp => GetString(nameof(CameraNavigationHelp));
+    public static string Anterior => GetString(nameof(Anterior));
+    public static string Posterior => GetString(nameof(Posterior));
+    public static string Left => GetString(nameof(Left));
+    public static string Right => GetString(nameof(Right));
+    public static string Superior => GetString(nameof(Superior));
+    public static string Inferior => GetString(nameof(Inferior));
     public static string Wireframe => GetString(nameof(Wireframe));
     public static string CurrentModel => GetString(nameof(CurrentModel));
     public static string VertexCountFormat => GetString(nameof(VertexCountFormat));

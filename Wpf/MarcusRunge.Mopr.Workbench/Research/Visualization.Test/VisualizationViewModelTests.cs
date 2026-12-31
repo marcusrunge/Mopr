@@ -14,6 +14,34 @@ public sealed class VisualizationViewModelTests
         [new(0, 0, 1), new(0, 0, 1), new(0, 0, 1)]));
 
     [Fact]
+    public Task NavigationCommandsRequireModelAndNeverModifyPublishedGeometry() => DispatcherTest.RunAsync(async () =>
+    {
+        using var viewModel = new VisualizationViewModel((key, _) => Task.FromResult(CreateReference(key, 120)));
+        var commands = new[]
+        {
+            viewModel.FitToModelCommand, viewModel.ResetViewCommand, viewModel.FitShortcutCommand,
+            viewModel.ResetShortcutCommand, viewModel.AnteriorViewCommand, viewModel.PosteriorViewCommand,
+            viewModel.LeftViewCommand, viewModel.RightViewCommand, viewModel.SuperiorViewCommand, viewModel.InferiorViewCommand
+        };
+        Assert.All(commands, command => Assert.False(command.CanExecute(null)));
+
+        await viewModel.LoadAsync().WaitAsync(TestContext.Current.CancellationToken);
+        var geometry = Assert.IsType<HelixToolkit.SharpDX.MeshGeometry3D>(viewModel.DisplayGeometry);
+        var positions = geometry.Positions!.ToArray();
+        var indices = geometry.TriangleIndices!.ToArray();
+        Assert.Equal(new System.Windows.Media.Media3D.Point3D(0, 0, 0), viewModel.CameraTarget);
+        Assert.True(viewModel.ZoomDistanceLimitNear > 0);
+        Assert.True(viewModel.ZoomDistanceLimitFar > viewModel.ZoomDistanceLimitNear);
+        Assert.All(commands, command => Assert.True(command.CanExecute(null)));
+
+        foreach (var command in commands) command.Execute(null);
+
+        Assert.Same(geometry, viewModel.DisplayGeometry);
+        Assert.Equal(positions, geometry.Positions!.ToArray());
+        Assert.Equal(indices, geometry.TriangleIndices!.ToArray());
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
     public Task CancellationDuringLoadDoesNotPublishPartialGeometry() => DispatcherTest.RunAsync(async () =>
     {
         var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -80,6 +108,35 @@ public sealed class VisualizationViewModelTests
         Assert.Same(publishedGeometry, viewModel.DisplayGeometry);
         Assert.Equal(Resources.Cube, viewModel.DisplayedModelName);
         Assert.Equal(Resources.Ready, viewModel.StatusText);
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task ShutdownDuringCameraTransitionStopsFurtherNavigation() => DispatcherTest.RunAsync(async () =>
+    {
+        var viewModel = new VisualizationViewModel((key, _) => Task.FromResult(CreateReference(key, 0)));
+        await viewModel.LoadAsync().WaitAsync(TestContext.Current.CancellationToken);
+        viewModel.ResetViewCommand.Execute(null);
+        Assert.True(viewModel.ResetViewCommand.CanExecute(null));
+
+        viewModel.BeginShutdown();
+
+        Assert.Null(viewModel.DisplayGeometry);
+        Assert.False(viewModel.FitToModelCommand.CanExecute(null));
+        Assert.False(viewModel.ResetViewCommand.CanExecute(null));
+        Assert.False(viewModel.AnteriorViewCommand.CanExecute(null));
+        viewModel.Dispose();
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task EmptyMeshDoesNotEnableCameraNavigation() => DispatcherTest.RunAsync(async () =>
+    {
+        using var viewModel = new VisualizationViewModel((key, _) => Task.FromResult(new ReferenceMesh(key, new TriangleMesh([], [], []))));
+        await viewModel.LoadAsync().WaitAsync(TestContext.Current.CancellationToken);
+
+        Assert.NotNull(viewModel.DisplayGeometry);
+        Assert.False(viewModel.FitToModelCommand.CanExecute(null));
+        Assert.False(viewModel.ResetViewCommand.CanExecute(null));
+        Assert.False(viewModel.SuperiorViewCommand.CanExecute(null));
     }, TestContext.Current.CancellationToken);
 
     [Fact]

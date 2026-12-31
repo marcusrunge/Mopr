@@ -89,6 +89,9 @@ public sealed class ReferenceModelFactoryTests
         {
             Resources.Culture = new System.Globalization.CultureInfo("de");
             Assert.Equal("Kugel", Resources.Sphere);
+            Assert.Equal("Ansicht zurücksetzen", Resources.ResetView);
+            Assert.Equal("Kamerasteuerung", Resources.CameraControls);
+            Assert.Contains("Mittlere Taste", Resources.CameraNavigationHelp);
         }
         finally
         {

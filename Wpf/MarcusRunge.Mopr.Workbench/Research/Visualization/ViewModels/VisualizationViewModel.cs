@@ -2,7 +2,10 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using Point3D = System.Windows.Media.Media3D.Point3D;
 using HelixToolkit.SharpDX;
 using HelixToolkit.Wpf.SharpDX;
 using MarcusRunge.Mopr.Workbench.Research.Visualization.Geometry;
@@ -35,6 +38,7 @@ public sealed class VisualizationViewModel : INotifyPropertyChanged, IDisposable
     private string triangleCountText = string.Format(CultureInfo.CurrentCulture, Resources.TriangleCountFormat, 0);
     private string boundsText = string.Format(CultureInfo.CurrentCulture, Resources.BoundsFormat, 0d, 0d, 0d);
     private CameraBounds currentBounds;
+    private CameraDistanceLimits cameraDistanceLimits = new(0.01, 10_000);
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -60,6 +64,19 @@ public sealed class VisualizationViewModel : INotifyPropertyChanged, IDisposable
     public ICommand LoadCommand { get; }
     public ICommand CancelCommand { get; }
     public ICommand FitToModelCommand { get; }
+    public ICommand ResetViewCommand { get; }
+    public ICommand FitShortcutCommand { get; }
+    public ICommand ResetShortcutCommand { get; }
+    public ICommand AnteriorViewCommand { get; }
+    public ICommand PosteriorViewCommand { get; }
+    public ICommand LeftViewCommand { get; }
+    public ICommand RightViewCommand { get; }
+    public ICommand SuperiorViewCommand { get; }
+    public ICommand InferiorViewCommand { get; }
+
+    public Point3D CameraTarget => ToPoint3D(GetLocalModelCenter());
+    public double ZoomDistanceLimitNear => cameraDistanceLimits.Minimum;
+    public double ZoomDistanceLimitFar => cameraDistanceLimits.Maximum;
 
     public VisualizationViewModel() : this(null) { }
 
@@ -69,7 +86,16 @@ public sealed class VisualizationViewModel : INotifyPropertyChanged, IDisposable
         SelectedModel = ModelChoices[0];
         LoadCommand = new AsyncCommand(LoadAsync, () => !shutdownStarted && SelectedModel is not null, ReportCommandError);
         CancelCommand = new RelayCommand(CancelLoad, () => !shutdownStarted && activeLoad is not null);
-        FitToModelCommand = new RelayCommand(FitToModel, () => !shutdownStarted && currentBounds.HasBounds);
+        FitToModelCommand = new RelayCommand(FitToModel, CanNavigate);
+        ResetViewCommand = new RelayCommand(ResetView, CanNavigate);
+        FitShortcutCommand = new RelayCommand(FitToModel, () => CanNavigate() && !IsTextInputFocused());
+        ResetShortcutCommand = new RelayCommand(ResetView, () => CanNavigate() && !IsTextInputFocused());
+        AnteriorViewCommand = new RelayCommand(() => SetStandardView(new(0, 1, 0), CameraNavigationCalculator.WorldUp), CanNavigate);
+        PosteriorViewCommand = new RelayCommand(() => SetStandardView(new(0, -1, 0), CameraNavigationCalculator.WorldUp), CanNavigate);
+        LeftViewCommand = new RelayCommand(() => SetStandardView(new(-1, 0, 0), CameraNavigationCalculator.WorldUp), CanNavigate);
+        RightViewCommand = new RelayCommand(() => SetStandardView(new(1, 0, 0), CameraNavigationCalculator.WorldUp), CanNavigate);
+        SuperiorViewCommand = new RelayCommand(() => SetStandardView(new(0, 0, 1), new(0, 1, 0)), CanNavigate);
+        InferiorViewCommand = new RelayCommand(() => SetStandardView(new(0, 0, -1), new(0, 1, 0)), CanNavigate);
     }
 
     public ModelChoice? SelectedModel
@@ -137,6 +163,13 @@ public sealed class VisualizationViewModel : INotifyPropertyChanged, IDisposable
 
             DisplayGeometry = geometry;
             currentBounds = new CameraBounds(prepared.HasBounds, prepared.BoundsMinimum, prepared.BoundsMaximum, prepared.RenderingOrigin);
+            cameraDistanceLimits = currentBounds.HasBounds
+                ? CameraNavigationCalculator.GetDistanceLimits(CameraNavigationCalculator.GetModelRadius(currentBounds.Minimum, currentBounds.Maximum))
+                : new CameraDistanceLimits(0.01, 10_000);
+            OnPropertyChanged(nameof(CameraTarget));
+            OnPropertyChanged(nameof(ZoomDistanceLimitNear));
+            OnPropertyChanged(nameof(ZoomDistanceLimitFar));
+            NotifyNavigationCommands();
             DisplayedModelName = requestedModel.DisplayName;
             VertexCountText = string.Format(CultureInfo.CurrentCulture, Resources.VertexCountFormat, reference.Mesh.VertexCount);
             TriangleCountText = string.Format(CultureInfo.CurrentCulture, Resources.TriangleCountFormat, reference.Mesh.TriangleCount);
@@ -184,9 +217,15 @@ public sealed class VisualizationViewModel : INotifyPropertyChanged, IDisposable
         Interlocked.Increment(ref loadVersion);
         activeLoad?.Cancel();
         activeLoad = null;
+        StopCameraTransition();
         DisplayGeometry = null;
         currentBounds = default;
+        cameraDistanceLimits = new CameraDistanceLimits(0.01, 10_000);
+        OnPropertyChanged(nameof(CameraTarget));
+        OnPropertyChanged(nameof(ZoomDistanceLimitNear));
+        OnPropertyChanged(nameof(ZoomDistanceLimitFar));
         IsLoading = false;
+        NotifyNavigationCommands();
         (LoadCommand as AsyncCommand)?.NotifyCanExecuteChanged();
         (CancelCommand as RelayCommand)?.NotifyCanExecuteChanged();
         (FitToModelCommand as RelayCommand)?.NotifyCanExecuteChanged();
@@ -194,15 +233,15 @@ public sealed class VisualizationViewModel : INotifyPropertyChanged, IDisposable
 
     public void FitToModel()
     {
-        if (shutdownStarted || !currentBounds.HasBounds) return;
-        var fit = CameraFitCalculator.Fit(currentBounds.Minimum, currentBounds.Maximum, currentBounds.Origin, ViewportAspectRatio);
-        if (fit is not { } pose) return;
-        Camera.Position = new(pose.Position.X, pose.Position.Y, pose.Position.Z);
-        Camera.LookDirection = new(pose.LookDirection.X, pose.LookDirection.Y, pose.LookDirection.Z);
-        Camera.UpDirection = new(pose.UpDirection.X, pose.UpDirection.Y, pose.UpDirection.Z);
-        Camera.NearPlaneDistance = pose.NearPlaneDistance;
-        Camera.FarPlaneDistance = pose.FarPlaneDistance;
-        (FitToModelCommand as RelayCommand)?.NotifyCanExecuteChanged();
+        if (!CanNavigate()) return;
+        var orientation = GetCurrentOrientation();
+        ApplyFit(orientation.LookDirection, orientation.UpDirection);
+    }
+
+    public void ResetView()
+    {
+        if (!CanNavigate()) return;
+        ApplyFit(CameraNavigationCalculator.CanonicalLookDirection, CameraNavigationCalculator.WorldUp);
     }
 
     public void Dispose()
@@ -212,6 +251,82 @@ public sealed class VisualizationViewModel : INotifyPropertyChanged, IDisposable
         disposed = true;
         EffectsManager.Dispose();
     }
+
+    private void SetStandardView(Vector3D cameraPositionDirection, Vector3D screenUpDirection)
+    {
+        if (!CanNavigate()) return;
+        var fit = CameraNavigationCalculator.CreateStandardView(currentBounds.Minimum, currentBounds.Maximum,
+            currentBounds.Origin, ViewportAspectRatio, Camera.FieldOfView, cameraPositionDirection, screenUpDirection);
+        ApplyCameraFit(fit);
+    }
+
+    private void ApplyFit(Vector3D lookDirection, Vector3D upDirection)
+    {
+        var fit = CameraFitCalculator.Fit(currentBounds.Minimum, currentBounds.Maximum, currentBounds.Origin,
+            ViewportAspectRatio, Camera.FieldOfView, lookDirection, upDirection);
+        if (fit is { } pose) ApplyCameraFit(pose);
+    }
+
+    private void ApplyCameraFit(CameraFit fit)
+    {
+        double radius = CameraNavigationCalculator.GetModelRadius(currentBounds.Minimum, currentBounds.Maximum);
+        double nearPlane = Math.Max(radius * 0.001, double.Epsilon);
+        double farPlane = Math.Max(cameraDistanceLimits.Maximum + 2 * radius, fit.FarPlaneDistance);
+        var state = new CameraState(fit.Position, fit.Target, fit.UpDirection, nearPlane,
+            farPlane, Camera.FieldOfView, ViewportAspectRatio);
+        CameraNavigationCalculator.Validate(state);
+        Camera.NearPlaneDistance = nearPlane;
+        Camera.FarPlaneDistance = farPlane;
+        Camera.AnimateTo(ToPoint3D(fit.Position), ToMedia3DVector(fit.Target - fit.Position),
+            ToMedia3DVector(fit.UpDirection), 250);
+    }
+
+    private void StopCameraTransition()
+    {
+        var position = Camera.Position;
+        var lookDirection = Camera.LookDirection;
+        var upDirection = Camera.UpDirection;
+        Camera.AnimateTo(position, lookDirection, upDirection, 0);
+    }
+
+    private (Vector3D LookDirection, Vector3D UpDirection) GetCurrentOrientation()
+    {
+        var lookDirection = ToVolumeVector(Camera.LookDirection);
+        var upDirection = ToVolumeVector(Camera.UpDirection);
+        var position = ToVolumeVector(Camera.Position);
+        var target = position + lookDirection;
+        var current = new CameraState(position, target, upDirection, Camera.NearPlaneDistance,
+            Camera.FarPlaneDistance, Camera.FieldOfView, ViewportAspectRatio);
+        return CameraNavigationCalculator.IsValid(current)
+            ? (lookDirection.Unit(), upDirection.Unit())
+            : (CameraNavigationCalculator.CanonicalLookDirection, CameraNavigationCalculator.WorldUp);
+    }
+
+    private Vector3D GetLocalModelCenter()
+    {
+        if (!currentBounds.HasBounds) return default;
+        var minimum = currentBounds.Minimum - currentBounds.Origin;
+        var maximum = currentBounds.Maximum - currentBounds.Origin;
+        return new(minimum.X * 0.5 + maximum.X * 0.5,
+            minimum.Y * 0.5 + maximum.Y * 0.5,
+            minimum.Z * 0.5 + maximum.Z * 0.5);
+    }
+
+    private bool CanNavigate() => !shutdownStarted && currentBounds.HasBounds;
+
+    private bool IsTextInputFocused() => Keyboard.FocusedElement is TextBoxBase or PasswordBox or ComboBox or ComboBoxItem;
+
+    private void NotifyNavigationCommands()
+    {
+        foreach (var command in new[] { FitToModelCommand, ResetViewCommand, FitShortcutCommand, ResetShortcutCommand,
+                     AnteriorViewCommand, PosteriorViewCommand, LeftViewCommand, RightViewCommand, SuperiorViewCommand, InferiorViewCommand })
+            (command as RelayCommand)?.NotifyCanExecuteChanged();
+    }
+
+    private static Point3D ToPoint3D(Vector3D value) => new(value.X, value.Y, value.Z);
+    private static System.Windows.Media.Media3D.Vector3D ToMedia3DVector(Vector3D value) => new(value.X, value.Y, value.Z);
+    private static Vector3D ToVolumeVector(Point3D value) => new(value.X, value.Y, value.Z);
+    private static Vector3D ToVolumeVector(System.Windows.Media.Media3D.Vector3D value) => new(value.X, value.Y, value.Z);
 
     private void ReportCommandError(Exception exception)
     {

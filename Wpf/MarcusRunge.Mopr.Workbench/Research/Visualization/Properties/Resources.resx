@@ -10,6 +10,15 @@
   <data name="Load" xml:space="preserve"><value>Load model</value></data>
   <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="FitToModel" xml:space="preserve"><value>Fit to model</value></data>
+  <data name="ResetView" xml:space="preserve"><value>Reset view</value></data>
+  <data name="CameraControls" xml:space="preserve"><value>Camera controls</value></data>
+  <data name="CameraNavigationHelp" xml:space="preserve"><value>Left drag: orbit · Middle drag: pan · Wheel: zoom · Double-click: fit · F: fit · R: reset</value></data>
+  <data name="Anterior" xml:space="preserve"><value>Anterior</value></data>
+  <data name="Posterior" xml:space="preserve"><value>Posterior</value></data>
+  <data name="Left" xml:space="preserve"><value>Left</value></data>
+  <data name="Right" xml:space="preserve"><value>Right</value></data>
+  <data name="Superior" xml:space="preserve"><value>Superior</value></data>
+  <data name="Inferior" xml:space="preserve"><value>Inferior</value></data>
   <data name="Wireframe" xml:space="preserve"><value>Wireframe</value></data>
   <data name="CurrentModel" xml:space="preserve"><value>Selected model</value></data>
   <data name="VertexCountFormat" xml:space="preserve"><value>Vertices: {0:N0}</value></data>

@@ -7,7 +7,7 @@ namespace MarcusRunge.Mopr.Workbench.Research.Visualization.Test;
 public sealed class CameraFitCalculatorTests
 {
     [Fact]
-    public void FitsTranslatedBoundsInLocalCoordinatesWithSuperiorUpAndValidClipping()
+    public void FitsTranslatedBoundsInLocalCoordinatesWithProjectedSuperiorUpAndValidClipping()
     {
         var origin = new Vector3D(-120, 80, 42);
         var minimum = new Vector3D(-135, 68, 34);
@@ -15,13 +15,14 @@ public sealed class CameraFitCalculatorTests
         var fit = CameraFitCalculator.Fit(minimum, maximum, origin, 1.7);
 
         Assert.NotNull(fit);
-        Assert.Equal(new Vector3D(0, 0, 1), fit.Value.UpDirection);
+        Assert.True(fit.Value.UpDirection.Dot(new Vector3D(0, 0, 1)) > 0);
+        Assert.True(Math.Abs(fit.Value.LookDirection.Dot(fit.Value.UpDirection)) < 1e-12);
         Assert.True(fit.Value.NearPlaneDistance > 0);
         Assert.True(fit.Value.FarPlaneDistance > fit.Value.NearPlaneDistance);
         var center = new Vector3D(0, 0, 0);
         var rayToCenter = center - fit.Value.Position;
         Assert.True(rayToCenter.Dot(fit.Value.LookDirection) > 0);
-        Assert.Equal(rayToCenter.Unit(), fit.Value.LookDirection.Unit());
+        Assert.True(rayToCenter.Unit().Dot(fit.Value.LookDirection.Unit()) > 1 - 1e-14);
     }
 
     [Fact]
