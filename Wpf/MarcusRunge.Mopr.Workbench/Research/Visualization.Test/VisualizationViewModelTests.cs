@@ -71,12 +71,165 @@ public sealed class VisualizationViewModelTests
 
         await viewModel.LoadAsync().WaitAsync(TestContext.Current.CancellationToken);
         var previousGeometry = Assert.IsType<HelixToolkit.SharpDX.MeshGeometry3D>(viewModel.DisplayGeometry);
+        viewModel.CancelLoad();
+        Assert.Equal(Resources.Ready, viewModel.StatusText);
         viewModel.SelectedModel = viewModel.ModelChoices.Single(choice => choice.Key == ReferenceModelFactory.Cube);
         await viewModel.LoadAsync().WaitAsync(TestContext.Current.CancellationToken);
 
         Assert.NotSame(previousGeometry, viewModel.DisplayGeometry);
         Assert.Equal(3, previousGeometry.Positions!.Count);
         Assert.Equal(Resources.Cube, viewModel.DisplayedModelName);
+        for (int i = 0; i < 5; i++)
+        {
+            var previous = viewModel.DisplayGeometry;
+            viewModel.SelectedModel = viewModel.ModelChoices[i % viewModel.ModelChoices.Count];
+            await viewModel.LoadAsync().WaitAsync(TestContext.Current.CancellationToken);
+            Assert.NotSame(previous, viewModel.DisplayGeometry);
+            Assert.NotNull(viewModel.DisplayGeometry);
+        }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task FailedReplacementPreservesLastSceneAndAllowsRecovery() => DispatcherTest.RunAsync(async () =>
+    {
+        bool failNextRequest = false;
+        using var viewModel = new VisualizationViewModel((key, _) =>
+        {
+            if (failNextRequest) throw new InvalidOperationException("render-budget-sentinel");
+            return Task.FromResult(CreateReference(key, key == ReferenceModelFactory.Cube ? 100 : 0));
+        });
+
+        await viewModel.LoadAsync().WaitAsync(TestContext.Current.CancellationToken);
+        var previousGeometry = Assert.IsType<HelixToolkit.SharpDX.MeshGeometry3D>(viewModel.DisplayGeometry);
+        string previousName = viewModel.DisplayedModelName;
+        viewModel.SelectedModel = viewModel.ModelChoices.Single(choice => choice.Key == ReferenceModelFactory.Cube);
+        failNextRequest = true;
+        await viewModel.LoadAsync().WaitAsync(TestContext.Current.CancellationToken);
+
+        Assert.Same(previousGeometry, viewModel.DisplayGeometry);
+        Assert.Equal(previousName, viewModel.DisplayedModelName);
+        Assert.Equal(Resources.LoadFailureMessage, viewModel.ErrorMessage);
+        Assert.Contains("render-budget-sentinel", viewModel.TechnicalErrorDetails);
+
+        failNextRequest = false;
+        await viewModel.LoadAsync().WaitAsync(TestContext.Current.CancellationToken);
+
+        Assert.NotSame(previousGeometry, viewModel.DisplayGeometry);
+        Assert.Equal(Resources.Cube, viewModel.DisplayedModelName);
+        Assert.Empty(viewModel.TechnicalErrorDetails);
+        Assert.Equal(Resources.Ready, viewModel.StatusText);
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task RenderingPrecisionRejectionPreservesSceneAndAllowsRecovery() => DispatcherTest.RunAsync(async () =>
+    {
+        bool returnLowPrecisionMesh = false;
+        using var viewModel = new VisualizationViewModel((key, _) =>
+        {
+            var mesh = returnLowPrecisionMesh
+                ? new TriangleMesh([new(0, 0, 0), new(123456.789, 0, 0), new(0, 98765.4321, 0)],
+                    [0, 1, 2], [new(0, 0, 1), new(0, 0, 1), new(0, 0, 1)])
+                : CreateReference(key, 0).Mesh;
+            return Task.FromResult(new ReferenceMesh(key, mesh));
+        });
+        await viewModel.LoadAsync().WaitAsync(TestContext.Current.CancellationToken);
+        var previousGeometry = viewModel.DisplayGeometry;
+        string previousName = viewModel.DisplayedModelName;
+        viewModel.SelectedModel = viewModel.ModelChoices.Single(choice => choice.Key == ReferenceModelFactory.Cube);
+        returnLowPrecisionMesh = true;
+
+        await viewModel.LoadAsync().WaitAsync(TestContext.Current.CancellationToken);
+
+        Assert.Same(previousGeometry, viewModel.DisplayGeometry);
+        Assert.Equal(previousName, viewModel.DisplayedModelName);
+        Assert.Equal(Resources.LoadFailureMessage, viewModel.ErrorMessage);
+        Assert.Contains("configured tolerance", viewModel.TechnicalErrorDetails);
+
+        returnLowPrecisionMesh = false;
+        await viewModel.LoadAsync().WaitAsync(TestContext.Current.CancellationToken);
+        Assert.NotSame(previousGeometry, viewModel.DisplayGeometry);
+        Assert.Equal(Resources.Ready, viewModel.StatusText);
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task InvalidReplacementCameraPosePreservesPublishedScene() => DispatcherTest.RunAsync(async () =>
+    {
+        using var viewModel = new VisualizationViewModel((key, _) => Task.FromResult(CreateReference(key, 50)));
+        await viewModel.LoadAsync().WaitAsync(TestContext.Current.CancellationToken);
+        var previousGeometry = viewModel.DisplayGeometry;
+        string previousName = viewModel.DisplayedModelName;
+        viewModel.SelectedModel = viewModel.ModelChoices.Single(choice => choice.Key == ReferenceModelFactory.Cylinder);
+        viewModel.Camera.FieldOfView = 180;
+
+        await viewModel.LoadAsync().WaitAsync(TestContext.Current.CancellationToken);
+
+        Assert.Same(previousGeometry, viewModel.DisplayGeometry);
+        Assert.Equal(previousName, viewModel.DisplayedModelName);
+        Assert.Equal(Resources.LoadFailureMessage, viewModel.ErrorMessage);
+        Assert.Contains("fieldOfView", viewModel.TechnicalErrorDetails);
+
+        viewModel.Camera.FieldOfView = 45;
+        await viewModel.LoadAsync().WaitAsync(TestContext.Current.CancellationToken);
+        Assert.NotSame(previousGeometry, viewModel.DisplayGeometry);
+        Assert.Equal(Resources.Ready, viewModel.StatusText);
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task CancelledLoadCanBeFollowedByIndependentSuccessfulRequest() => DispatcherTest.RunAsync(async () =>
+    {
+        var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int requestCount = 0;
+        using var viewModel = new VisualizationViewModel(async (key, token) =>
+        {
+            if (Interlocked.Increment(ref requestCount) == 1)
+            {
+                started.TrySetResult(true);
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            }
+            return CreateReference(key, 0);
+        });
+
+        Task cancelledRequest = viewModel.LoadAsync();
+        await started.Task.WaitAsync(TestContext.Current.CancellationToken);
+        viewModel.CancelLoad();
+        await cancelledRequest.WaitAsync(TestContext.Current.CancellationToken);
+        Assert.Null(viewModel.DisplayGeometry);
+
+        await viewModel.LoadAsync().WaitAsync(TestContext.Current.CancellationToken);
+        Assert.NotNull(viewModel.DisplayGeometry);
+        Assert.Equal(Resources.Ready, viewModel.StatusText);
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task ResizeAndRapidCameraViewsRemainFiniteAcrossReplacement() => DispatcherTest.RunAsync(async () =>
+    {
+        using var viewModel = new VisualizationViewModel((key, _) => Task.FromResult(CreateReference(key, 200)));
+        await viewModel.LoadAsync().WaitAsync(TestContext.Current.CancellationToken);
+        var geometry = Assert.IsType<HelixToolkit.SharpDX.MeshGeometry3D>(viewModel.DisplayGeometry);
+        var positions = geometry.Positions!.ToArray();
+        viewModel.ViewportAspectRatio = 0.62;
+
+        for (int i = 0; i < 3; i++)
+        {
+            viewModel.AnteriorViewCommand.Execute(null);
+            viewModel.SuperiorViewCommand.Execute(null);
+            viewModel.InferiorViewCommand.Execute(null);
+            viewModel.FitToModelCommand.Execute(null);
+            viewModel.ResetViewCommand.Execute(null);
+        }
+
+        Assert.All(new[] { viewModel.Camera.Position.X, viewModel.Camera.Position.Y, viewModel.Camera.Position.Z,
+            viewModel.Camera.LookDirection.X, viewModel.Camera.LookDirection.Y, viewModel.Camera.LookDirection.Z,
+            viewModel.Camera.UpDirection.X, viewModel.Camera.UpDirection.Y, viewModel.Camera.UpDirection.Z },
+            coordinate => Assert.True(double.IsFinite(coordinate)));
+        Assert.Equal(positions, geometry.Positions!.ToArray());
+
+        viewModel.SelectedModel = viewModel.ModelChoices.Single(choice => choice.Key == ReferenceModelFactory.Asymmetric);
+        await viewModel.LoadAsync().WaitAsync(TestContext.Current.CancellationToken);
+        Assert.NotSame(geometry, viewModel.DisplayGeometry);
+        Assert.Equal(Resources.AsymmetricCylinder, viewModel.DisplayedModelName);
+        Assert.True(double.IsFinite(viewModel.Camera.NearPlaneDistance));
+        Assert.True(viewModel.Camera.FarPlaneDistance > viewModel.Camera.NearPlaneDistance);
     }, TestContext.Current.CancellationToken);
 
     [Fact]

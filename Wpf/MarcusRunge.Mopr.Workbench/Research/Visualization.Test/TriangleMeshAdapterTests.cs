@@ -64,12 +64,83 @@ public sealed class TriangleMeshAdapterTests
     }
 
     [Fact]
+    public void RenderingBudgetDefaultsRemainIndependentOfExtractionBudget()
+    {
+        var renderingBudget = new RenderingResourceBudget();
+        var extractionBudget = new MeshResourceBudget();
+        var restrictiveRenderingBudget = new RenderingResourceBudget(maxVertices: 2, maxTriangles: 1);
+
+        Assert.Equal(1_000_000, renderingBudget.MaxVertices);
+        Assert.Equal(2_000_000, renderingBudget.MaxTriangles);
+        Assert.Equal(256L * 1024 * 1024, renderingBudget.MaxEstimatedBytes);
+        Assert.Equal(0.001, renderingBudget.MaxPositionErrorMillimetres);
+        Assert.Equal(1_000_000, extractionBudget.MaxVertices);
+        Assert.Equal(2_000_000, extractionBudget.MaxTriangles);
+        Assert.Equal(2, restrictiveRenderingBudget.MaxVertices);
+        Assert.Equal(1, restrictiveRenderingBudget.MaxTriangles);
+    }
+
+    [Fact]
     public void EnforcesVertexTriangleAndEstimatedBufferLimits()
     {
         var mesh = CreateMesh();
         Assert.Throws<InvalidOperationException>(() => new TriangleMeshAdapter(new RenderingResourceBudget(maxVertices: 2)).Convert(mesh, TestContext.Current.CancellationToken));
         Assert.Throws<InvalidOperationException>(() => new TriangleMeshAdapter(new RenderingResourceBudget(maxTriangles: 0)).Convert(mesh, TestContext.Current.CancellationToken));
         Assert.Throws<InvalidOperationException>(() => new TriangleMeshAdapter(new RenderingResourceBudget(maxEstimatedBytes: 200)).Convert(mesh, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void AcceptsExactResourceBudgetBoundaryAndRejectsOneByteBelowIt()
+    {
+        var mesh = CreateMesh();
+        const long expectedWorkingSetBytes = 492;
+
+        var accepted = new TriangleMeshAdapter(new RenderingResourceBudget(
+            maxVertices: 3, maxTriangles: 1, maxEstimatedBytes: expectedWorkingSetBytes))
+            .Convert(mesh, TestContext.Current.CancellationToken);
+
+        Assert.Equal(expectedWorkingSetBytes, accepted.EstimatedBufferBytes);
+        Assert.Throws<InvalidOperationException>(() => new TriangleMeshAdapter(new RenderingResourceBudget(
+            maxVertices: 3, maxTriangles: 1, maxEstimatedBytes: expectedWorkingSetBytes - 1))
+            .Convert(mesh, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void WorkingSetEstimateUsesCheckedArithmetic()
+    {
+        Assert.Throws<InvalidOperationException>(() => TriangleMeshAdapter.EstimateWorkingSetBytes(long.MaxValue, 0));
+        Assert.Throws<InvalidOperationException>(() => TriangleMeshAdapter.EstimateWorkingSetBytes(0, long.MaxValue));
+    }
+
+    [Fact]
+    public void ConvertsBoundedLargeMeshWithoutChangingItsTopology()
+    {
+        const int triangleCount = 10_000;
+        var positions = new Vector3D[triangleCount * 3];
+        var normals = new Vector3D[positions.Length];
+        var indices = new int[positions.Length];
+        for (int triangle = 0; triangle < triangleCount; triangle++)
+        {
+            int vertex = triangle * 3;
+            positions[vertex] = new(triangle, 0, 0);
+            positions[vertex + 1] = new(triangle + 0.5, 0, 0);
+            positions[vertex + 2] = new(triangle, 0.5, 0);
+            normals[vertex] = normals[vertex + 1] = normals[vertex + 2] = new(0, 0, 1);
+            indices[vertex] = vertex;
+            indices[vertex + 1] = vertex + 1;
+            indices[vertex + 2] = vertex + 2;
+        }
+        var mesh = new TriangleMesh(positions, indices, normals);
+
+        var converted = new TriangleMeshAdapter(new RenderingResourceBudget(
+            maxVertices: positions.Length, maxTriangles: triangleCount, maxEstimatedBytes: 5_000_000))
+            .Convert(mesh, TestContext.Current.CancellationToken);
+
+        Assert.Equal(positions.Length, converted.VertexCount);
+        Assert.Equal(triangleCount, converted.TriangleCount);
+        Assert.Equal(indices, converted.TriangleIndices.ToArray());
+        Assert.Equal(new System.Numerics.Vector3(-4_999.25f, 0.25f, 0), converted.Positions.Span[^3]);
+        Assert.True(converted.EstimatedBufferBytes <= 5_000_000);
     }
 
     [Fact]

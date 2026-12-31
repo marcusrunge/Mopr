@@ -92,6 +92,7 @@ public sealed class ReferenceModelFactoryTests
             Assert.Equal("Ansicht zurücksetzen", Resources.ResetView);
             Assert.Equal("Kamerasteuerung", Resources.CameraControls);
             Assert.Contains("Mittlere Taste", Resources.CameraNavigationHelp);
+            Assert.Contains("vorherige Modell", Resources.LoadFailureMessage);
         }
         finally
         {

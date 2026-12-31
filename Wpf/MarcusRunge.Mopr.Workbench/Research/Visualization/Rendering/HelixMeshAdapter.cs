@@ -9,6 +9,10 @@ public static class HelixMeshAdapter
     private const int CancellationCheckInterval = 4096;
 
     public static MeshGeometry3D CreateGeometry(RenderingMeshData data, CancellationToken cancellationToken = default)
+        => CreateGeometry(data, cancellationToken, null);
+
+    internal static MeshGeometry3D CreateGeometry(RenderingMeshData data, CancellationToken cancellationToken,
+        Action<int>? onPositionsProcessed)
     {
         ArgumentNullException.ThrowIfNull(data);
         cancellationToken.ThrowIfCancellationRequested();
@@ -25,6 +29,7 @@ public static class HelixMeshAdapter
             {
                 if ((i & (CancellationCheckInterval - 1)) == 0) cancellationToken.ThrowIfCancellationRequested();
                 geometry.Positions.Add(positions[i]);
+                if ((i & (CancellationCheckInterval - 1)) == CancellationCheckInterval - 1) onPositionsProcessed?.Invoke(i + 1);
             }
 
             var normals = data.Normals.Span;

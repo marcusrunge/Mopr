@@ -35,6 +35,9 @@ public static class Resources
     public static string Cancelled => GetString(nameof(Cancelled));
     public static string CancelRequested => GetString(nameof(CancelRequested));
     public static string FailedPrefix => GetString(nameof(FailedPrefix));
+    public static string LoadFailureMessage => GetString(nameof(LoadFailureMessage));
+    public static string RenderingFailurePrefix => GetString(nameof(RenderingFailurePrefix));
+    public static string RenderingFailureMessage => GetString(nameof(RenderingFailureMessage));
     public static string NoModelLoaded => GetString(nameof(NoModelLoaded));
     public static string Sphere => GetString(nameof(Sphere));
     public static string Cube => GetString(nameof(Cube));

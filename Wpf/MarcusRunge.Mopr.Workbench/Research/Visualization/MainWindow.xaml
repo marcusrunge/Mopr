@@ -61,7 +61,7 @@
           <TextBlock Text="{Binding TriangleCountText}" Margin="0,0,0,6" Foreground="#FF536273" />
           <TextBlock Text="{Binding BoundsText}" Margin="0,0,0,18" Foreground="#FF536273" TextWrapping="Wrap" />
           <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" Foreground="#FF34495E" TextWrapping="Wrap" />
-          <TextBlock Text="{Binding ErrorMessage}" Margin="0,8,0,0" Foreground="#FFB42318" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding ErrorMessage}" ToolTip="{Binding TechnicalErrorDetails}" Margin="0,8,0,0" Foreground="#FFB42318" TextWrapping="Wrap" />
           <TextBlock Text="{x:Static properties:Resources.CameraControls}" Margin="0,18,0,8" FontSize="16" FontWeight="SemiBold" Foreground="#FF243447" />
           <Button Content="{x:Static properties:Resources.ResetView}" Command="{Binding ResetViewCommand}" HorizontalAlignment="Left" Margin="0,0,0,8" Padding="12,5" />
           <UniformGrid Columns="2">

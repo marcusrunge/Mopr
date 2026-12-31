@@ -20,6 +20,7 @@ public sealed class RenderingMeshData
     public Vector3D BoundsMinimum { get; }
     public Vector3D BoundsMaximum { get; }
     public Vector3D BoundsSize => HasBounds ? BoundsMaximum - BoundsMinimum : default;
+    /// <summary>Estimated peak bytes for source arrays and four rendering-buffer copies; not measured GPU memory.</summary>
     public long EstimatedBufferBytes { get; }
     public double MaximumPositionErrorMillimetres { get; }
 

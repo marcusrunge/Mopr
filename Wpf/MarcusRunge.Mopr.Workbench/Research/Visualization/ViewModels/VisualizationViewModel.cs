@@ -22,6 +22,7 @@ public sealed class VisualizationViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly Func<string, CancellationToken, Task<ReferenceMesh>> createReferenceAsync;
     private readonly TriangleMeshAdapter meshAdapter = new();
+    private readonly SemaphoreSlim renderingPreparationGate = new(1, 1);
     private CancellationTokenSource? activeLoad;
     private long loadVersion;
     private bool shutdownStarted;
@@ -34,6 +35,7 @@ public sealed class VisualizationViewModel : INotifyPropertyChanged, IDisposable
     private string displayedModelName = Resources.NoModelLoaded;
     private string statusText = Resources.Ready;
     private string errorMessage = string.Empty;
+    private string technicalErrorDetails = string.Empty;
     private string vertexCountText = string.Format(CultureInfo.CurrentCulture, Resources.VertexCountFormat, 0);
     private string triangleCountText = string.Format(CultureInfo.CurrentCulture, Resources.TriangleCountFormat, 0);
     private string boundsText = string.Format(CultureInfo.CurrentCulture, Resources.BoundsFormat, 0d, 0d, 0d);
@@ -136,6 +138,7 @@ public sealed class VisualizationViewModel : INotifyPropertyChanged, IDisposable
     public string DisplayedModelName { get => displayedModelName; private set => SetProperty(ref displayedModelName, value); }
     public string StatusText { get => statusText; private set => SetProperty(ref statusText, value); }
     public string ErrorMessage { get => errorMessage; private set => SetProperty(ref errorMessage, value); }
+    public string TechnicalErrorDetails { get => technicalErrorDetails; private set => SetProperty(ref technicalErrorDetails, value); }
     public string VertexCountText { get => vertexCountText; private set => SetProperty(ref vertexCountText, value); }
     public string TriangleCountText { get => triangleCountText; private set => SetProperty(ref triangleCountText, value); }
     public string BoundsText { get => boundsText; private set => SetProperty(ref boundsText, value); }
@@ -150,34 +153,63 @@ public sealed class VisualizationViewModel : INotifyPropertyChanged, IDisposable
         long requestVersion = Interlocked.Increment(ref loadVersion);
         IsLoading = true;
         ErrorMessage = string.Empty;
+        TechnicalErrorDetails = string.Empty;
         StatusText = Resources.Loading;
         (CancelCommand as RelayCommand)?.NotifyCanExecuteChanged();
 
         try
         {
             var reference = await createReferenceAsync(requestedModel.Key, cancellation.Token);
-            var prepared = await Task.Run(() => meshAdapter.Convert(reference.Mesh, cancellation.Token), cancellation.Token);
-            var geometry = await Task.Run(() => HelixMeshAdapter.CreateGeometry(prepared, cancellation.Token), cancellation.Token);
+            await renderingPreparationGate.WaitAsync(cancellation.Token);
+            RenderingMeshData prepared;
+            MeshGeometry3D geometry;
+            try
+            {
+                prepared = await Task.Run(() => meshAdapter.Convert(reference.Mesh, cancellation.Token), cancellation.Token);
+                geometry = await Task.Run(() => HelixMeshAdapter.CreateGeometry(prepared, cancellation.Token), cancellation.Token);
+            }
+            finally
+            {
+                renderingPreparationGate.Release();
+            }
             cancellation.Token.ThrowIfCancellationRequested();
             if (shutdownStarted || requestVersion != Volatile.Read(ref loadVersion)) return;
 
-            DisplayGeometry = geometry;
-            currentBounds = new CameraBounds(prepared.HasBounds, prepared.BoundsMinimum, prepared.BoundsMaximum, prepared.RenderingOrigin);
-            cameraDistanceLimits = currentBounds.HasBounds
-                ? CameraNavigationCalculator.GetDistanceLimits(CameraNavigationCalculator.GetModelRadius(currentBounds.Minimum, currentBounds.Maximum))
+            var nextBounds = new CameraBounds(prepared.HasBounds, prepared.BoundsMinimum, prepared.BoundsMaximum, prepared.RenderingOrigin);
+            var nextDistanceLimits = nextBounds.HasBounds
+                ? CameraNavigationCalculator.GetDistanceLimits(CameraNavigationCalculator.GetModelRadius(nextBounds.Minimum, nextBounds.Maximum))
                 : new CameraDistanceLimits(0.01, 10_000);
+            CameraFit? nextFit = null;
+            if (nextBounds.HasBounds)
+            {
+                var orientation = GetCurrentOrientation();
+                nextFit = CameraFitCalculator.Fit(nextBounds.Minimum, nextBounds.Maximum, nextBounds.Origin,
+                    ViewportAspectRatio, Camera.FieldOfView, orientation.LookDirection, orientation.UpDirection);
+                if (nextFit is { } fit) ValidateCameraFit(fit, nextBounds, nextDistanceLimits);
+            }
+            var size = prepared.BoundsSize;
+            string nextVertexCountText = string.Format(CultureInfo.CurrentCulture, Resources.VertexCountFormat, reference.Mesh.VertexCount);
+            string nextTriangleCountText = string.Format(CultureInfo.CurrentCulture, Resources.TriangleCountFormat, reference.Mesh.TriangleCount);
+            string nextBoundsText = string.Format(CultureInfo.CurrentCulture, Resources.BoundsFormat, size.X, size.Y, size.Z);
+
+            cancellation.Token.ThrowIfCancellationRequested();
+            if (shutdownStarted || requestVersion != Volatile.Read(ref loadVersion)) return;
+
+            if (nextFit is { } cameraFit) ApplyCameraFit(cameraFit, nextBounds, nextDistanceLimits);
+            currentBounds = nextBounds;
+            cameraDistanceLimits = nextDistanceLimits;
             OnPropertyChanged(nameof(CameraTarget));
             OnPropertyChanged(nameof(ZoomDistanceLimitNear));
             OnPropertyChanged(nameof(ZoomDistanceLimitFar));
             NotifyNavigationCommands();
             DisplayedModelName = requestedModel.DisplayName;
-            VertexCountText = string.Format(CultureInfo.CurrentCulture, Resources.VertexCountFormat, reference.Mesh.VertexCount);
-            TriangleCountText = string.Format(CultureInfo.CurrentCulture, Resources.TriangleCountFormat, reference.Mesh.TriangleCount);
-            var size = prepared.BoundsSize;
-            BoundsText = string.Format(CultureInfo.CurrentCulture, Resources.BoundsFormat, size.X, size.Y, size.Z);
+            VertexCountText = nextVertexCountText;
+            TriangleCountText = nextTriangleCountText;
+            BoundsText = nextBoundsText;
+            DisplayGeometry = geometry;
             StatusText = Resources.Ready;
             ErrorMessage = string.Empty;
-            FitToModel();
+            TechnicalErrorDetails = string.Empty;
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -188,7 +220,8 @@ public sealed class VisualizationViewModel : INotifyPropertyChanged, IDisposable
             if (requestVersion == Volatile.Read(ref loadVersion))
             {
                 StatusText = Resources.FailedPrefix;
-                ErrorMessage = exception.Message;
+                ErrorMessage = Resources.LoadFailureMessage;
+                TechnicalErrorDetails = exception.ToString();
             }
         }
         finally
@@ -267,18 +300,25 @@ public sealed class VisualizationViewModel : INotifyPropertyChanged, IDisposable
         if (fit is { } pose) ApplyCameraFit(pose);
     }
 
-    private void ApplyCameraFit(CameraFit fit)
+    private void ApplyCameraFit(CameraFit fit) => ApplyCameraFit(fit, currentBounds, cameraDistanceLimits);
+
+    private void ApplyCameraFit(CameraFit fit, CameraBounds bounds, CameraDistanceLimits distanceLimits)
     {
-        double radius = CameraNavigationCalculator.GetModelRadius(currentBounds.Minimum, currentBounds.Maximum);
-        double nearPlane = Math.Max(radius * 0.001, double.Epsilon);
-        double farPlane = Math.Max(cameraDistanceLimits.Maximum + 2 * radius, fit.FarPlaneDistance);
-        var state = new CameraState(fit.Position, fit.Target, fit.UpDirection, nearPlane,
-            farPlane, Camera.FieldOfView, ViewportAspectRatio);
-        CameraNavigationCalculator.Validate(state);
-        Camera.NearPlaneDistance = nearPlane;
-        Camera.FarPlaneDistance = farPlane;
+        ValidateCameraFit(fit, bounds, distanceLimits);
+        double radius = CameraNavigationCalculator.GetModelRadius(bounds.Minimum, bounds.Maximum);
+        Camera.NearPlaneDistance = Math.Max(radius * 0.001, double.Epsilon);
+        Camera.FarPlaneDistance = Math.Max(distanceLimits.Maximum + 2 * radius, fit.FarPlaneDistance);
         Camera.AnimateTo(ToPoint3D(fit.Position), ToMedia3DVector(fit.Target - fit.Position),
             ToMedia3DVector(fit.UpDirection), 250);
+    }
+
+    private void ValidateCameraFit(CameraFit fit, CameraBounds bounds, CameraDistanceLimits distanceLimits)
+    {
+        double radius = CameraNavigationCalculator.GetModelRadius(bounds.Minimum, bounds.Maximum);
+        double nearPlane = Math.Max(radius * 0.001, double.Epsilon);
+        double farPlane = Math.Max(distanceLimits.Maximum + 2 * radius, fit.FarPlaneDistance);
+        CameraNavigationCalculator.Validate(new CameraState(fit.Position, fit.Target, fit.UpDirection,
+            nearPlane, farPlane, Camera.FieldOfView, ViewportAspectRatio));
     }
 
     private void StopCameraTransition()
@@ -328,11 +368,21 @@ public sealed class VisualizationViewModel : INotifyPropertyChanged, IDisposable
     private static Vector3D ToVolumeVector(Point3D value) => new(value.X, value.Y, value.Z);
     private static Vector3D ToVolumeVector(System.Windows.Media.Media3D.Vector3D value) => new(value.X, value.Y, value.Z);
 
+    internal void ReportRenderingError(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        if (shutdownStarted) return;
+        StatusText = Resources.RenderingFailurePrefix;
+        ErrorMessage = Resources.RenderingFailureMessage;
+        TechnicalErrorDetails = exception.ToString();
+    }
+
     private void ReportCommandError(Exception exception)
     {
         if (shutdownStarted) return;
         StatusText = Resources.FailedPrefix;
-        ErrorMessage = exception.Message;
+        ErrorMessage = Resources.LoadFailureMessage;
+        TechnicalErrorDetails = exception.ToString();
     }
 
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));

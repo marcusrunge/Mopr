@@ -7,7 +7,7 @@ namespace MarcusRunge.Mopr.Workbench.Research.Visualization.Geometry;
 public sealed class TriangleMeshAdapter(RenderingResourceBudget? budget = null)
 {
     private const int CancellationCheckInterval = 4096;
-    private const int EstimatedBufferCopies = 3;
+    private const int EstimatedRenderingBufferCopies = 4; // Local buffers, Helix collections, GPU buffers, and one resize-headroom copy.
     private readonly RenderingResourceBudget resourceBudget = budget ?? new RenderingResourceBudget();
 
     public RenderingMeshData Convert(TriangleMesh mesh, CancellationToken cancellationToken = default)
@@ -23,17 +23,7 @@ public sealed class TriangleMeshAdapter(RenderingResourceBudget? budget = null)
         if (vertexCount > resourceBudget.MaxVertices) throw new InvalidOperationException("Vertex count exceeds the rendering resource budget.");
         if (triangleCount > resourceBudget.MaxTriangles) throw new InvalidOperationException("Triangle count exceeds the rendering resource budget.");
 
-        long expectedBufferBytes;
-        long estimatedBytes;
-        try
-        {
-            expectedBufferBytes = checked((long)vertexCount * sizeof(float) * 6 + (long)triangleCount * 3 * sizeof(int));
-            estimatedBytes = checked(expectedBufferBytes * EstimatedBufferCopies);
-        }
-        catch (OverflowException exception)
-        {
-            throw new InvalidOperationException("Rendering buffer size calculation overflowed.", exception);
-        }
+        long estimatedBytes = EstimateWorkingSetBytes(vertexCount, triangleCount);
         if (estimatedBytes > resourceBudget.MaxEstimatedBytes) throw new InvalidOperationException("Estimated rendering resources exceed the rendering byte budget.");
 
         if (vertexCount == 0)
@@ -83,6 +73,24 @@ public sealed class TriangleMeshAdapter(RenderingResourceBudget? budget = null)
         }
         cancellationToken.ThrowIfCancellationRequested();
         return new RenderingMeshData(positions, normals, triangleIndices, origin, true, minimum, maximum, estimatedBytes, maximumError);
+    }
+
+    internal static long EstimateWorkingSetBytes(long vertexCount, long triangleCount)
+    {
+        if (vertexCount < 0) throw new ArgumentOutOfRangeException(nameof(vertexCount));
+        if (triangleCount < 0) throw new ArgumentOutOfRangeException(nameof(triangleCount));
+
+        try
+        {
+            long indexCount = checked(triangleCount * 3);
+            long sourceMeshBytes = checked(vertexCount * sizeof(double) * 6 + indexCount * sizeof(int));
+            long renderingBufferBytes = checked(vertexCount * sizeof(float) * 6 + indexCount * sizeof(int));
+            return checked(sourceMeshBytes + renderingBufferBytes * EstimatedRenderingBufferCopies);
+        }
+        catch (OverflowException exception)
+        {
+            throw new InvalidOperationException("Rendering working-set size calculation overflowed.", exception);
+        }
     }
 
     private static Vector3 ToFiniteVector3(Vector3D value, string component)

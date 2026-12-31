@@ -1,6 +1,6 @@
 namespace MarcusRunge.Mopr.Workbench.Research.Visualization.Geometry;
 
-/// <summary>Limits research rendering conversion independently from the source extraction budget.</summary>
+/// <summary>Limits rendering conversion independently from MC33 extraction using estimated source and rendering-buffer bytes.</summary>
 public sealed class RenderingResourceBudget
 {
     public const int DefaultMaxVertices = 1_000_000;

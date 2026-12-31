@@ -29,6 +29,9 @@
   <data name="Cancelled" xml:space="preserve"><value>Laden abgebrochen</value></data>
   <data name="CancelRequested" xml:space="preserve"><value>Abbruch angefordert…</value></data>
   <data name="FailedPrefix" xml:space="preserve"><value>Modell konnte nicht geladen werden:</value></data>
+  <data name="LoadFailureMessage" xml:space="preserve"><value>Das Modell konnte nicht geladen werden. Das vorherige Modell bleibt verfügbar.</value></data>
+  <data name="RenderingFailurePrefix" xml:space="preserve"><value>Darstellungsfehler:</value></data>
+  <data name="RenderingFailureMessage" xml:space="preserve"><value>Der 3D-Renderer hat einen Fehler gemeldet. Die aktuellen Modelldaten sind weiterhin verfügbar.</value></data>
   <data name="NoModelLoaded" xml:space="preserve"><value>Kein Modell geladen</value></data>
   <data name="Sphere" xml:space="preserve"><value>Kugel</value></data>
   <data name="Cube" xml:space="preserve"><value>Würfel</value></data>

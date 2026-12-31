@@ -1,4 +1,6 @@
 using System.Windows;
+using HelixToolkit.SharpDX.Utilities;
+using HelixToolkit.Wpf.SharpDX;
 using MarcusRunge.Mopr.Workbench.Research.Visualization.ViewModels;
 
 namespace MarcusRunge.Mopr.Workbench.Research.Visualization.Behaviors;
@@ -19,6 +21,7 @@ public static class ViewportBehavior
             element.Loaded += OnLoaded;
             element.SizeChanged += OnSizeChanged;
             element.DataContextChanged += OnDataContextChanged;
+            if (element is Viewport3DX viewport) viewport.RenderExceptionOccurred += HandleRenderException;
             UpdateAspectRatio(element);
         }
         else
@@ -26,12 +29,23 @@ public static class ViewportBehavior
             element.Loaded -= OnLoaded;
             element.SizeChanged -= OnSizeChanged;
             element.DataContextChanged -= OnDataContextChanged;
+            if (element is Viewport3DX viewport) viewport.RenderExceptionOccurred -= HandleRenderException;
         }
     }
 
     private static void OnLoaded(object sender, RoutedEventArgs args) => UpdateAspectRatio((FrameworkElement)sender);
     private static void OnSizeChanged(object sender, SizeChangedEventArgs args) => UpdateAspectRatio((FrameworkElement)sender);
     private static void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs args) => UpdateAspectRatio((FrameworkElement)sender);
+
+    internal static void HandleRenderException(object? sender, RelayExceptionEventArgs args)
+    {
+        if (sender is not Viewport3DX viewport || viewport.DataContext is not VisualizationViewModel viewModel) return;
+        if (viewport.Dispatcher.CheckAccess())
+            viewModel.ReportRenderingError(args.Exception);
+        else if (!viewport.Dispatcher.HasShutdownStarted && !viewport.Dispatcher.HasShutdownFinished)
+            _ = viewport.Dispatcher.BeginInvoke(new Action(() => viewModel.ReportRenderingError(args.Exception)));
+        args.Handled = true;
+    }
 
     private static void UpdateAspectRatio(FrameworkElement element)
     {
