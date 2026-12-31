@@ -50,8 +50,12 @@
   <Project Path="MarcusRunge.Mopr.Workbench/Desktop/MarcusRunge.Mopr.Workbench.csproj" />
   <Folder Name="/Research/">
     <Project Path="MarcusRunge.Mopr.Workbench/Research/Volume/MarcusRunge.Mopr.Workbench.Research.Volume.csproj" />
-    <Project Path="MarcusRunge.Mopr.Workbench/Research/Volume.Test/MarcusRunge.Mopr.Workbench.Research.Volume.Test.csproj" />
-    <Project Path="MarcusRunge.Mopr.Workbench/Research/Visualization/MarcusRunge.Mopr.Workbench.Research.Visualization.csproj" />
     <Project Path="MarcusRunge.Mopr.Workbench/Research/Visualization.Test/MarcusRunge.Mopr.Workbench.Research.Visualization.Test.csproj" />
+    <Project Path="MarcusRunge.Mopr.Workbench/Research/Visualization/MarcusRunge.Mopr.Workbench.Research.Visualization.csproj" />
+    <Project Path="MarcusRunge.Mopr.Workbench/Research/Volume.Test/MarcusRunge.Mopr.Workbench.Research.Volume.Test.csproj" />
+    <Project Path="MarcusRunge.Mopr.Workbench/Research/Benchmark/MarcusRunge.Mopr.Workbench.Research.Benchmark.csproj" />
+    <Project Path="MarcusRunge.Mopr.Workbench/Research/Benchmark.Test/MarcusRunge.Mopr.Workbench.Research.Benchmark.Test.csproj" />
+    <Project Path="MarcusRunge.Mopr.Workbench/Research/Visualization.Benchmark/MarcusRunge.Mopr.Workbench.Research.Visualization.Benchmark.csproj" />
+    <Project Path="MarcusRunge.Mopr.Workbench/Research/Visualization.Benchmark.Test/MarcusRunge.Mopr.Workbench.Research.Visualization.Benchmark.Test.csproj" />
   </Folder>
 </Solution>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="BenchmarkWorkloadKind_DicomReconstruction" xml:space="preserve"><value>DICOM volume reconstruction</value></data>
+  <data name="BenchmarkWorkloadKind_MprReconstruction" xml:space="preserve"><value>Multiplanar reconstruction</value></data>
+  <data name="BenchmarkWorkloadKind_Mc33Extraction" xml:space="preserve"><value>MC33 surface extraction</value></data>
+  <data name="BenchmarkWorkloadKind_MeshConversion" xml:space="preserve"><value>Mesh conversion</value></data>
+  <data name="BenchmarkWorkloadKind_HelixGeometry" xml:space="preserve"><value>Helix geometry creation</value></data>
+  <data name="MeasurementStatus_Succeeded" xml:space="preserve"><value>Succeeded</value></data>
+  <data name="MeasurementStatus_Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="MeasurementStatus_Cancelled" xml:space="preserve"><value>Cancelled</value></data>
+</root>
