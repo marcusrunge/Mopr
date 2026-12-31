@@ -51,5 +51,7 @@
   <Folder Name="/Research/">
     <Project Path="MarcusRunge.Mopr.Workbench/Research/Volume/MarcusRunge.Mopr.Workbench.Research.Volume.csproj" />
     <Project Path="MarcusRunge.Mopr.Workbench/Research/Volume.Test/MarcusRunge.Mopr.Workbench.Research.Volume.Test.csproj" />
+    <Project Path="MarcusRunge.Mopr.Workbench/Research/Visualization/MarcusRunge.Mopr.Workbench.Research.Visualization.csproj" />
+    <Project Path="MarcusRunge.Mopr.Workbench/Research/Visualization.Test/MarcusRunge.Mopr.Workbench.Research.Visualization.Test.csproj" />
   </Folder>
 </Solution>

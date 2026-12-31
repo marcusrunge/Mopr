@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+	<OutputType>WinExe</OutputType>
+	<TargetFramework>net11.0-windows</TargetFramework>
+	<UseWPF>true</UseWPF>
+	<Nullable>enable</Nullable>
+	<ImplicitUsings>enable</ImplicitUsings>
+	<LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+	<PackageReference Include="HelixToolkit.Wpf.SharpDX" Version="3.1.2" />
+  </ItemGroup>
+  <ItemGroup>
+	<ProjectReference Include="..\Volume\MarcusRunge.Mopr.Workbench.Research.Volume.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+	<InternalsVisibleTo Include="MarcusRunge.Mopr.Workbench.Research.Visualization.Test" />
+  </ItemGroup>
+</Project>

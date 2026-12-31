@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="WindowTitle" xml:space="preserve"><value>MOPR-Forschungsvisualisierung</value></data>
+  <data name="Header" xml:space="preserve"><value>Interaktiver 3D-Forschungsprototyp</value></data>
+  <data name="ModelSelection" xml:space="preserve"><value>Referenzmodell</value></data>
+  <data name="Load" xml:space="preserve"><value>Modell laden</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Abbrechen</value></data>
+  <data name="FitToModel" xml:space="preserve"><value>Modell einpassen</value></data>
+  <data name="Wireframe" xml:space="preserve"><value>Drahtgitter</value></data>
+  <data name="CurrentModel" xml:space="preserve"><value>Ausgewähltes Modell</value></data>
+  <data name="VertexCountFormat" xml:space="preserve"><value>Eckpunkte: {0:N0}</value></data>
+  <data name="TriangleCountFormat" xml:space="preserve"><value>Dreiecke: {0:N0}</value></data>
+  <data name="BoundsFormat" xml:space="preserve"><value>Physische Abmessungen (mm): {0:F2} × {1:F2} × {2:F2}</value></data>
+  <data name="Loading" xml:space="preserve"><value>Synthetisches Modell wird geladen…</value></data>
+  <data name="Ready" xml:space="preserve"><value>Bereit</value></data>
+  <data name="Cancelled" xml:space="preserve"><value>Laden abgebrochen</value></data>
+  <data name="CancelRequested" xml:space="preserve"><value>Abbruch angefordert…</value></data>
+  <data name="FailedPrefix" xml:space="preserve"><value>Modell konnte nicht geladen werden:</value></data>
+  <data name="NoModelLoaded" xml:space="preserve"><value>Kein Modell geladen</value></data>
+  <data name="Sphere" xml:space="preserve"><value>Kugel</value></data>
+  <data name="Cube" xml:space="preserve"><value>Würfel</value></data>
+  <data name="Cylinder" xml:space="preserve"><value>Zylinder</value></data>
+  <data name="AsymmetricCylinder" xml:space="preserve"><value>Asymmetrische Referenz (gedrehter Zylinder)</value></data>
+</root>

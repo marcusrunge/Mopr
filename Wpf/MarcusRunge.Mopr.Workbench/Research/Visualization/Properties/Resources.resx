@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="WindowTitle" xml:space="preserve"><value>MOPR Research Visualization</value></data>
+  <data name="Header" xml:space="preserve"><value>Interactive 3D research prototype</value></data>
+  <data name="ModelSelection" xml:space="preserve"><value>Reference model</value></data>
+  <data name="Load" xml:space="preserve"><value>Load model</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="FitToModel" xml:space="preserve"><value>Fit to model</value></data>
+  <data name="Wireframe" xml:space="preserve"><value>Wireframe</value></data>
+  <data name="CurrentModel" xml:space="preserve"><value>Selected model</value></data>
+  <data name="VertexCountFormat" xml:space="preserve"><value>Vertices: {0:N0}</value></data>
+  <data name="TriangleCountFormat" xml:space="preserve"><value>Triangles: {0:N0}</value></data>
+  <data name="BoundsFormat" xml:space="preserve"><value>Physical bounds (mm): {0:F2} × {1:F2} × {2:F2}</value></data>
+  <data name="Loading" xml:space="preserve"><value>Loading synthetic model…</value></data>
+  <data name="Ready" xml:space="preserve"><value>Ready</value></data>
+  <data name="Cancelled" xml:space="preserve"><value>Loading cancelled</value></data>
+  <data name="CancelRequested" xml:space="preserve"><value>Cancellation requested…</value></data>
+  <data name="FailedPrefix" xml:space="preserve"><value>Unable to load model:</value></data>
+  <data name="NoModelLoaded" xml:space="preserve"><value>No model loaded</value></data>
+  <data name="Sphere" xml:space="preserve"><value>Sphere</value></data>
+  <data name="Cube" xml:space="preserve"><value>Cube</value></data>
+  <data name="Cylinder" xml:space="preserve"><value>Cylinder</value></data>
+  <data name="AsymmetricCylinder" xml:space="preserve"><value>Asymmetric reference (rotated cylinder)</value></data>
+</root>
