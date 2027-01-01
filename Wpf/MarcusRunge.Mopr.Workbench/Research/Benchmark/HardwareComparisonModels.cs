@@ -66,7 +66,11 @@ public sealed record GpuCallbackComparisonMetrics(
     double? CallbackFrequencyPerSecondA,
     double? CallbackFrequencyPerSecondB,
     string? FrameRateLimitingA,
-    string? FrameRateLimitingB);
+    string? FrameRateLimitingB,
+    string? CameraTrajectoryA,
+    string? CameraTrajectoryB,
+    double? MeasuredDurationMillisecondsA,
+    double? MeasuredDurationMillisecondsB);
 
 public sealed record StabilityComparisonMetrics(
     string? ExecutionProfileA,
@@ -90,4 +94,20 @@ public sealed record StabilityComparisonMetrics(
     double? ManagedHeapTheilSenGrowthBytesPerCycleA,
     double? ManagedHeapTheilSenGrowthBytesPerCycleB,
     double? PrivateMemoryTheilSenGrowthBytesPerCycleA,
-    double? PrivateMemoryTheilSenGrowthBytesPerCycleB);
+    double? PrivateMemoryTheilSenGrowthBytesPerCycleB,
+    long? PostCleanupManagedHeapInitialBytesA,
+    long? PostCleanupManagedHeapInitialBytesB,
+    long? PostCleanupManagedHeapFinalBytesA,
+    long? PostCleanupManagedHeapFinalBytesB,
+    int? PostCleanupManagedHeapMeasurementCountA,
+    int? PostCleanupManagedHeapMeasurementCountB,
+    string? PostCleanupManagedHeapMethodA,
+    string? PostCleanupManagedHeapMethodB,
+    long? PostCleanupPrivateMemoryInitialBytesA,
+    long? PostCleanupPrivateMemoryInitialBytesB,
+    long? PostCleanupPrivateMemoryFinalBytesA,
+    long? PostCleanupPrivateMemoryFinalBytesB,
+    int? PostCleanupPrivateMemoryMeasurementCountA,
+    int? PostCleanupPrivateMemoryMeasurementCountB,
+    string? PostCleanupPrivateMemoryMethodA,
+    string? PostCleanupPrivateMemoryMethodB);

@@ -20,6 +20,7 @@ public static class HardwareComparison
 
         var reasons = new List<string>();
         var limitations = new List<string>();
+        bool evidenceSufficient = true;
         ValidateRun(machineA, "Machine A", reasons, limitations);
         ValidateRun(machineB, "Machine B", reasons, limitations);
 
@@ -36,39 +37,52 @@ public static class HardwareComparison
         if (!protocolEquivalent)
             limitations.Add($"Measurement iteration protocol differs: machine A has {scenarioA.WarmupIterations} warm-up and {scenarioA.MeasuredIterations} measured iterations; machine B has {scenarioB.WarmupIterations} warm-up and {scenarioB.MeasuredIterations} measured iterations.");
 
-        ValidateFingerprints(machineA, "Machine A", reasons, limitations);
-        ValidateFingerprints(machineB, "Machine B", reasons, limitations);
-        ValidateFingerprintPair(machineA, machineB, reasons, limitations);
+        ValidateFingerprints(machineA, "Machine A", reasons, limitations, ref evidenceSufficient);
+        ValidateFingerprints(machineB, "Machine B", reasons, limitations, ref evidenceSufficient);
+        ValidateFingerprintPair(machineA, machineB, reasons, limitations, ref evidenceSufficient);
 
         CpuComparisonMetrics? cpu = null;
         GpuCallbackComparisonMetrics? gpu = null;
         StabilityComparisonMetrics? stability = null;
         if (categoryA is "cpu" or "legacy")
         {
-            cpu = BuildCpuMetrics(machineA, machineB, reasons, limitations);
+            cpu = BuildCpuMetrics(machineA, machineB, reasons, limitations, ref evidenceSufficient);
             protocolEquivalent &= machineA.Summary.RequestedMeasurements == machineB.Summary.RequestedMeasurements;
         }
         else if (categoryA == "gpu-callback")
         {
-            gpu = BuildGpuMetrics(machineA, machineB, reasons, limitations);
+            gpu = BuildGpuMetrics(machineA, machineB, reasons, limitations, ref evidenceSufficient);
             protocolEquivalent &= machineA.Summary.RequestedMeasurements == machineB.Summary.RequestedMeasurements;
-            if (gpu is not null && gpu.CameraScenarioA != gpu.CameraScenarioB)
+            if (gpu is not null && (gpu.CameraScenarioA != gpu.CameraScenarioB || gpu.CameraTrajectoryA != gpu.CameraTrajectoryB))
             {
-                reasons.Add($"GPU camera scenarios differ: '{gpu.CameraScenarioA ?? "unavailable"}' versus '{gpu.CameraScenarioB ?? "unavailable"}'.");
+                reasons.Add($"GPU camera configuration differs: scenario '{gpu.CameraScenarioA ?? "unavailable"}'/'{gpu.CameraScenarioB ?? "unavailable"}', trajectory '{gpu.CameraTrajectoryA ?? "unavailable"}'/'{gpu.CameraTrajectoryB ?? "unavailable"}'.");
                 workloadEquivalent = false;
             }
+            if (machineA.Summary.RequestedMeasurements != machineB.Summary.RequestedMeasurements)
+                limitations.Add("GPU repetition counts differ.");
+            protocolEquivalent = false;
+            evidenceSufficient = false;
+            limitations.Add("Schema v3 GPU run metadata does not persist requested warm-up duration or requested per-repetition measurement duration; GPU measurement protocol equivalence cannot be verified from actual elapsed durations alone.");
         }
         else if (categoryA == "stability")
         {
-            stability = BuildStabilityMetrics(machineA, machineB, reasons, limitations, out bool stabilityProtocolEquivalent);
+            stability = BuildStabilityMetrics(machineA, machineB, reasons, limitations, out bool stabilityProtocolEquivalent, ref evidenceSufficient);
             protocolEquivalent = stabilityProtocolEquivalent;
             limitations.Add(StabilityLimitation);
         }
 
-        if (reasons.Count != 0)
+        if (!protocolEquivalent)
+        {
+            evidenceSufficient = false;
+            if (categoryA is "cpu" or "legacy")
+                limitations.Add("CPU measurement protocol differs or is incomplete; measurement count, warm-up, and measured iteration settings must match.");
+        }
+        string compatibilityStatus = reasons.Count != 0 ? "incompatible" : evidenceSufficient ? "compatible" : "insufficient-evidence";
+        if (compatibilityStatus != "compatible")
         {
             if (cpu is not null) cpu = cpu with { RatioBtoA = null };
-            limitations.Add("Performance ratios are withheld whenever an incompatibility is present.");
+            if (reasons.Count != 0) limitations.Add("Performance ratios are withheld whenever an incompatibility is present.");
+            else limitations.Add("Verified performance ratios are withheld because the comparison evidence or measurement protocol is incomplete.");
         }
 
         if (categoryA == "gpu-callback")
@@ -90,7 +104,7 @@ public static class HardwareComparison
             ScenarioIdentity(scenarioA),
             ScenarioIdentity(scenarioB),
             categoryA == categoryB ? categoryA : $"{categoryA}-vs-{categoryB}",
-            reasons.Count == 0 ? "compatible" : "incompatible",
+            compatibilityStatus,
             workloadEquivalent,
             protocolEquivalent,
             reasons.Distinct(StringComparer.Ordinal).ToArray(),
@@ -130,6 +144,8 @@ public static class HardwareComparison
             reasons.Add($"{label} requested measurement count is invalid.");
             return;
         }
+        if (result.Summary.RequestedMeasurements != result.Scenario.MeasuredIterations)
+            reasons.Add($"{label} summary requested measurement count does not match the scenario configuration.");
         if (result.Measurements is null)
         {
             reasons.Add($"{label} has no measurement collection.");
@@ -216,17 +232,20 @@ public static class HardwareComparison
         return equal;
     }
 
-    private static CpuComparisonMetrics BuildCpuMetrics(BenchmarkRunResult a, BenchmarkRunResult b, List<string> reasons, List<string> limitations)
+    private static CpuComparisonMetrics BuildCpuMetrics(BenchmarkRunResult a, BenchmarkRunResult b, List<string> reasons, List<string> limitations, ref bool evidenceSufficient)
     {
         double? medianA = ValidNonNegative(a.Summary.MedianElapsedMilliseconds);
         double? medianB = ValidNonNegative(b.Summary.MedianElapsedMilliseconds);
         double? madA = ValidNonNegative(a.Summary.MedianAbsoluteDeviationMilliseconds);
         double? madB = ValidNonNegative(b.Summary.MedianAbsoluteDeviationMilliseconds);
-        if (medianA is null) limitations.Add("Machine A CPU median is unavailable or invalid.");
-        if (medianB is null) limitations.Add("Machine B CPU median is unavailable or invalid.");
-        if (madA is null || madB is null) limitations.Add("One or both CPU median absolute deviations are unavailable or invalid.");
+        if (medianA is null) { limitations.Add("Machine A CPU median is unavailable or invalid."); evidenceSufficient = false; }
+        if (medianB is null) { limitations.Add("Machine B CPU median is unavailable or invalid."); evidenceSufficient = false; }
+        if (madA is null || madB is null) { limitations.Add("One or both CPU median absolute deviations are unavailable or invalid."); evidenceSufficient = false; }
         if (a.Summary.SuccessfulMeasurements != a.Summary.RequestedMeasurements || b.Summary.SuccessfulMeasurements != b.Summary.RequestedMeasurements)
+        {
             limitations.Add($"Successful/requested iteration counts differ or are incomplete: A {a.Summary.SuccessfulMeasurements}/{a.Summary.RequestedMeasurements}; B {b.Summary.SuccessfulMeasurements}/{b.Summary.RequestedMeasurements}.");
+            evidenceSufficient = false;
+        }
 
         double? ratio = medianA is > 0 && medianB.HasValue ? medianB.Value / medianA.Value : null;
         if (medianA == 0) limitations.Add("RatioBtoA is unavailable because machine A's median is zero.");
@@ -245,11 +264,12 @@ public static class HardwareComparison
 
     private static double? ValidNonNegative(double? value) => value is { } number && double.IsFinite(number) && number >= 0 ? number : null;
 
-    private static void ValidateFingerprints(BenchmarkRunResult result, string label, List<string> reasons, List<string> limitations)
+    private static void ValidateFingerprints(BenchmarkRunResult result, string label, List<string> reasons, List<string> limitations, ref bool evidenceSufficient)
     {
         if (result.Measurements is null || result.Measurements.Any(item => item is null))
         {
             limitations.Add($"{label} deterministic fingerprints cannot be checked because its measurement collection is missing or malformed.");
+            evidenceSufficient = false;
             return;
         }
         var outputs = result.Measurements.Where(item => item.Phase == "measured" && item.Status == MeasurementStatus.Succeeded)
@@ -257,6 +277,7 @@ public static class HardwareComparison
         if (outputs.Length == 0)
         {
             limitations.Add($"{label} has no successful output fingerprints to validate.");
+            evidenceSufficient = false;
             return;
         }
         if (outputs.Any(output => output!.ValidationPassed == false))
@@ -265,20 +286,27 @@ public static class HardwareComparison
         string[] fingerprints = outputs.Select(output => output!.ContentFingerprint).Where(value => !string.IsNullOrWhiteSpace(value)).Distinct(StringComparer.Ordinal).ToArray()!;
         if (algorithms.Length == 0 || fingerprints.Length == 0 || outputs.Any(output =>
                 string.IsNullOrWhiteSpace(output!.FingerprintAlgorithm) || string.IsNullOrWhiteSpace(output.ContentFingerprint)))
+        {
             limitations.Add($"{label} is missing a deterministic fingerprint algorithm or content fingerprint.");
+            evidenceSufficient = false;
+        }
         if (algorithms.Length > 1 || fingerprints.Length > 1)
             reasons.Add($"{label} contains conflicting deterministic output fingerprints.");
         if (outputs.Any(output => output!.ValidationPassed is null))
+        {
             limitations.Add($"{label} output validation status is not recorded for every successful measurement.");
+            evidenceSufficient = false;
+        }
     }
 
-    private static void ValidateFingerprintPair(BenchmarkRunResult a, BenchmarkRunResult b, List<string> reasons, List<string> limitations)
+    private static void ValidateFingerprintPair(BenchmarkRunResult a, BenchmarkRunResult b, List<string> reasons, List<string> limitations, ref bool evidenceSufficient)
     {
         var fingerprintA = SingleFingerprint(a);
         var fingerprintB = SingleFingerprint(b);
         if (fingerprintA is null || fingerprintB is null)
         {
             limitations.Add("Cross-machine deterministic output fingerprint equivalence could not be verified because one or both fingerprints are missing or conflicting.");
+            evidenceSufficient = false;
             return;
         }
         if (fingerprintA.Value.Algorithm != fingerprintB.Value.Algorithm || fingerprintA.Value.Content != fingerprintB.Value.Content)
@@ -295,35 +323,43 @@ public static class HardwareComparison
         return fingerprints.Length == 1 ? fingerprints[0] : null;
     }
 
-    private static GpuCallbackComparisonMetrics? BuildGpuMetrics(BenchmarkRunResult a, BenchmarkRunResult b, List<string> reasons, List<string> limitations)
+    private static GpuCallbackComparisonMetrics? BuildGpuMetrics(BenchmarkRunResult a, BenchmarkRunResult b, List<string> reasons, List<string> limitations, ref bool evidenceSufficient)
     {
-        var gpuA = ReadGpuRun(a, "Machine A", reasons, limitations);
-        var gpuB = ReadGpuRun(b, "Machine B", reasons, limitations);
+        var gpuA = ReadGpuRun(a, "Machine A", reasons, limitations, ref evidenceSufficient);
+        var gpuB = ReadGpuRun(b, "Machine B", reasons, limitations, ref evidenceSufficient);
         if (gpuA is null || gpuB is null) return null;
 
         if (gpuA.ActualWidth is null or <= 0 || gpuA.ActualHeight is null or <= 0 || gpuB.ActualWidth is null or <= 0 || gpuB.ActualHeight is null or <= 0 ||
             gpuA.RequestedWidth is null or <= 0 || gpuA.RequestedHeight is null or <= 0 || gpuB.RequestedWidth is null or <= 0 || gpuB.RequestedHeight is null or <= 0)
-            reasons.Add("GPU requested or actual rendering resolution is missing or invalid.");
+        {
+            limitations.Add("GPU requested or actual rendering resolution is missing or invalid.");
+            evidenceSufficient = false;
+        }
         else if (gpuA.ActualWidth != gpuB.ActualWidth || gpuA.ActualHeight != gpuB.ActualHeight ||
                  gpuA.RequestedWidth != gpuB.RequestedWidth || gpuA.RequestedHeight != gpuB.RequestedHeight)
             reasons.Add($"GPU rendering resolution differs: A requested/actual {gpuA.RequestedWidth}x{gpuA.RequestedHeight}/{gpuA.ActualWidth}x{gpuA.ActualHeight}; B requested/actual {gpuB.RequestedWidth}x{gpuB.RequestedHeight}/{gpuB.ActualWidth}x{gpuB.ActualHeight}.");
         if (gpuA.MeshFingerprint is not null && gpuB.MeshFingerprint is not null && gpuA.MeshFingerprint != gpuB.MeshFingerprint)
             reasons.Add("GPU mesh fingerprints differ.");
         if (gpuA.VertexCount is null or < 0 || gpuA.TriangleCount is null or < 0 || gpuB.VertexCount is null or < 0 || gpuB.TriangleCount is null or < 0)
-            reasons.Add("GPU mesh vertex or triangle counts are missing or invalid.");
+        {
+            limitations.Add("GPU mesh vertex or triangle counts are missing or invalid.");
+            evidenceSufficient = false;
+        }
         else if (gpuA.VertexCount != gpuB.VertexCount || gpuA.TriangleCount != gpuB.TriangleCount)
             reasons.Add("GPU mesh vertex or triangle counts differ.");
-        if (gpuA.Adapter.ActiveAdapterVerified != true) reasons.Add("Machine A active GPU adapter is not verified.");
-        if (gpuB.Adapter.ActiveAdapterVerified != true) reasons.Add("Machine B active GPU adapter is not verified.");
-        if (gpuA.Adapter.ConfiguredPreferredAdapter is not null && gpuA.Adapter.PreferredAdapterMatched != true)
-            reasons.Add("Machine A did not verify a match for its configured preferred GPU adapter.");
-        if (gpuB.Adapter.ConfiguredPreferredAdapter is not null && gpuB.Adapter.PreferredAdapterMatched != true)
-            reasons.Add("Machine B did not verify a match for its configured preferred GPU adapter.");
+        ValidateGpuAdapter(gpuA.Adapter, "Machine A", reasons, limitations, ref evidenceSufficient);
+        ValidateGpuAdapter(gpuB.Adapter, "Machine B", reasons, limitations, ref evidenceSufficient);
         if (gpuA.CallbackCount is null or 0 || gpuB.CallbackCount is null or 0)
-            reasons.Add("GPU callback measurements are missing for one or both machines.");
+        {
+            limitations.Add("GPU callback measurements are missing for one or both machines.");
+            evidenceSufficient = false;
+        }
         if (gpuA.MedianInterval is null || gpuA.P95Interval is null || gpuA.P99Interval is null || gpuA.CallbackFrequency is null ||
             gpuB.MedianInterval is null || gpuB.P95Interval is null || gpuB.P99Interval is null || gpuB.CallbackFrequency is null)
+        {
             limitations.Add("One or more GPU callback interval percentiles or callback-frequency values are unavailable.");
+            evidenceSufficient = false;
+        }
 
         return new(gpuA.Adapter, gpuB.Adapter,
             gpuA.ActualWidth, gpuA.ActualHeight, gpuB.ActualWidth, gpuB.ActualHeight,
@@ -333,83 +369,151 @@ public static class HardwareComparison
             gpuA.CallbackCount, gpuB.CallbackCount,
             gpuA.MedianInterval, gpuB.MedianInterval, gpuA.P95Interval, gpuB.P95Interval,
             gpuA.P99Interval, gpuB.P99Interval, gpuA.CallbackFrequency, gpuB.CallbackFrequency,
-            gpuA.FrameRateLimiting, gpuB.FrameRateLimiting);
+            gpuA.FrameRateLimiting, gpuB.FrameRateLimiting, gpuA.CameraTrajectory, gpuB.CameraTrajectory,
+            gpuA.MedianDuration, gpuB.MedianDuration);
+    }
+
+    private static void ValidateGpuAdapter(GpuAdapterComparisonMetadata adapter, string label, List<string> reasons,
+        List<string> limitations, ref bool evidenceSufficient)
+    {
+        if (string.IsNullOrWhiteSpace(adapter.AdapterName) || string.IsNullOrWhiteSpace(adapter.AdapterIdentifier))
+        {
+            limitations.Add($"{label} GPU adapter identity is incomplete.");
+            evidenceSufficient = false;
+        }
+        if (adapter.ActiveAdapterVerified == false) reasons.Add($"{label} active GPU adapter is not verified.");
+        else if (adapter.ActiveAdapterVerified is null)
+        {
+            limitations.Add($"{label} active GPU adapter verification is unavailable.");
+            evidenceSufficient = false;
+        }
+        if (adapter.ConfiguredPreferredAdapter is not null && adapter.PreferredAdapterMatched == false)
+            reasons.Add($"{label} did not match its configured preferred GPU adapter.");
+        else if (adapter.ConfiguredPreferredAdapter is not null && adapter.PreferredAdapterMatched is null)
+        {
+            limitations.Add($"{label} preferred GPU adapter match status is unavailable.");
+            evidenceSufficient = false;
+        }
     }
 
     private sealed record GpuRunData(GpuAdapterComparisonMetadata Adapter, int? RequestedWidth, int? RequestedHeight,
         int? ActualWidth, int? ActualHeight, string? MeshFingerprint, int? VertexCount, int? TriangleCount,
-        string? CameraScenario, int? CallbackCount, double? MedianInterval, double? P95Interval, double? P99Interval,
-        double? CallbackFrequency, string? FrameRateLimiting);
+        string? CameraScenario, string? CameraTrajectory, int? CallbackCount, double? MedianInterval, double? P95Interval, double? P99Interval,
+        double? CallbackFrequency, double? MedianDuration, string? FrameRateLimiting);
 
     private sealed record GpuIteration(string? CameraScenario, string? CameraTrajectory, int? CallbackCount,
         double? DurationMilliseconds, double? MedianInterval, double? P95Interval, double? P99Interval);
 
-    private static GpuRunData? ReadGpuRun(BenchmarkRunResult run, string label, List<string> reasons, List<string> limitations)
+    private static GpuRunData? ReadGpuRun(BenchmarkRunResult run, string label, List<string> reasons, List<string> limitations, ref bool evidenceSufficient)
     {
         if (run.Measurements is null || run.Measurements.Any(item => item is null))
         {
-            reasons.Add($"{label} GPU measurements are missing or malformed.");
+            limitations.Add($"{label} GPU measurements are missing or malformed.");
+            evidenceSufficient = false;
             return null;
         }
         if (run.GpuMetadata is not { } metadata || metadata.ValueKind != JsonValueKind.Object ||
             !TryGet(metadata, "adapter", out var adapterJson) || adapterJson.ValueKind != JsonValueKind.Object ||
             !TryGet(metadata, "mesh", out var meshJson) || meshJson.ValueKind != JsonValueKind.Object)
         {
-            reasons.Add($"{label} GPU run metadata, adapter metadata, or mesh metadata is missing.");
+            limitations.Add($"{label} GPU run metadata, adapter metadata, or mesh metadata is missing.");
+            evidenceSufficient = false;
             return null;
         }
         var adapter = new GpuAdapterComparisonMetadata(String(adapterJson, "adapterName"), String(adapterJson, "adapterIdentifier"),
             String(adapterJson, "driverVersion"), Boolean(adapterJson, "activeAdapterVerified"),
             String(adapterJson, "configuredPreferredAdapter"), NullableBoolean(adapterJson, "preferredAdapterMatched"));
         if (adapter.AdapterName is null || adapter.AdapterIdentifier is null)
+        {
             limitations.Add($"{label} GPU adapter identity is incomplete.");
+            evidenceSufficient = false;
+        }
         string? meshFingerprint = String(meshJson, "meshFingerprint");
-        if (meshFingerprint is null) limitations.Add($"{label} GPU mesh fingerprint is missing.");
+        if (string.IsNullOrWhiteSpace(meshFingerprint))
+        {
+            limitations.Add($"{label} GPU mesh fingerprint is missing.");
+            evidenceSufficient = false;
+        }
         var iterations = new List<GpuIteration>();
         foreach (var measurement in run.Measurements.Where(item => item.Phase == "measured" && item.Status == MeasurementStatus.Succeeded))
         {
             if (measurement.Output?.GpuDetails is not { } details || details.ValueKind != JsonValueKind.Object ||
                 !TryGet(details, "frameStatistics", out var statistics) || statistics.ValueKind != JsonValueKind.Object)
             {
-                reasons.Add($"{label} has a successful GPU iteration without per-iteration frame details.");
+                limitations.Add($"{label} has a successful GPU iteration without per-iteration frame details.");
+                evidenceSufficient = false;
                 continue;
             }
+            int? frameStatisticsCount = Integer(statistics, "frameCount");
             var iteration = new GpuIteration(String(details, "cameraScenario"), String(details, "cameraTrajectory"),
                 Integer(details, "frameCount"), Number(details, "measurementDurationMilliseconds"),
                 Number(statistics, "medianFrameTimeMilliseconds"), Number(statistics, "p95FrameTimeMilliseconds"),
                 Number(statistics, "p99FrameTimeMilliseconds"));
             if (iteration.CallbackCount is null || iteration.CallbackCount < 2 || iteration.DurationMilliseconds is not { } duration ||
-                !double.IsFinite(duration) || duration <= 0)
-                reasons.Add($"{label} GPU iteration has invalid callback count or duration.");
+                !double.IsFinite(duration) || duration <= 0 || frameStatisticsCount != iteration.CallbackCount)
+                reasons.Add($"{label} GPU iteration has invalid or inconsistent callback count or duration.");
+            if (iteration.CameraScenario is null || iteration.CameraTrajectory is null)
+            {
+                limitations.Add($"{label} GPU camera scenario or trajectory is missing.");
+                evidenceSufficient = false;
+            }
+            if (new[] { iteration.MedianInterval, iteration.P95Interval, iteration.P99Interval }.Any(value => value is { } time && (!double.IsFinite(time) || time <= 0)))
+                reasons.Add($"{label} GPU callback interval statistics contain invalid values.");
+            if (iteration.MedianInterval is null || iteration.P95Interval is null || iteration.P99Interval is null)
+            {
+                limitations.Add($"{label} GPU callback interval statistics are incomplete.");
+                evidenceSufficient = false;
+            }
             iterations.Add(iteration);
             if (measurement.Output.ContentFingerprint is { } outputFingerprint && meshFingerprint is not null && outputFingerprint != meshFingerprint)
                 reasons.Add($"{label} GPU iteration output fingerprint conflicts with its run mesh fingerprint.");
+            if (string.IsNullOrWhiteSpace(measurement.Output.FingerprintAlgorithm) || string.IsNullOrWhiteSpace(measurement.Output.ContentFingerprint) || measurement.Output.ValidationPassed is null)
+            {
+                limitations.Add($"{label} GPU iteration output fingerprint or validation status is missing.");
+                evidenceSufficient = false;
+            }
         }
         var cameraScenarios = iterations.Select(item => item.CameraScenario).Where(value => value is not null).Distinct(StringComparer.Ordinal).ToArray();
         var trajectories = iterations.Select(item => item.CameraTrajectory).Where(value => value is not null).Distinct(StringComparer.Ordinal).ToArray();
         if (cameraScenarios.Length > 1 || trajectories.Length > 1)
             reasons.Add($"{label} uses inconsistent camera scenarios or trajectories across GPU iterations.");
-        int? callbackCount = iterations.Any(item => item.CallbackCount.HasValue) ? iterations.Sum(item => item.CallbackCount ?? 0) : null;
-        double? totalDuration = iterations.Any(item => item.DurationMilliseconds.HasValue) ? iterations.Sum(item => item.DurationMilliseconds ?? 0) : null;
+        int? callbackCount = iterations.Count == 0 ? null : iterations.Sum(item => item.CallbackCount ?? 0);
+        double? totalDuration = iterations.Count == 0 ? null : iterations.Sum(item => item.DurationMilliseconds ?? 0);
         double? frequency = callbackCount.HasValue && totalDuration is > 0 ? callbackCount.Value * 1000d / totalDuration.Value : null;
         if (frequency is { } frequencyValue && !double.IsFinite(frequencyValue)) frequency = null;
+        int? vertexCount = Integer(meshJson, "vertexCount"), triangleCount = Integer(meshJson, "triangleCount");
+        if (vertexCount is null || triangleCount is null)
+        {
+            limitations.Add($"{label} GPU mesh vertex or triangle counts are missing.");
+            evidenceSufficient = false;
+        }
+        string? frameRateLimiting = String(metadata, "frameRateLimiting");
+        if (string.IsNullOrWhiteSpace(frameRateLimiting))
+        {
+            limitations.Add($"{label} frame-rate limiting information is missing.");
+            evidenceSufficient = false;
+        }
         return new(adapter,
             Integer(metadata, "requestedRenderingWidth"), Integer(metadata, "requestedRenderingHeight"),
             Integer(metadata, "actualRenderingWidth"), Integer(metadata, "actualRenderingHeight"),
-            meshFingerprint, Integer(meshJson, "vertexCount"), Integer(meshJson, "triangleCount"),
-            cameraScenarios.SingleOrDefault(), callbackCount,
+            meshFingerprint, vertexCount, triangleCount,
+            cameraScenarios.SingleOrDefault(), trajectories.SingleOrDefault(), callbackCount,
             Median(iterations.Select(item => item.MedianInterval)), Median(iterations.Select(item => item.P95Interval)),
-            Median(iterations.Select(item => item.P99Interval)), frequency, String(metadata, "frameRateLimiting"));
+            Median(iterations.Select(item => item.P99Interval)), frequency, Median(iterations.Select(item => item.DurationMilliseconds)), frameRateLimiting);
     }
 
+    private sealed record StabilityGrowthData(long? InitialBytes, long? FinalBytes, long? GrowthBytes, double? TheilSenGrowth,
+        int? MeasurementCount, string? Method, string? Classification);
+
     private static StabilityComparisonMetrics? BuildStabilityMetrics(BenchmarkRunResult a, BenchmarkRunResult b,
-        List<string> reasons, List<string> limitations, out bool protocolEquivalent)
+        List<string> reasons, List<string> limitations, out bool protocolEquivalent, ref bool evidenceSufficient)
     {
         protocolEquivalent = false;
         if (a.StabilityMetadata is not { } metadataA || metadataA.ValueKind != JsonValueKind.Object ||
             b.StabilityMetadata is not { } metadataB || metadataB.ValueKind != JsonValueKind.Object)
         {
-            reasons.Add("Schema v4 stability metadata is missing or invalid for one or both machines.");
+            limitations.Add("Schema v4 stability metadata is missing or invalid for one or both machines.");
+            evidenceSufficient = false;
             return null;
         }
 
@@ -417,9 +521,10 @@ public static class HardwareComparison
         int? requestedA = Integer(metadataA, "requestedCycleCount"), requestedB = Integer(metadataB, "requestedCycleCount");
         string? gcA = String(metadataA, "garbageCollectionMode"), gcB = String(metadataB, "garbageCollectionMode");
         string? methodA = String(metadataA, "garbageCollectionMethodology"), methodB = String(metadataB, "garbageCollectionMethodology");
-        ValidateStabilityCounts(metadataA, "Machine A", reasons);
-        ValidateStabilityCounts(metadataB, "Machine B", reasons);
-        if (profileA is null || profileB is null || string.IsNullOrWhiteSpace(methodA) || string.IsNullOrWhiteSpace(methodB) ||
+        ValidateStabilityCounts(metadataA, "Machine A", reasons, limitations, ref evidenceSufficient);
+        ValidateStabilityCounts(metadataB, "Machine B", reasons, limitations, ref evidenceSufficient);
+        if (profileA is not ("smoke" or "standard" or "extended" or "custom") || profileB is not ("smoke" or "standard" or "extended" or "custom") ||
+            string.IsNullOrWhiteSpace(methodA) || string.IsNullOrWhiteSpace(methodB) ||
             gcA is not ("natural" or "controlled-post-cleanup") || gcB is not ("natural" or "controlled-post-cleanup"))
             reasons.Add("Stability execution profile or GC methodology is missing or unsupported.");
         protocolEquivalent = profileA == profileB && requestedA == requestedB && gcA == gcB && methodA == methodB;
@@ -428,28 +533,45 @@ public static class HardwareComparison
         if (profileA != profileB || requestedA != requestedB)
             reasons.Add($"Stability cycle configuration differs: machine A profile/count '{profileA ?? "unavailable"}'/{requestedA?.ToString() ?? "unavailable"}; machine B '{profileB ?? "unavailable"}'/{requestedB?.ToString() ?? "unavailable"}.");
 
-        AppendLimitations(metadataA, limitations);
-        AppendLimitations(metadataB, limitations);
+        AppendLimitations(metadataA, limitations, ref evidenceSufficient);
+        AppendLimitations(metadataB, limitations, ref evidenceSufficient);
         CheckCleanupFailures(metadataA, "Machine A", reasons);
         CheckCleanupFailures(metadataB, "Machine B", reasons);
 
-        var managedA = Growth(metadataA, "postCleanupManagedHeap", "theilSenGrowthBytesPerCycle");
-        var managedB = Growth(metadataB, "postCleanupManagedHeap", "theilSenGrowthBytesPerCycle");
-        var privateA = Growth(metadataA, "postCleanupProcessPrivateMemory", "theilSenGrowthBytesPerCycle");
-        var privateB = Growth(metadataB, "postCleanupProcessPrivateMemory", "theilSenGrowthBytesPerCycle");
-        if (managedA.Growth is null || managedB.Growth is null || privateA.Growth is null || privateB.Growth is null)
-            limitations.Add("One or more post-cleanup memory growth measurements are unavailable; byte units and values are not synthesized.");
+        var managedA = Growth(metadataA, "postCleanupManagedHeap", ref evidenceSufficient);
+        var managedB = Growth(metadataB, "postCleanupManagedHeap", ref evidenceSufficient);
+        var privateA = Growth(metadataA, "postCleanupProcessPrivateMemory", ref evidenceSufficient);
+        var privateB = Growth(metadataB, "postCleanupProcessPrivateMemory", ref evidenceSufficient);
+        ValidateGrowthObservations(metadataA, "Machine A", "managedHeapBytes", managedA, reasons, limitations, ref evidenceSufficient);
+        ValidateGrowthObservations(metadataB, "Machine B", "managedHeapBytes", managedB, reasons, limitations, ref evidenceSufficient);
+        ValidateGrowthObservations(metadataA, "Machine A", "processPrivateMemoryBytes", privateA, reasons, limitations, ref evidenceSufficient);
+        ValidateGrowthObservations(metadataB, "Machine B", "processPrivateMemoryBytes", privateB, reasons, limitations, ref evidenceSufficient);
+        if (managedA.MeasurementCount != requestedA || managedB.MeasurementCount != requestedB ||
+            privateA.MeasurementCount != requestedA || privateB.MeasurementCount != requestedB)
+        {
+            limitations.Add("One or more post-cleanup growth series do not contain a measurement for every requested cycle.");
+            evidenceSufficient = false;
+        }
+        if (managedA.Method is null || managedB.Method is null || privateA.Method is null || privateB.Method is null)
+            limitations.Add("One or more post-cleanup growth methodologies are missing.");
+        else if (managedA.Method != managedB.Method || privateA.Method != privateB.Method)
+            reasons.Add("Post-cleanup resource growth analysis methods differ between machines.");
         return new(profileA, profileB, requestedA, requestedB,
             Integer(metadataA, "completedCycleCount"), Integer(metadataB, "completedCycleCount"),
             Integer(metadataA, "successfulCycleCount"), Integer(metadataB, "successfulCycleCount"),
             Integer(metadataA, "failedCycleCount"), Integer(metadataB, "failedCycleCount"),
             Integer(metadataA, "cancelledCycleCount"), Integer(metadataB, "cancelledCycleCount"),
             gcA, gcB,
-            managedA.Growth, managedB.Growth, privateA.Growth, privateB.Growth,
-            managedA.Slope, managedB.Slope, privateA.Slope, privateB.Slope);
+            managedA.GrowthBytes, managedB.GrowthBytes, privateA.GrowthBytes, privateB.GrowthBytes,
+            managedA.TheilSenGrowth, managedB.TheilSenGrowth, privateA.TheilSenGrowth, privateB.TheilSenGrowth,
+            managedA.InitialBytes, managedB.InitialBytes, managedA.FinalBytes, managedB.FinalBytes,
+            managedA.MeasurementCount, managedB.MeasurementCount, managedA.Method, managedB.Method,
+            privateA.InitialBytes, privateB.InitialBytes, privateA.FinalBytes, privateB.FinalBytes,
+            privateA.MeasurementCount, privateB.MeasurementCount, privateA.Method, privateB.Method);
     }
 
-    private static void ValidateStabilityCounts(JsonElement metadata, string label, List<string> reasons)
+    private static void ValidateStabilityCounts(JsonElement metadata, string label, List<string> reasons,
+        List<string> limitations, ref bool evidenceSufficient)
     {
         int? requested = Integer(metadata, "requestedCycleCount");
         int? completed = Integer(metadata, "completedCycleCount");
@@ -457,15 +579,70 @@ public static class HardwareComparison
         int? failed = Integer(metadata, "failedCycleCount");
         int? cancelled = Integer(metadata, "cancelledCycleCount");
         int actualRecords = TryGet(metadata, "cycles", out var cycles) && cycles.ValueKind == JsonValueKind.Array ? cycles.GetArrayLength() : -1;
-        if (Boolean(metadata, "isComplete") != true || requested is null || completed != actualRecords ||
+        if (Boolean(metadata, "isComplete") != true || requested is null or <= 0 || completed != actualRecords ||
             completed != requested || successful != requested || failed != 0 || cancelled != 0)
             reasons.Add($"{label} stability cycle counts are missing, inconsistent, or incomplete.");
+        if (requested is null || !TryGet(metadata, "cycles", out cycles) || cycles.ValueKind != JsonValueKind.Array) return;
+
+        int expectedCycle = 1;
+        foreach (var cycle in cycles.EnumerateArray())
+        {
+            if (Integer(cycle, "cycle") != expectedCycle++ || String(cycle, "status") != "succeeded" ||
+                !TryGet(cycle, "cleanupFailures", out var cleanupFailures) || cleanupFailures.ValueKind != JsonValueKind.Array || cleanupFailures.GetArrayLength() != 0)
+            {
+                reasons.Add($"{label} stability cycle records are incomplete or contain an unsuccessful cycle/cleanup.");
+                return;
+            }
+            if (!TryGet(cycle, "afterCleanup", out var afterCleanup) || afterCleanup.ValueKind != JsonValueKind.Object ||
+                Long(afterCleanup, "managedHeapBytes") is not { } managedBytes || managedBytes < 0 ||
+                Long(afterCleanup, "processPrivateMemoryBytes") is not { } privateBytes || privateBytes < 0)
+            {
+                limitations.Add($"{label} has missing or invalid per-cycle post-cleanup memory observations.");
+                evidenceSufficient = false;
+            }
+        }
     }
 
-    private static (long? Growth, double? Slope) Growth(JsonElement metadata, string property, string slopeProperty)
+    private static void ValidateGrowthObservations(JsonElement metadata, string label, string observationName,
+        StabilityGrowthData growth, List<string> reasons, List<string> limitations, ref bool evidenceSufficient)
     {
-        if (!TryGet(metadata, property, out var value) || value.ValueKind != JsonValueKind.Object) return (null, null);
-        return (Long(value, "absoluteGrowthBytes"), Number(value, slopeProperty));
+        if (!TryGet(metadata, "cycles", out var cycles) || cycles.ValueKind != JsonValueKind.Array)
+        {
+            limitations.Add($"{label} {observationName} cycle observations are unavailable.");
+            evidenceSufficient = false;
+            return;
+        }
+        var values = new List<long>();
+        foreach (var cycle in cycles.EnumerateArray())
+        {
+            if (!TryGet(cycle, "afterCleanup", out var afterCleanup) || afterCleanup.ValueKind != JsonValueKind.Object ||
+                Long(afterCleanup, observationName) is not { } value || value < 0)
+            {
+                limitations.Add($"{label} has missing or invalid {observationName} post-cleanup observations.");
+                evidenceSufficient = false;
+                return;
+            }
+            values.Add(value);
+        }
+        if (values.Count == 0 || growth.InitialBytes != values[0] || growth.FinalBytes != values[^1] ||
+            growth.GrowthBytes is not { } delta || (decimal)values[^1] - values[0] != delta)
+            reasons.Add($"{label} {observationName} growth statistics do not match the recorded post-cleanup observations.");
+    }
+
+    private static StabilityGrowthData Growth(JsonElement metadata, string property, ref bool evidenceSufficient)
+    {
+        if (!TryGet(metadata, property, out var value) || value.ValueKind != JsonValueKind.Object)
+        {
+            evidenceSufficient = false;
+            return new(null, null, null, null, null, null, null);
+        }
+        var growth = new StabilityGrowthData(Long(value, "initialBytes"), Long(value, "finalBytes"),
+            Long(value, "absoluteGrowthBytes"), Number(value, "theilSenGrowthBytesPerCycle"),
+            Integer(value, "measurementCount"), String(value, "method"), String(value, "classification"));
+        if (growth.GrowthBytes is null || growth.TheilSenGrowth is null || growth.MeasurementCount is null or < 3 ||
+            string.IsNullOrWhiteSpace(growth.Method) || growth.InitialBytes is null || growth.FinalBytes is null)
+            evidenceSufficient = false;
+        return growth;
     }
 
     private static void CheckCleanupFailures(JsonElement metadata, string label, List<string> reasons)
@@ -477,9 +654,14 @@ public static class HardwareComparison
         if (failed > 0) reasons.Add($"{label} stability run contains {failed} cycle(s) with cleanup failures.");
     }
 
-    private static void AppendLimitations(JsonElement metadata, List<string> limitations)
+    private static void AppendLimitations(JsonElement metadata, List<string> limitations, ref bool evidenceSufficient)
     {
-        if (!TryGet(metadata, "measurementLimitations", out var values) || values.ValueKind != JsonValueKind.Array) return;
+        if (!TryGet(metadata, "measurementLimitations", out var values) || values.ValueKind != JsonValueKind.Array)
+        {
+            limitations.Add("Stability measurement limitations are missing from the source result.");
+            evidenceSufficient = false;
+            return;
+        }
         foreach (var value in values.EnumerateArray())
             if (value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString())) limitations.Add(value.GetString()!);
     }
@@ -504,13 +686,13 @@ public static class HardwareComparison
         TryGet(element, property, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     private static int? Integer(JsonElement element, string property) =>
-        TryGet(element, property, out var value) && value.TryGetInt32(out int number) ? number : null;
+        TryGet(element, property, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int number) ? number : null;
 
     private static long? Long(JsonElement element, string property) =>
-        TryGet(element, property, out var value) && value.TryGetInt64(out long number) ? number : null;
+        TryGet(element, property, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out long number) ? number : null;
 
     private static double? Number(JsonElement element, string property) =>
-        TryGet(element, property, out var value) && value.TryGetDouble(out double number) && double.IsFinite(number) ? number : null;
+        TryGet(element, property, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out double number) && double.IsFinite(number) ? number : null;
 
     private static bool? Boolean(JsonElement element, string property) =>
         TryGet(element, property, out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.GetBoolean() : null;

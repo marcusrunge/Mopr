@@ -41,26 +41,114 @@ public static class HardwareComparisonJson
         return result;
     }
 
+    private static void ValidateCpuMetrics(CpuComparisonMetrics? metrics)
+    {
+        if (metrics is null) return;
+        if (metrics.SuccessfulMeasurementsA < 0 || metrics.SuccessfulMeasurementsB < 0 ||
+            metrics.RequestedMeasurementsA < 0 || metrics.RequestedMeasurementsB < 0 ||
+            metrics.CompletedMeasurementsA < 0 || metrics.CompletedMeasurementsB < 0 ||
+            new[] { metrics.MedianElapsedMillisecondsA, metrics.MedianElapsedMillisecondsB,
+                metrics.MedianAbsoluteDeviationMillisecondsA, metrics.MedianAbsoluteDeviationMillisecondsB }
+                .Any(value => value is { } number && (!double.IsFinite(number) || number < 0)))
+            throw new InvalidDataException("CPU comparison metrics contain invalid counts or non-finite/negative timing values.");
+        if (metrics.RatioBtoA is { } ratio)
+        {
+            double? medianA = metrics.MedianElapsedMillisecondsA;
+            double? medianB = metrics.MedianElapsedMillisecondsB;
+            if (!double.IsFinite(ratio) || medianA is null or <= 0 || medianB is null || ratio != medianB.Value / medianA.Value)
+                throw new InvalidDataException("CPU comparison ratio does not match the recorded B/A medians.");
+        }
+    }
+
     private static void ValidateSchema(int schemaVersion)
     {
         if (schemaVersion != HardwareComparison.CurrentSchemaVersion)
             throw new InvalidDataException($"Unsupported hardware comparison schema version {schemaVersion}.");
     }
 
+    private static bool IsKnownCategory(string category)
+    {
+        string[] categories = category.Split("-vs-", StringSplitOptions.None);
+        return categories.Length is 1 or 2 && categories.All(value => value is "legacy" or "cpu" or "gpu-callback" or "stability");
+    }
+
     private static void ValidateDocument(HardwareComparisonResult result)
     {
         if (result.MachineA is null || result.MachineB is null || result.ScenarioA is null || result.ScenarioB is null ||
             result.IncompatibilityReasons is null || result.MeasurementLimitations is null ||
-            string.IsNullOrWhiteSpace(result.Category) ||
-            result.CompatibilityStatus is not ("compatible" or "incompatible"))
-            throw new InvalidDataException("Comparison document is missing required machine, scenario, category, status, or reason data.");
-        if (result.CompatibilityStatus == "compatible" && result.IncompatibilityReasons.Count != 0)
-            throw new InvalidDataException("A compatible comparison cannot contain incompatibility reasons.");
+            string.IsNullOrWhiteSpace(result.Category) || result.ComparedAtUtc == default || result.ComparedAtUtc.Offset != TimeSpan.Zero ||
+            string.IsNullOrWhiteSpace(result.ScenarioA.ScenarioId) || string.IsNullOrWhiteSpace(result.ScenarioA.Workload) || string.IsNullOrWhiteSpace(result.ScenarioA.Dataset) ||
+            string.IsNullOrWhiteSpace(result.ScenarioB.ScenarioId) || string.IsNullOrWhiteSpace(result.ScenarioB.Workload) || string.IsNullOrWhiteSpace(result.ScenarioB.Dataset) ||
+            string.IsNullOrWhiteSpace(result.MachineA.OperatingSystem) || string.IsNullOrWhiteSpace(result.MachineA.RuntimeVersion) ||
+            string.IsNullOrWhiteSpace(result.MachineA.RuntimeArchitecture) || string.IsNullOrWhiteSpace(result.MachineA.BuildConfiguration) || result.MachineA.LogicalProcessorCount <= 0 ||
+            string.IsNullOrWhiteSpace(result.MachineB.OperatingSystem) || string.IsNullOrWhiteSpace(result.MachineB.RuntimeVersion) ||
+            string.IsNullOrWhiteSpace(result.MachineB.RuntimeArchitecture) || string.IsNullOrWhiteSpace(result.MachineB.BuildConfiguration) || result.MachineB.LogicalProcessorCount <= 0 ||
+            result.IncompatibilityReasons.Any(string.IsNullOrWhiteSpace) || result.MeasurementLimitations.Any(string.IsNullOrWhiteSpace) ||
+            result.CompatibilityStatus is not ("compatible" or "incompatible" or "insufficient-evidence") || !IsKnownCategory(result.Category))
+            throw new InvalidDataException("Comparison document is missing required machine, scenario, timestamp, category, status, or reason data.");
+        if (result.CompatibilityStatus == "compatible" &&
+            (result.IncompatibilityReasons.Count != 0 || !result.WorkloadEquivalent || !result.MeasurementProtocolEquivalent ||
+             result.ScenarioA != result.ScenarioB))
+            throw new InvalidDataException("A compatible comparison requires equivalent scenarios and protocols and cannot contain incompatibility reasons.");
         if (result.CompatibilityStatus == "incompatible" && result.IncompatibilityReasons.Count == 0)
             throw new InvalidDataException("An incompatible comparison must contain an explicit incompatibility reason.");
-        if (result.Cpu?.RatioBtoA is { } ratio && !double.IsFinite(ratio))
-            throw new InvalidDataException("Comparison ratio must be finite when present.");
+        if (result.CompatibilityStatus == "insufficient-evidence" &&
+            (result.IncompatibilityReasons.Count != 0 || result.MeasurementLimitations.Count == 0))
+            throw new InvalidDataException("An insufficient-evidence comparison must disclose limitations and cannot contain incompatibility reasons.");
+        if (result.CompatibilityStatus != "compatible" && result.Cpu?.RatioBtoA is not null)
+            throw new InvalidDataException("A CPU performance ratio cannot be present without verified compatibility.");
+        ValidateCpuMetrics(result.Cpu);
+        if (result.GpuCallbacks is { } gpu && (gpu.AdapterA is null || gpu.AdapterB is null))
+            throw new InvalidDataException("GPU comparison metadata must include both adapter records.");
+        if (result.CompatibilityStatus == "compatible" && result.Category is not ("cpu" or "legacy" or "stability"))
+            throw new InvalidDataException("This comparison category cannot claim verified compatibility.");
+        if (result.CompatibilityStatus == "compatible" && result.Category is ("cpu" or "legacy"))
+        {
+            if (result.Cpu is not { MedianElapsedMillisecondsA: not null, MedianElapsedMillisecondsB: not null,
+                    MedianAbsoluteDeviationMillisecondsA: not null, MedianAbsoluteDeviationMillisecondsB: not null } cpu ||
+                cpu.RequestedMeasurementsA <= 0 || cpu.RequestedMeasurementsB <= 0 ||
+                cpu.SuccessfulMeasurementsA != cpu.RequestedMeasurementsA || cpu.SuccessfulMeasurementsB != cpu.RequestedMeasurementsB ||
+                cpu.CompletedMeasurementsA != cpu.RequestedMeasurementsA || cpu.CompletedMeasurementsB != cpu.RequestedMeasurementsB)
+                throw new InvalidDataException("A compatible CPU comparison requires complete timing metrics and successful measurements.");
+        }
+        if (result.CompatibilityStatus == "compatible" && result.Category == "gpu-callback")
+            throw new InvalidDataException("GPU callback comparisons cannot claim verified protocol equivalence because schema v3 omits requested timing configuration.");
+        if (result.CompatibilityStatus == "compatible" && result.Category == "stability" && !HasCompleteStabilityMetrics(result.Stability))
+            throw new InvalidDataException("A compatible stability comparison must contain complete cycle, cleanup, and post-cleanup growth metrics.");
     }
+
+    private static bool HasCompleteStabilityMetrics(StabilityComparisonMetrics? metrics)
+    {
+        if (metrics is null || metrics.ExecutionProfileA is not ("smoke" or "standard" or "extended" or "custom") ||
+            metrics.ExecutionProfileA != metrics.ExecutionProfileB || metrics.RequestedCyclesA is not > 0 || metrics.RequestedCyclesA != metrics.RequestedCyclesB ||
+            metrics.CompletedCyclesA != metrics.RequestedCyclesA || metrics.CompletedCyclesB != metrics.RequestedCyclesB ||
+            metrics.SuccessfulCyclesA != metrics.RequestedCyclesA || metrics.SuccessfulCyclesB != metrics.RequestedCyclesB ||
+            metrics.FailedCyclesA != 0 || metrics.FailedCyclesB != 0 || metrics.CancelledCyclesA != 0 || metrics.CancelledCyclesB != 0 ||
+            metrics.GarbageCollectionModeA is not ("natural" or "controlled-post-cleanup") ||
+            metrics.GarbageCollectionModeA != metrics.GarbageCollectionModeB ||
+            metrics.PostCleanupManagedHeapMethodA != metrics.PostCleanupManagedHeapMethodB ||
+            metrics.PostCleanupPrivateMemoryMethodA != metrics.PostCleanupPrivateMemoryMethodB)
+            return false;
+
+        return GrowthMetricsComplete(metrics.PostCleanupManagedHeapGrowthBytesA, metrics.PostCleanupManagedHeapInitialBytesA,
+                   metrics.PostCleanupManagedHeapFinalBytesA, metrics.PostCleanupManagedHeapMeasurementCountA,
+                   metrics.ManagedHeapTheilSenGrowthBytesPerCycleA, metrics.PostCleanupManagedHeapMethodA, metrics.RequestedCyclesA.Value) &&
+               GrowthMetricsComplete(metrics.PostCleanupManagedHeapGrowthBytesB, metrics.PostCleanupManagedHeapInitialBytesB,
+                   metrics.PostCleanupManagedHeapFinalBytesB, metrics.PostCleanupManagedHeapMeasurementCountB,
+                   metrics.ManagedHeapTheilSenGrowthBytesPerCycleB, metrics.PostCleanupManagedHeapMethodB, metrics.RequestedCyclesB!.Value) &&
+               GrowthMetricsComplete(metrics.PostCleanupPrivateMemoryGrowthBytesA, metrics.PostCleanupPrivateMemoryInitialBytesA,
+                   metrics.PostCleanupPrivateMemoryFinalBytesA, metrics.PostCleanupPrivateMemoryMeasurementCountA,
+                   metrics.PrivateMemoryTheilSenGrowthBytesPerCycleA, metrics.PostCleanupPrivateMemoryMethodA, metrics.RequestedCyclesA.Value) &&
+               GrowthMetricsComplete(metrics.PostCleanupPrivateMemoryGrowthBytesB, metrics.PostCleanupPrivateMemoryInitialBytesB,
+                   metrics.PostCleanupPrivateMemoryFinalBytesB, metrics.PostCleanupPrivateMemoryMeasurementCountB,
+                   metrics.PrivateMemoryTheilSenGrowthBytesPerCycleB, metrics.PostCleanupPrivateMemoryMethodB, metrics.RequestedCyclesB!.Value);
+    }
+
+    private static bool GrowthMetricsComplete(long? growth, long? initial, long? final, int? count,
+        double? theilSen, string? method, int requestedCycles) =>
+        growth is { } delta && initial is { } first and >= 0 && final is { } last and >= 0 &&
+        (decimal)last - first == delta && count == requestedCycles && count >= 3 &&
+        theilSen is { } slope && double.IsFinite(slope) && !string.IsNullOrWhiteSpace(method);
 }
 
 public sealed record HardwareComparisonCommandArguments(string FileA, string FileB, string OutputPath)
