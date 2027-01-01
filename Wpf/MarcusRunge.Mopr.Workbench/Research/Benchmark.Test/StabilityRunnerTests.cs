@@ -1,4 +1,6 @@
 using System.IO;
+using System.Runtime.CompilerServices;
+using System.Text;
 using System.Text.Json;
 using MarcusRunge.Mopr.Workbench.Research.Benchmark;
 using MarcusRunge.Mopr.Workbench.Research.Volume;
@@ -163,6 +165,51 @@ public sealed class StabilityRunnerTests
     }
 
     [Fact]
+    public async Task CompletedCyclesRetainResultPayloadButNotSessionObjects()
+    {
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+        GC.WaitForPendingFinalizers();
+        long baselineManagedBytes = GC.GetTotalMemory(forceFullCollection: false);
+        var (run, sessionReferences) = await CreateRetentionDiagnosticRunAsync();
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+        GC.WaitForPendingFinalizers();
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+        Assert.All(sessionReferences, reference => Assert.False(reference.TryGetTarget(out _)));
+        sessionReferences = [];
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+        long retainedManagedBytes = GC.GetTotalMemory(forceFullCollection: false) - baselineManagedBytes;
+
+        Assert.True(run.IsSuccessful);
+        Assert.Equal(100, run.Measurements.Count);
+        Assert.Equal(100, run.StabilityMetadata!.Value.GetProperty("cycles").GetArrayLength());
+        Assert.Equal(3, run.Measurements[0].Output!.GpuDetails!.Value.GetProperty("frameStatistics")
+            .GetProperty("frameTimesMilliseconds").GetArrayLength());
+        Assert.Equal(1, run.Measurements[0].Output!.GpuDetails!.Value.GetProperty("telemetrySamples").GetArrayLength());
+        Assert.Equal(1, run.StabilityMetadata.Value.GetProperty("cycles")[0].GetProperty("sessionMetadata")
+            .GetProperty("lifecycleTelemetrySamples").GetArrayLength());
+        Assert.Empty(run.StabilityMetadata.Value.GetProperty("cycles")[0].GetProperty("cleanupFailures").EnumerateArray());
+
+        var cycleRecords = run.StabilityMetadata.Value.GetProperty("cycles").EnumerateArray().ToArray();
+        long measurementPayloadBytes = run.Measurements.Sum(measurement =>
+            JsonSerializer.SerializeToUtf8Bytes(measurement).LongLength);
+        long frameTimePayloadBytes = run.Measurements.Sum(measurement => Encoding.UTF8.GetByteCount(
+            measurement.Output!.GpuDetails!.Value.GetProperty("frameStatistics").GetProperty("frameTimesMilliseconds").GetRawText()));
+        long gpuTelemetryPayloadBytes = run.Measurements.Sum(measurement => Encoding.UTF8.GetByteCount(
+            measurement.Output!.GpuDetails!.Value.GetProperty("telemetrySamples").GetRawText()));
+        long sessionMetadataPayloadBytes = cycleRecords.Sum(cycle => Encoding.UTF8.GetByteCount(
+            cycle.GetProperty("sessionMetadata").GetRawText()));
+        long cleanupDiagnosticPayloadBytes = cycleRecords.Sum(cycle => JsonSerializer.SerializeToUtf8Bytes(
+            cycle.GetProperty("cleanupFailures")).LongLength);
+        long stabilityPayloadBytes = Encoding.UTF8.GetByteCount(run.StabilityMetadata.Value.GetRawText());
+        long hardwarePayloadBytes = JsonSerializer.SerializeToUtf8Bytes(run.Hardware).LongLength;
+        Console.WriteLine($"100-cycle controlled-GC retained managed delta: {retainedManagedBytes:N0} bytes; " +
+            $"measurement JSON: {measurementPayloadBytes:N0} bytes; frame-time JSON: {frameTimePayloadBytes:N0} bytes; " +
+            $"GPU telemetry JSON: {gpuTelemetryPayloadBytes:N0} bytes; session metadata JSON: {sessionMetadataPayloadBytes:N0} bytes; " +
+            $"cleanup diagnostics JSON: {cleanupDiagnosticPayloadBytes:N0} bytes; stability JSON: {stabilityPayloadBytes:N0} bytes; " +
+            $"hardware JSON: {hardwarePayloadBytes:N0} bytes.");
+    }
+
+    [Fact]
     public void WeakReferenceDiagnosticOnlyChecksManagedCollectibility()
     {
         var reference = StabilityRetentionDiagnostics.CreateWeakReference(() => new RetentionProbe());
@@ -183,6 +230,36 @@ public sealed class StabilityRunnerTests
             Assert.Equal(3, read.StabilityMetadata!.Value.GetProperty("requestedCycleCount").GetInt32());
         }
         finally { File.Delete(path); }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task<(BenchmarkRunResult Run, WeakReference<RetentionProbe>[] SessionReferences)> CreateRetentionDiagnosticRunAsync()
+    {
+        var sessionReferences = new List<WeakReference<RetentionProbe>>();
+        var run = await new StabilityRunner().RunAsync(CreateScenario(), 100, "controlled-post-cleanup", (_, _) =>
+        {
+            var sessionProbe = new RetentionProbe();
+            sessionReferences.Add(new WeakReference<RetentionProbe>(sessionProbe));
+            return ValueTask.FromResult(new BenchmarkSession(_ =>
+            {
+                GC.KeepAlive(sessionProbe);
+                return ValueTask.FromResult<BenchmarkOutput?>(new(SelectedSamples: [1, 2, 3], ValidationPassed: true,
+                    GpuDetails: CreateGpuDetails()));
+            }, gpuMetadata: CreateSessionMetadata));
+        }, "custom", TestContext.Current.CancellationToken);
+        return (run, sessionReferences.ToArray());
+    }
+
+    private static JsonElement CreateGpuDetails()
+    {
+        using var document = JsonDocument.Parse("""{"frameStatistics":{"frameCount":4,"frameTimesMilliseconds":[16.2,17.1,16.8]},"telemetrySamples":[{"phase":"active-rendering","gpuUtilizationPercent":42.0}]}""");
+        return document.RootElement.Clone();
+    }
+
+    private static JsonElement? CreateSessionMetadata()
+    {
+        using var document = JsonDocument.Parse("""{"lifecycleTelemetrySamples":[{"phase":"after-renderer-disposal","gpuMemoryUsedBytes":1024}],"cleanupSucceeded":true,"cleanupFailures":[]}""");
+        return document.RootElement.Clone();
     }
 
     private static BenchmarkScenario CreateScenario()
