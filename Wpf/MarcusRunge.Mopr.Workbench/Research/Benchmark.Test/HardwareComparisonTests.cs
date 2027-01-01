@@ -1,0 +1,373 @@
+using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using MarcusRunge.Mopr.Workbench.Research.Benchmark;
+using Xunit;
+
+namespace MarcusRunge.Mopr.Workbench.Research.Benchmark.Test;
+
+public sealed class HardwareComparisonTests
+{
+    private static readonly BenchmarkScenario BaseScenario = BenchmarkScenarioCatalog.Create()[0] with
+    {
+        WarmupIterations = 0,
+        MeasuredIterations = 2
+    };
+
+    [Fact]
+    public void EquivalentCpuResultsCompareMediansAndPermitDifferentHardware()
+    {
+        var a = CpuRun(BaseScenario, [10, 20], hardwareName: "Computer A");
+        var b = CpuRun(BaseScenario, [5, 15], hardwareName: "Computer B");
+
+        var comparison = HardwareComparison.Compare(a, b);
+
+        Assert.Equal("compatible", comparison.CompatibilityStatus);
+        Assert.True(comparison.WorkloadEquivalent);
+        Assert.Equal(2d / 3d, comparison.Cpu!.RatioBtoA);
+        Assert.Equal(15, comparison.Cpu.MedianElapsedMillisecondsA);
+        Assert.Equal(10, comparison.Cpu.MedianElapsedMillisecondsB);
+        Assert.NotEqual(comparison.MachineA.CpuModel, comparison.MachineB.CpuModel);
+    }
+
+    [Fact]
+    public void DifferentIterationProtocolsAreReportedWithoutChangingWorkloadEquivalence()
+    {
+        var a = CpuRun(BaseScenario, [10, 20]);
+        var b = CpuRun(BaseScenario with { WarmupIterations = 1, MeasuredIterations = 3 }, [5, 15, 25]);
+
+        var comparison = HardwareComparison.Compare(a, b);
+
+        Assert.True(comparison.WorkloadEquivalent);
+        Assert.False(comparison.MeasurementProtocolEquivalent);
+        Assert.Contains(comparison.MeasurementLimitations, item => item.Contains("iteration protocol differs", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("scenario identifier")]
+    [InlineData("dataset")]
+    [InlineData("width")]
+    [InlineData("algorithm")]
+    public void ScenarioDifferencesAreIncompatible(string difference)
+    {
+        var changed = difference switch
+        {
+            "scenario identifier" => BaseScenario with { ScenarioId = "other.scenario" },
+            "dataset" => BaseScenario with { Dataset = "other-dataset" },
+            "width" => BaseScenario with { Width = BaseScenario.Width + 1 },
+            _ => BaseScenario with { Algorithm = "different algorithm" }
+        };
+
+        var result = HardwareComparison.Compare(CpuRun(BaseScenario, [10, 20]), CpuRun(changed, [11, 21]));
+
+        Assert.Equal("incompatible", result.CompatibilityStatus);
+        Assert.False(result.WorkloadEquivalent);
+        Assert.Contains(result.IncompatibilityReasons, item => item.Contains(difference, StringComparison.OrdinalIgnoreCase));
+        Assert.Null(result.Cpu!.RatioBtoA);
+    }
+
+    [Fact]
+    public void DifferentDeterministicFingerprintsAreRejectedAndMissingFingerprintsAreDisclosed()
+    {
+        var different = HardwareComparison.Compare(CpuRun(BaseScenario, [10, 20]), CpuRun(BaseScenario, [11, 21], fingerprint: "different"));
+        var missing = HardwareComparison.Compare(CpuRun(BaseScenario, [10, 20]), CpuRun(BaseScenario, [11, 21], fingerprint: null));
+
+        Assert.Contains(different.IncompatibilityReasons, item => item.Contains("fingerprints", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(missing.MeasurementLimitations, item => item.Contains("fingerprint", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData(MeasurementStatus.Failed)]
+    [InlineData(MeasurementStatus.Cancelled)]
+    public void FailedAndCancelledRunsAreRejected(MeasurementStatus status)
+    {
+        var result = CpuRun(BaseScenario, [10, 20]) with
+        {
+            IsSuccessful = false,
+            Measurements = [Measurement(status, 10, "same")],
+            Summary = new(0, null, null, null, null, 2, 1, status == MeasurementStatus.Failed ? 1 : 0,
+                status == MeasurementStatus.Cancelled ? 1 : 0, false)
+        };
+
+        var comparison = HardwareComparison.Compare(result, CpuRun(BaseScenario, [10, 20]));
+
+        Assert.Equal("incompatible", comparison.CompatibilityStatus);
+        Assert.Contains(comparison.IncompatibilityReasons, item => item.Contains(status == MeasurementStatus.Failed ? "failed" : "cancelled", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void MissingMeasurementsAndIncompleteRunsAreRejected()
+    {
+        var complete = CpuRun(BaseScenario, [10, 20]);
+        var missing = complete with { IsSuccessful = false, Measurements = [], Summary = new(0, null, null, null, null, 2, 0, 0, 0, false) };
+        var incomplete = CpuRun(BaseScenario, [10]) with { IsSuccessful = false };
+
+        Assert.Contains(HardwareComparison.Compare(missing, complete).IncompatibilityReasons, item => item.Contains("no valid successful", StringComparison.Ordinal));
+        Assert.Contains(HardwareComparison.Compare(incomplete, complete).IncompatibilityReasons, item => item.Contains("incomplete", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ZeroDenominatorAndNonFiniteValuesDoNotProduceRatios()
+    {
+        var zero = CpuRun(BaseScenario with { MeasuredIterations = 1 }, [0]);
+        var normal = CpuRun(BaseScenario with { MeasuredIterations = 1 }, [10]);
+        var nonFinite = CpuRun(BaseScenario with { MeasuredIterations = 1 }, [double.NaN]);
+
+        var zeroComparison = HardwareComparison.Compare(zero, normal);
+        var nonFiniteComparison = HardwareComparison.Compare(nonFinite, normal);
+
+        Assert.Null(zeroComparison.Cpu!.RatioBtoA);
+        Assert.Contains(zeroComparison.MeasurementLimitations, item => item.Contains("median is zero", StringComparison.Ordinal));
+        Assert.Equal("incompatible", nonFiniteComparison.CompatibilityStatus);
+        Assert.Null(nonFiniteComparison.Cpu!.RatioBtoA);
+    }
+
+    [Fact]
+    public void GpuComparisonAllowsDifferentVerifiedAdaptersAndExtractsCallbacks()
+    {
+        var a = GpuRun("Adapter A", verified: true, callbackInterval: 10, camera: "rotation");
+        var b = GpuRun("Adapter B", verified: true, callbackInterval: 20, camera: "rotation");
+
+        var comparison = HardwareComparison.Compare(a, b);
+
+        Assert.Equal("compatible", comparison.CompatibilityStatus);
+        Assert.Equal("Adapter A", comparison.GpuCallbacks!.AdapterA.AdapterName);
+        Assert.Equal("Adapter B", comparison.GpuCallbacks.AdapterB.AdapterName);
+        Assert.Equal(4, comparison.GpuCallbacks.FrameCallbackCountA);
+        Assert.Equal(10, comparison.GpuCallbacks.MedianCallbackIntervalMillisecondsA);
+        Assert.Equal(95d, comparison.GpuCallbacks.P95CallbackIntervalMillisecondsA);
+        Assert.Equal(4d, comparison.GpuCallbacks.CallbackFrequencyPerSecondA);
+        Assert.Contains(comparison.MeasurementLimitations, item => item.Contains("not GPU execution", StringComparison.Ordinal));
+        Assert.Contains(comparison.MeasurementLimitations, item => item.Contains("system-wide", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void GpuAdapterVerificationResolutionAndCameraAreValidated()
+    {
+        var unverified = HardwareComparison.Compare(GpuRun("GPU", verified: false), GpuRun("GPU 2", verified: true));
+        var preferredMismatch = HardwareComparison.Compare(GpuRun("GPU", verified: true, preferredAdapter: "Expected GPU", preferredAdapterMatched: false), GpuRun("GPU 2", verified: true));
+        var resolution = HardwareComparison.Compare(GpuRun("GPU", verified: true), GpuRun("GPU 2", verified: true, width: 1280));
+        var camera = HardwareComparison.Compare(GpuRun("GPU", verified: true, camera: "stationary"), GpuRun("GPU 2", verified: true, camera: "pan"));
+
+        Assert.Contains(unverified.IncompatibilityReasons, item => item.Contains("not verified", StringComparison.Ordinal));
+        Assert.Contains(preferredMismatch.IncompatibilityReasons, item => item.Contains("preferred GPU adapter", StringComparison.Ordinal));
+        Assert.Contains(resolution.IncompatibilityReasons, item => item.Contains("resolution differs", StringComparison.Ordinal));
+        Assert.Contains(camera.IncompatibilityReasons, item => item.Contains("camera scenarios differ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void GpuMeshFingerprintMismatchIsRejected()
+    {
+        var comparison = HardwareComparison.Compare(GpuRun("GPU A", verified: true), GpuRun("GPU B", verified: true, meshFingerprint: "mesh-b"));
+
+        Assert.Contains(comparison.IncompatibilityReasons, item => item.Contains("mesh fingerprint", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void StabilityComparisonRequiresMatchingGcAndCycleConfigurationAndNoCleanupFailures()
+    {
+        var baseline = StabilityRun();
+        var gcMismatch = HardwareComparison.Compare(baseline, StabilityRun(gcMode: "natural"));
+        var cycleMismatch = HardwareComparison.Compare(baseline, StabilityRun(requestedCycles: 3));
+        var cleanupFailure = HardwareComparison.Compare(baseline, StabilityRun(cleanupFailure: true));
+
+        Assert.Contains(gcMismatch.IncompatibilityReasons, item => item.Contains("GC methodology differs", StringComparison.Ordinal));
+        Assert.Contains(cycleMismatch.IncompatibilityReasons, item => item.Contains("cycle configuration differs", StringComparison.Ordinal));
+        Assert.Contains(cleanupFailure.IncompatibilityReasons, item => item.Contains("cleanup failures", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void StabilityGrowthMetricsKeepBytesAndTheilSenValues()
+    {
+        var comparison = HardwareComparison.Compare(StabilityRun(), StabilityRun());
+
+        Assert.Equal("compatible", comparison.CompatibilityStatus);
+        Assert.Equal(1024L, comparison.Stability!.PostCleanupManagedHeapGrowthBytesA);
+        Assert.Equal(64L, comparison.Stability.PostCleanupPrivateMemoryGrowthBytesB);
+        Assert.Equal(12.5, comparison.Stability.ManagedHeapTheilSenGrowthBytesPerCycleA);
+        Assert.Contains(comparison.MeasurementLimitations, item => item.Contains("does not prove a memory leak", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ComparisonJsonRoundTripsAndDoesNotOverwriteExistingFiles()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"mopr-comparison-{Guid.NewGuid():N}.json");
+        try
+        {
+            var comparison = HardwareComparison.Compare(CpuRun(BaseScenario, [10, 20]), CpuRun(BaseScenario, [5, 15]));
+            await HardwareComparisonJson.WriteAsync(path, comparison, TestContext.Current.CancellationToken);
+            var read = await HardwareComparisonJson.ReadAsync(path, TestContext.Current.CancellationToken);
+
+            Assert.Equal(1, read.SchemaVersion);
+            Assert.Equal(comparison.Category, read.Category);
+            Assert.Equal(comparison.Cpu!.RatioBtoA, read.Cpu!.RatioBtoA);
+            await Assert.ThrowsAsync<IOException>(() => HardwareComparisonJson.WriteAsync(path, comparison, TestContext.Current.CancellationToken));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public async Task ComparisonJsonRejectsUnsupportedSchema()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"mopr-comparison-invalid-{Guid.NewGuid():N}.json");
+        try
+        {
+            await File.WriteAllTextAsync(path, "{\"schemaVersion\":2}", TestContext.Current.CancellationToken);
+            await Assert.ThrowsAsync<InvalidDataException>(() => HardwareComparisonJson.ReadAsync(path, TestContext.Current.CancellationToken));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public async Task ExistingBenchmarkSchemasOneThroughFourRemainReadable()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"mopr-benchmark-schemas-{Guid.NewGuid():N}.json");
+        try
+        {
+            await BenchmarkJson.WriteAsync(path, CpuRun(BaseScenario, [10, 20]), TestContext.Current.CancellationToken);
+            string original = await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
+            foreach (int schema in new[] { 1, 2, 3, 4 })
+            {
+                var json = JsonNode.Parse(original)!.AsObject();
+                json["schemaVersion"] = schema;
+                await File.WriteAllTextAsync(path, json.ToJsonString(), TestContext.Current.CancellationToken);
+                var read = await BenchmarkJson.ReadAsync(path, TestContext.Current.CancellationToken);
+                Assert.Equal(schema, read.SchemaVersion);
+            }
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public async Task ComparisonCliReadsExistingResultsAndWritesVersionedOutput()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), $"mopr-comparison-cli-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        string inputA = Path.Combine(directory, "a.json");
+        string inputB = Path.Combine(directory, "b.json");
+        string output = Path.Combine(directory, "comparison.json");
+        try
+        {
+            await BenchmarkJson.WriteAsync(inputA, CpuRun(BaseScenario, [10, 20]), TestContext.Current.CancellationToken);
+            await BenchmarkJson.WriteAsync(inputB, CpuRun(BaseScenario, [5, 15]), TestContext.Current.CancellationToken);
+            var startInfo = new ProcessStartInfo("dotnet") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+            startInfo.ArgumentList.Add(typeof(BenchmarkRunner).Assembly.Location);
+            startInfo.ArgumentList.Add("--compare");
+            startInfo.ArgumentList.Add(inputA);
+            startInfo.ArgumentList.Add(inputB);
+            startInfo.ArgumentList.Add("--output");
+            startInfo.ArgumentList.Add(output);
+            using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start the benchmark comparison CLI.");
+            Task<string> stdout = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+            Task<string> stderr = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+            await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+
+            Assert.Equal(0, process.ExitCode);
+            Assert.Contains("compatible", await stdout);
+            Assert.Equal(string.Empty, await stderr);
+            var comparison = await HardwareComparisonJson.ReadAsync(output, TestContext.Current.CancellationToken);
+            Assert.Equal("compatible", comparison.CompatibilityStatus);
+            Assert.Equal(1, comparison.SchemaVersion);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public void ComparisonCommandArgumentsRequireTwoInputsAndOneOutput()
+    {
+        var command = HardwareComparisonCommandArguments.Parse(["--compare", "desktop.json", "laptop.json", "--output", "comparison.json"]);
+
+        Assert.Equal("desktop.json", command.FileA);
+        Assert.Equal("laptop.json", command.FileB);
+        Assert.Equal("comparison.json", command.OutputPath);
+        Assert.Throws<ArgumentException>(() => HardwareComparisonCommandArguments.Parse(["--compare", "only-one.json", "--output", "out.json"]));
+        Assert.Throws<ArgumentException>(() => HardwareComparisonCommandArguments.Parse(["--compare", "a.json", "b.json"]));
+        Assert.Throws<ArgumentException>(() => HardwareComparisonCommandArguments.Parse(["--compare", "a.json", "b.json", "--output", "x.json", "--output", "y.json"]));
+    }
+
+    private static BenchmarkRunResult CpuRun(BenchmarkScenario scenario, double[] elapsed, string hardwareName = "Test CPU", string? fingerprint = "same")
+    {
+        var measurements = elapsed.Select((value, index) => Measurement(MeasurementStatus.Succeeded, value, fingerprint, index + 1)).ToArray();
+        var summary = MeasurementSummary.From(measurements, scenario.MeasuredIterations);
+        var hardware = HardwareMetadata.Collect(new HardwareMetadataOverrides { CpuModel = hardwareName });
+        return new(2, DateTimeOffset.UnixEpoch, "Release", hardware, scenario, null, measurements, summary, summary.IsComplete);
+    }
+
+    private static BenchmarkMeasurement Measurement(MeasurementStatus status, double? elapsed, string? fingerprint, int iteration = 1)
+    {
+        var output = new BenchmarkOutput(1, 1, FingerprintAlgorithm: fingerprint is null ? null : "sha256-test-v1",
+            ContentFingerprint: fingerprint, ValidationPassed: true);
+        return new("measured", iteration, status, elapsed, null, null, null, null, null, null, null, null, null, output,
+            status == MeasurementStatus.Failed ? "InvalidOperationException" : null, status == MeasurementStatus.Failed ? "failed" : null);
+    }
+
+    private static BenchmarkRunResult GpuRun(string adapterName, bool verified, int width = 1920, string camera = "rotation",
+        double callbackInterval = 10, string meshFingerprint = "mesh-a", string? preferredAdapter = null, bool? preferredAdapterMatched = null)
+    {
+        var scenario = BaseScenario with { ScenarioId = "gpu.small.sphere" };
+        var metadata = JsonSerializer.SerializeToElement(new
+        {
+            requestedRenderingWidth = width,
+            requestedRenderingHeight = 1080,
+            actualRenderingWidth = width,
+            actualRenderingHeight = 1080,
+            frameRateLimiting = "VSync/default driver behavior",
+            adapter = new { adapterName, adapterIdentifier = $"id-{adapterName}", driverVersion = "test-driver", activeAdapterVerified = verified, configuredPreferredAdapter = preferredAdapter, preferredAdapterMatched },
+            mesh = new { meshFingerprint, vertexCount = 100, triangleCount = 200 }
+        });
+        var frameStatistics = new
+        {
+            frameCount = 4,
+            medianFrameTimeMilliseconds = callbackInterval,
+            p95FrameTimeMilliseconds = callbackInterval + 85,
+            p99FrameTimeMilliseconds = callbackInterval + 90
+        };
+        var details = JsonSerializer.SerializeToElement(new
+        {
+            cameraScenario = camera,
+            cameraTrajectory = "deterministic trajectory",
+            frameCount = 4,
+            measurementDurationMilliseconds = 1000,
+            frameStatistics
+        });
+        var output = new BenchmarkOutput(width, 1080, 100, 200, FingerprintAlgorithm: "sha256-little-endian-v1",
+            ContentFingerprint: meshFingerprint, ValidationPassed: true, GpuDetails: details);
+        var measurements = new[]
+        {
+            new BenchmarkMeasurement("measured", 1, MeasurementStatus.Succeeded, 1000, null, null, null, null, null, null, null, null, null, output, null, null)
+        };
+        return new(3, DateTimeOffset.UnixEpoch, "Release", HardwareMetadata.Collect(), scenario, null, measurements,
+            MeasurementSummary.From(measurements, 1), true, GpuMetadata: metadata);
+    }
+
+    private static BenchmarkRunResult StabilityRun(string gcMode = "controlled-post-cleanup", int requestedCycles = 2, bool cleanupFailure = false)
+    {
+        var scenario = BaseScenario with { MeasuredIterations = requestedCycles };
+        var measurements = Enumerable.Range(1, requestedCycles).Select(index => Measurement(MeasurementStatus.Succeeded, 10 + index, "same", index)).ToArray();
+        var growth = new { initialBytes = 100L, finalBytes = 1124L, absoluteGrowthBytes = 1024L, theilSenGrowthBytesPerCycle = 12.5 };
+        var privateGrowth = new { initialBytes = 100L, finalBytes = 164L, absoluteGrowthBytes = 64L, theilSenGrowthBytesPerCycle = 2.5 };
+        var cycles = Enumerable.Range(1, requestedCycles).Select(index => new
+        {
+            cycle = index,
+            cleanupFailures = cleanupFailure && index == 1 ? new[] { "dispose failed" } : Array.Empty<string>()
+        }).ToArray();
+        var metadata = JsonSerializer.SerializeToElement(new
+        {
+            executionProfile = requestedCycles == 2 ? "custom" : "smoke",
+            requestedCycleCount = requestedCycles,
+            completedCycleCount = requestedCycles,
+            successfulCycleCount = requestedCycles,
+            failedCycleCount = 0,
+            cancelledCycleCount = 0,
+            garbageCollectionMode = gcMode,
+            garbageCollectionMethodology = gcMode == "natural" ? "natural method" : "controlled method",
+            isComplete = !cleanupFailure,
+            cycles,
+            postCleanupManagedHeap = growth,
+            postCleanupProcessPrivateMemory = privateGrowth,
+            measurementLimitations = new[] { "process-wide observations" }
+        });
+        return new(4, DateTimeOffset.UnixEpoch, "Release", HardwareMetadata.Collect(), scenario, null, measurements,
+            MeasurementSummary.From(measurements, requestedCycles), !cleanupFailure, StabilityMetadata: metadata);
+    }
+}

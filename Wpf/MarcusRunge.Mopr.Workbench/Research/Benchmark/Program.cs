@@ -11,6 +11,9 @@ Console.CancelKeyPress += (_, eventArgs) =>
 
 try
 {
+    if (args.Contains("--compare", StringComparer.Ordinal))
+        return await RunComparisonAsync(args, cancellation.Token);
+
     var arguments = ParseArguments(args);
     if (arguments.ContainsKey("--list-stability"))
     {
@@ -65,12 +68,43 @@ try
     Console.WriteLine($"{result.Summary.SuccessfulMeasurements}/{result.Summary.RequestedMeasurements} succeeded; failures={result.Summary.FailureCount}; cancellations={result.Summary.CancellationCount}; complete={result.Summary.IsComplete}. Results: {outputPath}");
     return result.Summary.CancellationCount > 0 ? 130 : result.IsSuccessful ? 0 : 1;
 }
-catch (Exception exception) when (exception is ArgumentException or IOException or JsonException or InvalidOperationException)
+catch (OperationCanceledException)
+{
+    Console.Error.WriteLine("Comparison cancelled.");
+    return 130;
+}
+catch (Exception exception) when (exception is ArgumentException or IOException or JsonException or InvalidOperationException or UnauthorizedAccessException)
 {
     Console.Error.WriteLine(exception.Message);
     Console.Error.WriteLine("Usage: mopr-benchmark --list | --scenario <id> [--iterations <count>] [--warmup <count>] [--output <new-json-file> | --output-directory <directory>] [--hardware <validated-json-file>]");
     Console.Error.WriteLine("       mopr-benchmark --list-stability | --stability --scenario <stability-id> [--profile smoke|standard|extended|custom] [--cycles <count>] [--gc-mode natural|controlled-post-cleanup] [--output-directory <directory>]");
+    Console.Error.WriteLine("       mopr-benchmark --compare <fileA.json> <fileB.json> --output <new-comparison.json>");
     return 2;
+}
+
+static async Task<int> RunComparisonAsync(string[] args, CancellationToken cancellationToken)
+{
+    var command = HardwareComparisonCommandArguments.Parse(args);
+    string inputA = Path.GetFullPath(command.FileA);
+    string inputB = Path.GetFullPath(command.FileB);
+    string output = Path.GetFullPath(command.OutputPath);
+    if (!File.Exists(inputA)) throw new FileNotFoundException("Machine A benchmark result does not exist.", inputA);
+    if (!File.Exists(inputB)) throw new FileNotFoundException("Machine B benchmark result does not exist.", inputB);
+    if (File.Exists(output)) throw new IOException($"Comparison output already exists and will not be overwritten: {output}");
+    string? outputDirectory = Path.GetDirectoryName(output);
+    if (outputDirectory is null || !Directory.Exists(outputDirectory))
+        throw new DirectoryNotFoundException($"Comparison output directory does not exist: {outputDirectory}");
+
+    var resultA = await BenchmarkJson.ReadAsync(inputA, cancellationToken);
+    var resultB = await BenchmarkJson.ReadAsync(inputB, cancellationToken);
+    var comparison = HardwareComparison.Compare(resultA, resultB);
+    await HardwareComparisonJson.WriteAsync(output, comparison, cancellationToken);
+    Console.WriteLine($"{comparison.Category}: {comparison.CompatibilityStatus}; scenario A='{comparison.ScenarioA.ScenarioId}', B='{comparison.ScenarioB.ScenarioId}'.");
+    if (comparison.Cpu?.RatioBtoA is { } ratio)
+        Console.WriteLine($"RatioBtoA={ratio:G6} (B/A); {(ratio < 1 ? "machine B lower" : ratio > 1 ? "machine B higher" : "equal")} median execution time.");
+    foreach (string reason in comparison.IncompatibilityReasons) Console.WriteLine($"Incompatible: {reason}");
+    Console.WriteLine($"Comparison written: {output}");
+    return comparison.CompatibilityStatus == "compatible" ? 0 : 1;
 }
 
 static async Task<int> RunStabilityAsync(Dictionary<string, string?> arguments, CancellationToken cancellationToken)
