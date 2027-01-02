@@ -73,7 +73,7 @@ catch (OperationCanceledException)
     Console.Error.WriteLine("Comparison cancelled.");
     return 130;
 }
-catch (Exception exception) when (exception is ArgumentException or IOException or JsonException or InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
+catch (Exception exception) when (exception is ArgumentException or IOException or InvalidDataException or JsonException or InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
 {
     Console.Error.WriteLine(exception.Message);
     Console.Error.WriteLine("Usage: mopr-benchmark --list | --scenario <id> [--iterations <count>] [--warmup <count>] [--output <new-json-file> | --output-directory <directory>] [--hardware <validated-json-file>]");
@@ -90,6 +90,8 @@ static async Task<int> RunComparisonAsync(string[] args, CancellationToken cance
     string output = Path.GetFullPath(command.OutputPath);
     if (!File.Exists(inputA)) throw new FileNotFoundException("Machine A benchmark result does not exist.", inputA);
     if (!File.Exists(inputB)) throw new FileNotFoundException("Machine B benchmark result does not exist.", inputB);
+    if (string.Equals(inputA, inputB, StringComparison.OrdinalIgnoreCase))
+        throw new ArgumentException("Machine A and Machine B inputs must be different benchmark files.");
     if (File.Exists(output)) throw new IOException($"Comparison output already exists and will not be overwritten: {output}");
     string? outputDirectory = Path.GetDirectoryName(output);
     if (outputDirectory is null || !Directory.Exists(outputDirectory))
@@ -103,6 +105,7 @@ static async Task<int> RunComparisonAsync(string[] args, CancellationToken cance
     if (comparison.Cpu?.RatioBtoA is { } ratio)
         Console.WriteLine($"RatioBtoA={ratio:G6} (B/A); {(ratio < 1 ? "machine B lower" : ratio > 1 ? "machine B higher" : "equal")} median execution time.");
     foreach (string reason in comparison.IncompatibilityReasons) Console.WriteLine($"Incompatible: {reason}");
+    foreach (string limitation in comparison.MeasurementLimitations) Console.WriteLine($"Limitation: {limitation}");
     Console.WriteLine($"Comparison written: {output}");
     return comparison.CompatibilityStatus switch
     {

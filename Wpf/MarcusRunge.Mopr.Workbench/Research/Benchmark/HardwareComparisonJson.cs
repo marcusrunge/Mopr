@@ -30,8 +30,14 @@ public static class HardwareComparisonJson
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024,
             FileOptions.Asynchronous | FileOptions.SequentialScan);
         using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
-        if (document.RootElement.ValueKind != JsonValueKind.Object ||
-            !document.RootElement.TryGetProperty("schemaVersion", out var schemaElement) ||
+        if (document.RootElement.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Comparison JSON must contain an object document.");
+        string[] requiredProperties = ["schemaVersion", "comparedAtUtc", "machineA", "machineB", "scenarioA", "scenarioB", "category",
+            "compatibilityStatus", "workloadEquivalent", "measurementProtocolEquivalent", "incompatibilityReasons", "cpu",
+            "gpuCallbacks", "stability", "measurementLimitations"];
+        if (requiredProperties.Any(property => !document.RootElement.TryGetProperty(property, out _)))
+            throw new InvalidDataException("Comparison JSON is missing one or more required schema properties.");
+        if (!document.RootElement.TryGetProperty("schemaVersion", out var schemaElement) ||
             !schemaElement.TryGetInt32(out int schemaVersion))
             throw new InvalidDataException("Comparison JSON must contain an integer schemaVersion.");
         ValidateSchema(schemaVersion);
@@ -119,7 +125,7 @@ public static class HardwareComparisonJson
 
     private static bool HasCompleteStabilityMetrics(StabilityComparisonMetrics? metrics)
     {
-        if (metrics is null || metrics.ExecutionProfileA is not ("smoke" or "standard" or "extended" or "custom") ||
+        if (metrics is null || !IsValidStabilityProfile(metrics.ExecutionProfileA, metrics.RequestedCyclesA) ||
             metrics.ExecutionProfileA != metrics.ExecutionProfileB || metrics.RequestedCyclesA is not > 0 || metrics.RequestedCyclesA != metrics.RequestedCyclesB ||
             metrics.CompletedCyclesA != metrics.RequestedCyclesA || metrics.CompletedCyclesB != metrics.RequestedCyclesB ||
             metrics.SuccessfulCyclesA != metrics.RequestedCyclesA || metrics.SuccessfulCyclesB != metrics.RequestedCyclesB ||
@@ -143,6 +149,15 @@ public static class HardwareComparisonJson
                    metrics.PostCleanupPrivateMemoryFinalBytesB, metrics.PostCleanupPrivateMemoryMeasurementCountB,
                    metrics.PrivateMemoryTheilSenGrowthBytesPerCycleB, metrics.PostCleanupPrivateMemoryMethodB, metrics.RequestedCyclesB!.Value);
     }
+
+    private static bool IsValidStabilityProfile(string? profile, int? cycles) => profile switch
+    {
+        "smoke" => cycles == 3,
+        "standard" => cycles == 20,
+        "extended" => cycles == 100,
+        "custom" => cycles is > 0 and <= 1000,
+        _ => false
+    };
 
     private static bool GrowthMetricsComplete(long? growth, long? initial, long? final, int? count,
         double? theilSen, string? method, int requestedCycles) =>
